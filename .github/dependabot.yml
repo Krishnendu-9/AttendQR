@@ -26,8 +26,15 @@ updates:
   # Dependabot reads the ranges in requirements.txt, not requirements.lock (a pip freeze
   # under a name it does not know). After merging one of these, regenerate the lock file:
   # install requirements.txt into a clean venv and run pip freeze (see its header).
+  # Everything installs from requirements.lock, so raising a range's minimum to a release it
+  # already allows changes nothing that runs: propose a change only when a release falls
+  # outside a range, and all of them in one pull request, so the lock is regenerated once.
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
+    versioning-strategy: increase-if-necessary
+    groups:
+      python:
+        patterns: ["*"]
     open-pull-requests-limit: 5
