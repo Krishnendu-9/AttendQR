@@ -438,6 +438,33 @@ def _register_cli(app):
             click.echo(f"  {problem}", err=True)
         raise SystemExit(1)
 
+    @app.cli.command('rotate-secret-key')
+    @click.option('--reencrypt-only', is_flag=True,
+                  help='Only re-encrypt two-step secrets under the current key (after rotating a SECRET_KEY '
+                       'set in the environment by hand).')
+    @click.option('--yes', is_flag=True, help='Do not ask for confirmation.')
+    def rotate_secret_key_command(reencrypt_only, yes):
+        """Replace the secret key; the old one is kept only to read older records."""
+        from .services.key_rotation import RotationError, reencrypt_two_step_secrets, rotate_secret_key
+        if reencrypt_only:
+            done, unreadable = reencrypt_two_step_secrets()
+        else:
+            if not yes:
+                click.confirm(
+                    "Stop the app first: until it restarts it keeps the old key and cannot read two-step secrets "
+                    "re-encrypted now. Everyone is signed out. Continue?", abort=True,
+                )
+            try:
+                done, unreadable = rotate_secret_key()
+            except RotationError as exc:
+                raise click.ClickException(str(exc)) from None
+            click.echo("The secret key was replaced; the old one is kept in old_secret_keys beside it. "
+                       "Back up both files, then start the app.")
+        click.echo(f"Re-encrypted {done} two-step secret(s) under the current key.")
+        if unreadable:
+            click.echo(f"{unreadable} could not be read with any known key; reset those accounts' two-step sign-in.",
+                       err=True)
+
     @app.cli.command('purge-scan-ips')
     def purge_scan_ips_command():
         """Clear scan IP addresses older than SCAN_IP_RETENTION_DAYS (the app also does this hourly)."""

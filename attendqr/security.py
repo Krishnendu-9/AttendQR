@@ -25,9 +25,55 @@ INSECURE_SECRET_KEYS = frozenset({
 })
 
 
+OLD_SECRET_KEYS_FILENAME = 'old_secret_keys'  # noqa: S105 - a file name, not a key
+
+
+def secret_key_path(app):
+    """Where the generated key lives (instance/secret_key unless SECRET_KEY_FILE says otherwise)."""
+    return app.config.get('SECRET_KEY_FILE') or os.path.join(app.instance_path, 'secret_key')
+
+
+def old_secret_keys_path(app):
+    """Where `flask rotate-secret-key` keeps the keys it replaced: beside the key file."""
+    return os.path.join(os.path.dirname(secret_key_path(app)), OLD_SECRET_KEYS_FILENAME)
+
+
 def configure_secret_key(app):
-    """Use SECRET_KEY from the environment, or a private key persisted in the instance folder."""
+    """Use SECRET_KEY from the environment, or a private key persisted in the instance folder.
+
+    Also loads OLD_SECRET_KEYS, the keys a rotation replaced (see services/key_rotation.py).
+    """
+    _configure_current_key(app)
+    app.config['OLD_SECRET_KEYS'] = _old_secret_keys(app)
+
+
+def secret_keys(app=None):
+    """Every key still known, oldest first and the current one last.
+
+    Only for reading what an older key wrote (two-step secrets, the audit chain). Sessions and
+    QR tokens use SECRET_KEY alone: after a rotation forced by a leaked key, the old key must not
+    still sign people in or hand out scan grants.
+    """
+    config = (app or current_app).config
+    return [*(config.get('OLD_SECRET_KEYS') or ()), config['SECRET_KEY']]
+
+
+def _old_secret_keys(app):
+    """OLD_SECRET_KEYS when set (the environment), else the file a rotation wrote; oldest first."""
+    keys = list(app.config.get('OLD_SECRET_KEYS') or ())
+    if not keys:
+        try:
+            with open(old_secret_keys_path(app), encoding='utf-8') as handle:
+                keys = [line.strip() for line in handle if line.strip()]
+        except FileNotFoundError:
+            pass
+    current = app.config['SECRET_KEY']
+    return [key for key in dict.fromkeys(keys) if key != current]
+
+
+def _configure_current_key(app):
     key = app.config.get('SECRET_KEY')
+    app.config['SECRET_KEY_FROM_FILE'] = False
     if key and key not in INSECURE_SECRET_KEYS:
         return
     if key:
@@ -39,7 +85,8 @@ def configure_secret_key(app):
             "so AttendQR can generate a private key, or set it to a long random value."
         )
 
-    path = os.path.join(app.instance_path, 'secret_key')
+    path = secret_key_path(app)
+    app.config['SECRET_KEY_FROM_FILE'] = True
     try:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:

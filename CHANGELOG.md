@@ -124,6 +124,11 @@ they run by themselves at startup (or with `flask --app wsgi init-db`).
 - `flask verify-audit --head` compares the activity log with a head recorded earlier: a SQLite
   backup, or a `SEQ:HASH` value as `backup-db` and `verify-audit` now print it. Cutting off the
   newest entries together with the head record, which the database alone cannot show, is reported.
+- `flask rotate-secret-key` replaces the secret key. The old key moves to `instance/old_secret_keys`
+  (or `OLD_SECRET_KEYS`) and is used only to verify the activity log entries it sealed and to read
+  two-step secrets it encrypted; every two-step secret is re-encrypted under the new key. Sessions
+  and QR tokens use the new key alone, so everyone signs in again. Changing the key no longer breaks
+  the activity log's verification.
 
 ## [1.0.0] - 2026-11-18
 

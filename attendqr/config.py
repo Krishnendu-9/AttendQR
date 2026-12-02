@@ -42,6 +42,12 @@ def staff_domains_from_env():
 class Config:
     # Leave SECRET_KEY unset to have a private key generated in instance/secret_key.
     SECRET_KEY = os.environ.get('SECRET_KEY') or None
+    # Keys replaced by a rotation, comma-separated, oldest first. They only read what they wrote
+    # (two-step secrets, the activity log chain); nothing new is signed with them. Unset, the
+    # instance/old_secret_keys file that `flask rotate-secret-key` keeps is used.
+    OLD_SECRET_KEYS = tuple(key.strip() for key in os.environ.get('OLD_SECRET_KEYS', '').split(',') if key.strip())
+    # Where the generated key is kept; None means instance/secret_key.
+    SECRET_KEY_FILE = None
 
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///attendance.db')
     SQLALCHEMY_TRACK_MODIFICATIONS = False

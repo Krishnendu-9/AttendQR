@@ -27,6 +27,7 @@ AttendQR/
       integrity.py      The integrity report: failed checks, buddy pairs, new phones, manual entries
       eligibility.py    Exam eligibility and condonation
       audit.py          The hash-chained activity log: sealing, `flask verify-audit` and recorded heads
+      key_rotation.py   `flask rotate-secret-key`: a new SECRET_KEY, the old one kept to read older records
       locks.py          Locked semesters: the checks routes make, and the guard on every database flush that
                         refuses any change to a locked semester's records
       sessions.py       Starting a QR session (from the Generate form or the routine) and who is absent from one
@@ -133,6 +134,7 @@ The interface is server-rendered Jinja templates. There is no separate frontend 
 - `attendance.db`: the SQLite database (default `DATABASE_URL`)
 - `attendance.db-wal`, `attendance.db-shm`: SQLite's write-ahead log, present while the app runs. Back up with `flask backup-db`, not by copying files.
 - `secret_key`: generated on first start when `SECRET_KEY` is not set. Keep it private and back it up: deleting it signs everyone out, and the activity log's hash chain and the encrypted two-step secrets depend on it.
+- `old_secret_keys`: the keys `flask rotate-secret-key` replaced, oldest first, kept only to read what they wrote. Back it up with `secret_key`.
 - `initial_principal_password`: the first Principal's one-time password; deleted once it has been replaced.
 - `backups/`: written by `flask backup-db`.
 

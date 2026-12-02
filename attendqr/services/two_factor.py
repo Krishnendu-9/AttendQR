@@ -13,8 +13,10 @@ Works with any authenticator: Google, Microsoft, Zoho, 2FAS, Aegis, password man
   other staff may turn it on. Students never use it.
 - Secrets are stored encrypted with Fernet (AES with an HMAC), under a key derived from
   SECRET_KEY, which is not in the database. A copy of the database alone cannot produce codes.
-  Changing SECRET_KEY makes the stored secrets unreadable: those accounts sign in with a
-  recovery code, or the Principal resets their two-step sign-in.
+  Secrets written under a key that `flask rotate-secret-key` replaced are still read with it
+  (OLD_SECRET_KEYS), and the rotation re-encrypts them all under the new one. A key that is
+  simply lost makes them unreadable: those accounts sign in with a recovery code, or the
+  Principal resets their two-step sign-in.
 """
 import base64
 import hashlib
@@ -25,12 +27,12 @@ import secrets
 import time
 
 import pyotp
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from flask import current_app
 from pyotp.totp import TOTP
 
 from ..models import STAFF_ROLES
-from ..security import TEMPORARY_PASSWORD_ALPHABET
+from ..security import TEMPORARY_PASSWORD_ALPHABET, secret_keys
 from ..utils import utc_now
 
 STEP_SECONDS = 30
@@ -53,9 +55,33 @@ def is_enabled(user):
 
 # ── Encryption at rest ───────────────────────────────────────
 
-def _fernet():
-    key = hmac.new(str(current_app.config['SECRET_KEY']).encode(), SECRET_KEY_PURPOSE, hashlib.sha256).digest()
+def _fernet_for(secret_key):
+    key = hmac.new(str(secret_key).encode(), SECRET_KEY_PURPOSE, hashlib.sha256).digest()
     return Fernet(base64.urlsafe_b64encode(key))
+
+
+def _fernet():
+    """Encrypts under the current SECRET_KEY; decrypts under it or any of OLD_SECRET_KEYS (newest first)."""
+    return MultiFernet([_fernet_for(key) for key in reversed(secret_keys())])
+
+
+def reencrypt_secrets(users):
+    """Re-encrypt the given accounts' stored secrets under the current key.
+
+    Returns (re-encrypted, unreadable): a secret no known key opens is left as it is.
+    """
+    fernet, done, unreadable = _fernet(), 0, 0
+    for user in users:
+        for attribute in ('totp_secret', 'totp_pending_secret'):
+            stored = getattr(user, attribute)
+            if not stored:
+                continue
+            try:
+                setattr(user, attribute, fernet.rotate(stored.encode()).decode('ascii'))
+                done += 1
+            except InvalidToken:
+                unreadable += 1
+    return done, unreadable
 
 
 def encrypt_secret(secret):

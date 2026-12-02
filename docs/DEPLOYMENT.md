@@ -230,7 +230,7 @@ The README lists the results and what limits them.
 - `TOTP_REQUIRED_ROLES` (default `principal,hod`): roles that must set up two-step sign-in at their next sign-in. `none` requires nobody (for a quick demo); `principal,hod,teacher` requires all staff.
 - `TOTP_ISSUER` (default `AttendQR`): the name authenticator apps show next to the code.
 - Codes depend on the clock: keep the server's time synchronised (Windows and Linux do this by default).
-- The secrets are stored encrypted, under a key derived from `SECRET_KEY`, so a copy of the database alone cannot produce codes. Keep `instance/secret_key` (or your `SECRET_KEY`) with your backups: under a different key the secrets cannot be read, and those accounts must sign in with a recovery code or have their two-step sign-in reset by the Principal.
+- The secrets are stored encrypted, under a key derived from `SECRET_KEY`, so a copy of the database alone cannot produce codes. Keep `instance/secret_key` and `instance/old_secret_keys` (or your `SECRET_KEY` and `OLD_SECRET_KEYS`) with your backups: under a key that is simply lost the secrets cannot be read, and those accounts must sign in with a recovery code or have their two-step sign-in reset by the Principal. To replace the key on purpose, see [Rotating the secret key](#rotating-the-secret-key).
 
 ## Exam eligibility
 
@@ -249,4 +249,19 @@ flask --app wsgi verify-audit --head 1234:9f86d0...            # or with a head 
 
 - Someone with database access could cut off the newest entries together with the head record, which the database alone cannot show. A head recorded earlier does: every SQLite backup holds the head of its moment (`backup-db` prints it as `SEQ:HASH`), and `verify-audit` prints the current one. Keep backups, or at least those values, somewhere the server cannot change, and check with `--head`. On PostgreSQL, write down the value `verify-audit` prints with each `pg_dump`.
 - A missing head record is reported too, since nothing new is sealed without it. If no entry was ever sealed (a database where an older `seed-demo --reset` deleted it), `verify-audit --seal` starts the chain; once entries have been sealed, a missing head is never replaced on its own.
-- The key comes from `SECRET_KEY`. Keep `instance/secret_key` (or your `SECRET_KEY`) with your backups; with a different key, every entry looks changed.
+- The key comes from `SECRET_KEY`. Keep `instance/secret_key` and `instance/old_secret_keys` (or your `SECRET_KEY` and `OLD_SECRET_KEYS`) with your backups; without the key an entry was sealed with, it looks changed.
+
+## Rotating the secret key
+
+Replace the key when it may have leaked (a copied `instance` folder, a former administrator), or on a schedule:
+
+```powershell
+# Stop the app first, then:
+flask --app wsgi rotate-secret-key
+```
+
+- It writes a new `instance/secret_key` and moves the old key to `instance/old_secret_keys`, re-encrypts every two-step secret under the new key, and records the rotation in the activity log. Back up both files.
+- **Everyone is signed out**, and a QR code on screen is replaced within seconds: sessions and QR tokens are signed with the current key only, so a leaked old key cannot sign anyone in or hand out scan grants.
+- The old keys are kept only to read what they wrote: the activity log entries sealed with them (an entry may verify with an older key only until a newer key has sealed one, so an old key cannot add entries after a rotation), and any two-step secret written by a server still running the old key.
+- If the key leaked together with a copy of the database, the two-step secrets in that copy are exposed: also reset two-step sign-in for staff on the Accounts page.
+- **`SECRET_KEY` set in the environment:** rotate it there. Add the current value to the end of `OLD_SECRET_KEYS` (comma-separated, oldest first), set a new `SECRET_KEY`, restart, then run `flask --app wsgi rotate-secret-key --reencrypt-only`.

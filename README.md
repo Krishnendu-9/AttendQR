@@ -104,7 +104,7 @@ Each rule has tests. What is *not* covered, such as registering a friend's phone
 - **Tests.** pytest, with each test on its own database built by the real migrations. CI runs them on Python 3.11 to 3.14 and on PostgreSQL, and runs browser tests (Playwright) of the QR class flow with an axe-core accessibility check in both themes. It also runs a migration-versus-model check on both databases, pyright, ruff (including bandit's security rules), a coverage floor, `pip-audit` on the pinned, hash-checked dependencies, and a Docker smoke test that walks the attendance flow against the built image.
 - **Migrations.** Alembic, with tests that upgrade and downgrade with data in place, and an automatic upgrade path for databases created before migrations existed.
 - **Time.** Stored in UTC and shown in the college's time zone (set on the Settings page, starting from `TIMEZONE`).
-- **Security.** Two-step sign-in (TOTP, each code usable once, secrets encrypted at rest), CSRF on every form, a CSP with no inline scripts or styles, signed QR tokens, network allowlisting that fails closed, an HMAC-chained activity log, and a 30-day retention for scan IP addresses. See the [threat model](docs/THREAT_MODEL.md).
+- **Security.** Two-step sign-in (TOTP, each code usable once, secrets encrypted at rest), CSRF on every form, a CSP with no inline scripts or styles, signed QR tokens, network allowlisting that fails closed, an HMAC-chained activity log, secret key rotation that keeps the log verifiable, and a 30-day retention for scan IP addresses. See the [threat model](docs/THREAT_MODEL.md).
 - **Operations.** Request ids in every log line, optional JSON logs, an access log without IPs or tokens, Prometheus metrics behind a token, a health check, safe online backups, and a non-root Docker image.
 
 ```text
@@ -147,7 +147,6 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:test@localhost:5432/atte
 ## Known limits and next steps
 
 - **The device lock is a cookie.** It stops one phone serving two students, but not a student registering a friend's phone first. The next step is passkeys (WebAuthn): a key on the phone that cannot be copied. Browsers allow passkeys only over HTTPS, so they come with an HTTPS deployment.
-- **Changing `SECRET_KEY`** makes the activity log fail verification and the stored two-step secrets unreadable (those accounts use a recovery code or a reset). Rotating the key without that needs key versions.
 - **The newest end of the audit chain** can be cut off together with its head record by someone with database access. Every backup holds the head of its moment, and `flask verify-audit --head <backup>` shows such a cut, so keep backups where the server cannot change them.
 - **One process by default.** See *Measured performance* for when to add workers on PostgreSQL.
 

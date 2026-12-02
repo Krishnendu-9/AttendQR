@@ -32,12 +32,23 @@ from sqlalchemy.orm import Session
 
 from ..extensions import db
 from ..models import ActivityLog, AuditChain
+from ..security import secret_keys
 
 GENESIS = ''
 
 
+def _key_for(secret_key):
+    return hmac.new(str(secret_key).encode(), b'attendqr-audit-chain', hashlib.sha256).digest()
+
+
 def _key():
-    return hmac.new(str(current_app.config['SECRET_KEY']).encode(), b'attendqr-audit-chain', hashlib.sha256).digest()
+    """The key new entries are sealed with: from the current SECRET_KEY."""
+    return _key_for(current_app.config['SECRET_KEY'])
+
+
+def _keys():
+    """The keys entries may have been sealed with, oldest first: OLD_SECRET_KEYS, then SECRET_KEY."""
+    return [_key_for(secret_key) for secret_key in secret_keys()]
 
 
 def entry_digest(previous_hash, seq, entry, key=None):
@@ -175,7 +186,8 @@ def _walk_chain(max_problems):
             check.problems.append("The chain's head record is missing, so no entry has been sealed. Nothing was "
                                   "sealed before, so `flask verify-audit --seal` starts the chain.")
 
-    key = _key()
+    keys = _keys()
+    generation = 0  # index in `keys` of the newest key that has sealed an entry so far
     expected_seq, previous = 0, GENESIS
     for entry in ActivityLog.query.filter(ActivityLog.chain_seq.isnot(None)).order_by(ActivityLog.chain_seq).yield_per(500):
         expected_seq += 1
@@ -183,9 +195,15 @@ def _walk_chain(max_problems):
         if entry.chain_seq != expected_seq:
             check.problems.append(f"Entries {expected_seq} to {entry.chain_seq - 1} of the chain are missing (deleted).")
             expected_seq = entry.chain_seq
-        if entry_digest(previous, entry.chain_seq, entry, key) != entry.entry_hash:
+        # An entry may be sealed with the key of its time or a newer one, never an older one: once a
+        # newer key has sealed, a replaced (perhaps leaked) key cannot add or rewrite what follows.
+        sealed_by = next((index for index in range(generation, len(keys)) if hmac.compare_digest(
+            entry_digest(previous, entry.chain_seq, entry, keys[index]), entry.entry_hash or '')), None)
+        if sealed_by is None:
             check.problems.append(f"Entry {entry.chain_seq} (log id {entry.id}, '{entry.action}') was changed "
                                   "after it was sealed.")
+        else:
+            generation = sealed_by
         previous = entry.entry_hash or ''
         if len(check.problems) >= max_problems:
             break
