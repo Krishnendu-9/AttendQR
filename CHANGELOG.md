@@ -8,6 +8,8 @@ they run by themselves at startup (or with `flask --app wsgi init-db`).
 
 ### Fixed
 
+- "Not recorded" on a routine class in a rose or orange subject colour was amber text below
+  4.5:1 contrast in the light theme (4.3:1). Inside a routine block it is now a darker amber.
 - The activity log no longer cuts long entries at 255 characters. The reason for a correction comes
   last ("... Reason: phone battery died"), so it was the part that got lost. Migration
   `0026_activity_log_text`; existing entries are unchanged and the audit chain still verifies.

@@ -56,6 +56,8 @@
   --success-soft: #ECFDF5;
   --warning: #B45309;
   --warning-soft: #FFFBEB;
+  /* Amber text inside a subject-tinted routine block, where --warning falls below 4.5:1. */
+  --warning-strong: #92400E;
   --destructive: #B91C1C;
   --destructive-soft: #FEF2F2;
   /* Solid red for the confirm button of a destructive action (white text stays readable in both themes). */
@@ -99,6 +101,7 @@
   --success-soft: #13291F;
   --warning: #FBBF24;
   --warning-soft: #2B2112;
+  --warning-strong: #FBBF24;
   --destructive: #F87171;
   --destructive-soft: #2A1416;
   --destructive-solid: #DC2626;
@@ -961,8 +964,11 @@
 
 /* ── Outside the layers ───────────────────────────────────── */
 /* Unlayered rules beat every layer, including Tailwind's utilities: inside a routine block's tint,
-   .text-muted-foreground is darker in the light theme so it stays at 4.5:1 on every subject colour
-   (the same colour as the utility in the dark theme). */
+   .text-muted-foreground and .text-warning ("Not recorded") are darker in the light theme so they
+   stay at 4.5:1 on every subject colour (the same colours as the utilities in the dark theme). */
 .subject-tint .text-muted-foreground {
   color: var(--muted-strong);
+}
+.subject-tint .text-warning {
+  color: var(--warning-strong);
 }
