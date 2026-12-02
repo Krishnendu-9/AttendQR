@@ -75,6 +75,7 @@ The system supports four roles:
 - Logs in with the student email and the temporary password given by staff, and must set a private password at first login.
 - Marks attendance only from their own registered phone; each phone can be registered to one student.
 - Applies for leave and can withdraw a request until it is decided; sees the decision and any note.
+- Gets notifications of changes staff made to their attendance, leave or exam eligibility, and sees only their own.
 - Sees their own routine (only their groups) and today's classes, with cancellations and moves.
 
 ## Account Verification

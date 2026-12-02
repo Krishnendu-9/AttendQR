@@ -129,6 +129,9 @@ they run by themselves at startup (or with `flask --app wsgi init-db`).
   two-step secrets it encrypted; every two-step secret is re-encrypted under the new key. Sessions
   and QR tokens use the new key alone, so everyone signs in again. Changing the key no longer breaks
   the activity log's verification.
+- **Notifications** for students, under a bell in the header: marked present by hand or an entry
+  removed (with the reason), a failed spot check, a session deleted with their attendance, leave
+  approved, rejected or reopened, a condonation granted or withdrawn. Migration `0031_notification`.
 
 ## [1.0.0] - 2026-11-18
 

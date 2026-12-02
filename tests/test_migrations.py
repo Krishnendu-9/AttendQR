@@ -660,3 +660,23 @@ def test_leave_window_migration_fills_approved_leave(app, data):
     assert as_datetime(rows['approved']) == datetime(2026, 3, 1, 18, 30)  # 2 March in Asia/Kolkata
     assert as_datetime(ends) == datetime(2026, 3, 3, 18, 30)
     assert rows['pending'] is None
+
+
+def test_notification_migration_round_trip(app, data):
+    """0031 adds the notification table; down drops it, and a deleted login takes its notices with it."""
+    from flask_migrate import downgrade, upgrade
+
+    from attendqr.extensions import db
+
+    db.session.remove()
+    downgrade(revision='0030_leave_window')
+    with db.engine.connect() as connection:
+        assert 'notification' not in sa.inspect(connection).get_table_names()
+    upgrade()
+    with db.engine.begin() as connection:
+        user_id = connection.execute(sa.text("SELECT id FROM user_account WHERE username = :u"),
+                                     {'u': data.student}).scalar()
+        connection.execute(sa.text("INSERT INTO notification (user_id, kind, message, created_at) "
+                                   "VALUES (:u, 'attendance_added', 'Hello', CURRENT_TIMESTAMP)"), {'u': user_id})
+        connection.execute(sa.text("DELETE FROM user_account WHERE id = :u"), {'u': user_id})
+        assert connection.execute(sa.text("SELECT COUNT(*) FROM notification")).scalar() == 0

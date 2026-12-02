@@ -161,6 +161,18 @@ When a semester's attendance is final (usually after exams), the HOD or the Prin
 
 The Excel export lists every student with their status and, for condoned students, who condoned it and why.
 
+## Notifications
+
+A student sees their percentage whenever they look, but not why it moved. The bell in a student's header (with the number of new ones) lists the changes someone else made to their records:
+
+- marked present by hand, or an entry removed, with the reason given
+- a spot check they failed, which removed the attendance
+- a session deleted together with its attendance, with the reason
+- leave approved, rejected (with the note) or reopened
+- a condonation granted or withdrawn (the reason is not shown: it may be private)
+
+So a correction made to someone's attendance is never quiet to the person it affects. A notice is saved together with the change it reports: a change refused (a locked semester, for example) leaves none. A student whose login is turned off gets none. Opening the page marks them read; notices older than 180 days are deleted.
+
 ## Two-step sign-in
 
 Staff can add a second step to their sign-in from **Account → Two-step sign-in**: scan the QR code with an authenticator app (Google, Microsoft, Zoho, 2FAS, Aegis, a password manager...) and type the 6-digit code it shows. AttendQR then asks for a current code after the password at every sign-in. Each code works once.

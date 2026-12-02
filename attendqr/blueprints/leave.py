@@ -7,6 +7,7 @@ from ..access import can_access_student, department_filter, is_principal, log_ac
 from ..extensions import db
 from ..models import LeaveRequest, Student
 from ..services import leave as leave_rules
+from ..services import notifications
 from ..services.leave import (
     MAX_NOTE_LENGTH,
     describe_range,
@@ -139,6 +140,7 @@ def decide(id):
                  f"{'Approved' if decision == 'approve' else 'Rejected'} {leave.kind_label.lower()} leave for "
                  f"{student.name} ({student.roll_no}): {describe_range(leave)}." + (f" Note: {note}" if note else ''),
                  'leave_request', leave.id, student.department_id)
+    notifications.leave_decided(leave, describe_range(leave))
     db.session.commit()
     flash(f"Leave for {student.name} {leave.status}.", 'success')
     return redirect(url_for('leave.index'))
@@ -179,6 +181,7 @@ def reopen(id):
                  f"Reopened {leave.kind_label.lower()} leave for {student.name} ({student.roll_no}): "
                  f"{describe_range(leave)}, which was {previous}. Reason: {note}",
                  'leave_request', leave.id, student.department_id)
+    notifications.leave_reopened(leave, describe_range(leave), note)
     db.session.commit()
     flash(f"Leave for {student.name} is waiting for a decision again.", 'success')
     return redirect(url_for('leave.index'))

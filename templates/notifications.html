@@ -1,0 +1,30 @@
+{% extends 'layouts/app.html' %}
+{% from 'components/ui.html' import badge, page_header, card, empty_state, relative_time with context %}
+{% set page_title = 'Notifications' %}
+
+{% block content %}
+{{ page_header('Notifications', 'Changes someone else made to your attendance, leave or exam eligibility.') }}
+
+{% call card(flush=True) %}
+  {% if items %}
+  <ul class="divide-y divide-border">
+    {% for notice in items %}
+    <li class="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="min-w-0">
+        <p class="text-body-md text-foreground">{{ notice.message }}</p>
+        {% if notice.link %}
+        <a href="{{ notice.link }}" class="mt-1 inline-block text-body-sm text-link hover:underline">Open</a>
+        {% endif %}
+      </div>
+      <div class="flex shrink-0 items-start gap-3 text-body-sm sm:text-right">
+        {% if notice.id in unread %}{{ badge('New', 'info') }}{% endif %}
+        <div>{{ relative_time(notice.created_at) }}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    {{ empty_state('bell', 'Nothing yet', 'When a teacher or your HOD changes your attendance, leave or eligibility, you hear about it here.') }}
+  {% endif %}
+{% endcall %}
+{% endblock %}

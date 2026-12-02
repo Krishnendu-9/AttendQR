@@ -21,6 +21,7 @@ from ..access import (
 )
 from ..extensions import db
 from ..models import ActivityLog, ClassSession, Student, Subject, User
+from ..services import notifications
 from ..services.changes import allowed_kinds, can_undo, may_run
 from ..services.occurrences import NOT_RECORDED, occurrences
 from ..services.reports import attendance_counts, build_student_attendance_summary, total_attendance
@@ -145,3 +146,15 @@ def dev_components():
 @role_required('student')
 def student_attendance():
     return render_student_dashboard()
+
+
+@bp.route('/notifications')
+@login_required
+def notifications_page():
+    """The signed-in person's notices, newest first; opening the page marks them read."""
+    items = notifications.recent(current_user)
+    unread = {notice.id for notice in items if notice.read_at is None}
+    if unread:
+        notifications.mark_all_read(current_user)
+        db.session.commit()
+    return render_template('notifications.html', items=items, unread=unread)

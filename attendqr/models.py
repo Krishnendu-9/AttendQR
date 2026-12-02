@@ -694,3 +694,21 @@ class Condonation(db.Model):
 
     student = db.relationship('Student', backref=db.backref('condonations', cascade='all, delete-orphan'))
     granted_by = db.relationship('User', foreign_keys=[granted_by_user_id])
+
+
+class Notification(db.Model):
+    """Something a person should hear about without going to look: a change someone else made to
+    their leave, attendance or exam eligibility (services/notifications.py). Shown under the bell."""
+    __table_args__ = (
+        db.Index('ix_notification_user_read', 'user_id', 'read_at'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    # Goes with the account: deleting a login deletes its notices (the database cascades).
+    user_id = db.Column(db.Integer, db.ForeignKey('user_account.id', ondelete='CASCADE', name='fk_notification_user'),
+                        nullable=False)
+    kind = db.Column(db.String(30), nullable=False)
+    message = db.Column(db.String(300), nullable=False)
+    # Where to see more (a path in the app), if anywhere.
+    link = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    read_at = db.Column(db.DateTime, nullable=True)

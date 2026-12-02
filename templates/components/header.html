@@ -41,6 +41,15 @@
     </button>
     <button type="button" class="btn btn-ghost btn-icon md:hidden" @click="$dispatch('palette:open')" aria-label="Search">{{ icon('search', 'size-5') }}</button>
 
+    {% if role == 'student' %}
+    {% set unread = unread_notifications() %}
+    <a href="{{ url_for('main.notifications_page') }}" class="btn btn-ghost btn-icon relative"
+      aria-label="Notifications{{ ', ' ~ unread ~ ' new' if unread }}"{% if request.endpoint == 'main.notifications_page' %} aria-current="page"{% endif %}>
+      {{ icon('bell', 'size-5') }}
+      {% if unread %}<span class="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-label-sm tabular-nums text-primary-foreground" aria-hidden="true">{{ unread if unread < 10 else '9+' }}</span>{% endif %}
+    </a>
+    {% endif %}
+
     <div x-data="dropdown" data-align="end" class="relative" @keydown="onKeydown" @click.outside="close(false)">
       <button type="button" x-ref="button" @click="toggle" aria-haspopup="menu" :aria-expanded="open ? 'true' : 'false'" aria-label="Account menu"
         class="flex items-center gap-2 rounded-full p-0.5 transition-shadow focus-visible:shadow-focus focus-visible:outline-none">

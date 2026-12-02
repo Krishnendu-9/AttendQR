@@ -15,6 +15,7 @@ from ..access import (
 )
 from ..extensions import db
 from ..models import STAFF_ROLES, ClassSession, Condonation, Department, Semester, Student, Subject, Teacher
+from ..services import notifications
 from ..services.analytics import PERIODS, build_class_trends, parse_weeks
 from ..services.eligibility import LABELS, NEEDS_CONDONATION, build_eligibility, export_rows
 from ..services.integrity import (
@@ -220,6 +221,7 @@ def condone(semester_id, student_id):
     log_activity('attendance_condoned', f"Condoned {row['student'].name} ({row['student'].roll_no}) at "
                  f"{row['percentage']}% for {semester.name}. Reason: {reason}", 'student', student_id,
                  semester.department_id)
+    notifications.condonation_granted(row['student'], semester)
     db.session.commit()
     flash(f"{row['student'].name} may sit the exams (condoned).", 'success')
     return _eligibility_page(semester)
@@ -235,6 +237,7 @@ def revoke_condonation(id):
     student = condonation.student
     log_activity('condonation_revoked', f"Revoked the condonation of {student.name} ({student.roll_no}) for "
                  f"{semester.name}.", 'student', student.id, semester.department_id)
+    notifications.condonation_revoked(student, semester)
     db.session.delete(condonation)
     db.session.commit()
     flash(f"Condonation for {student.name} revoked.", 'success')

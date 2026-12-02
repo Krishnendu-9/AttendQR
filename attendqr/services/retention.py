@@ -1,8 +1,9 @@
-"""Clearing scan IP addresses after SCAN_IP_RETENTION_DAYS.
+"""Clearing scan IP addresses after SCAN_IP_RETENTION_DAYS, and old notifications.
 
 The attendance entry itself is kept; only its scan_ip is set to NULL. The app
 does this itself, at most once an hour on an incoming request, so the limit
 holds without a separate scheduled job. `flask purge-scan-ips` runs it on demand.
+Students' notifications older than notifications.KEEP_DAYS go in the same hourly run.
 """
 import time
 from datetime import timedelta
@@ -14,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..extensions import db
 from ..models import Attendance
 from ..utils import utc_now
+from . import notifications
 
 PURGE_INTERVAL_SECONDS = 3600
 
@@ -60,3 +62,7 @@ def register_scan_ip_purge(app):
             return
         if cleared:
             app.logger.info("Cleared %d scan IP addresses past the %d-day retention period", cleared, days)
+        try:
+            notifications.purge_old()
+        except SQLAlchemyError:
+            app.logger.exception("Could not delete old notifications; will retry in an hour")

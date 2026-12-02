@@ -38,7 +38,7 @@ from .security import (
     validate_csrf_request,
     wants_json_response,
 )
-from .services import two_factor
+from .services import notifications, two_factor
 from .services.network import describe_scan_networks, parse_scan_networks
 from .services.retention import purge_expired_scan_ips, register_scan_ip_purge
 from .services.settings import get_setting, institution_name, term, terms
@@ -349,6 +349,8 @@ def _register_template_helpers(app):
             'staff_domains': app.config['ALLOWED_STAFF_DOMAINS'],
             'js_config': build_js_config,
             'static_url': static_url,
+            # Called by the header for students only, so other pages make no query for it.
+            'unread_notifications': lambda: notifications.unread_count(current_user),
         }
 
 

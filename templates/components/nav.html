@@ -58,6 +58,7 @@
   {'label': 'New student', 'icon': 'user-plus', 'endpoint': 'students.new', 'show': staff, 'keywords': 'add create student'},
   {'label': 'Start a QR session', 'icon': 'scan-line', 'endpoint': 'attendance.generate_qr', 'show': staff, 'keywords': 'generate new session class'},
   {'label': 'Account and password', 'icon': 'settings', 'endpoint': 'auth.account', 'show': role is not none, 'keywords': 'profile change password security'},
+  {'label': 'Notifications', 'icon': 'bell', 'endpoint': 'main.notifications_page', 'show': role == 'student', 'keywords': 'notices bell changes alerts'},
 ] %}
 {% set actions = namespace(items=[]) %}
 {% for item in palette_spec if item['show'] %}

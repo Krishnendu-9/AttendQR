@@ -42,7 +42,8 @@ AttendQR/
       changes.py        Changes for one date: cancel, move, substitute, extra class; who may make them
       planned.py        Planned against held: totals per subject and teacher, and the export
       routine_import.py Filling a draft routine from a spreadsheet, one row per class
-      retention.py      Clearing scan IP addresses after SCAN_IP_RETENTION_DAYS
+      retention.py      Clearing scan IP addresses after SCAN_IP_RETENTION_DAYS, and old notifications
+      notifications.py  Notices to students about changes others made to their records (the bell)
       backup.py         Consistent SQLite backups (`flask backup-db`)
       settings.py       Institution settings: the registry, the server defaults, saving and resetting
       subject_colors.py Subject colours in the routine: the palette, automatic colours by the order subjects were added

@@ -26,6 +26,7 @@ from ...access import (
 from ...extensions import db
 from ...models import Attendance, ClassSession, SpotCheck, Student, Subject
 from ...security import is_safe_redirect_target
+from ...services import notifications
 from ...services.enrollment import was_in_class
 from ...services.groups import may_attend
 from ...services.locks import session_lock_error
@@ -227,6 +228,8 @@ def delete_session(id):
             flash(error, 'danger')
             return _redirect_after_session_action()
         description += f" with {present} attendance record(s). Reason: {note}"
+        for entry in Attendance.query.filter_by(session_id=class_session.id):
+            notifications.session_deleted(entry.student, class_session, note)
 
     log_activity(
         'qr_session_deleted', description + ('' if present else '.'),
@@ -292,6 +295,7 @@ def mark_present(id):
             f"manually. Reason: {note}",
             'class_session', class_session.id, subject.department_id,
         )
+        notifications.attendance_added(student, class_session, note)
         try:
             db.session.commit()
             flash(f"{student.name} marked present.", 'success')
@@ -324,6 +328,7 @@ def remove_attendance(id, attendance_id):
         f"({entry.source} entry). Reason: {note}",
         'class_session', class_session.id, class_session.subject.department_id,
     )
+    notifications.attendance_removed(student, class_session, note)
     db.session.delete(entry)
     db.session.commit()
     flash(f"Removed {student.name}'s attendance for this session.", 'success')
@@ -396,6 +401,7 @@ def resolve_spot_checks(id, check_id):
             log_activity('attendance_removed', f"Removed {student.name} ({student.roll_no}) from "
                          f"'{session_display_name(class_session)}' ({removed.source} entry). Reason: {FAILED_CHECK_NOTE}",
                          'class_session', class_session.id, department_id)
+            notifications.spot_check_failed(student, class_session)
         flash(f"{student.name} was not in the room; their attendance for this session was removed.", 'warning')
     db.session.commit()
     return _back_to_spot_checks(class_session)
