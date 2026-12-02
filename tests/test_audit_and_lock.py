@@ -118,6 +118,59 @@ def test_verify_audit_fails_on_tampering(app, data, client_for):
     assert result.exit_code == 1 and 'was changed after it was sealed' in result.output
 
 
+def recorded_head():
+    head = db.session.get(AuditChain, 1)
+    return f'{head.last_seq}:{head.last_hash}'
+
+
+def cut_off_newest_entry_with_the_head():
+    """What someone with database access can do: delete the newest entry and rewind the head to match."""
+    newest, previous = ActivityLog.query.order_by(ActivityLog.chain_seq.desc()).limit(2).all()
+    head = db.session.get(AuditChain, 1)
+    head.last_seq, head.last_hash = previous.chain_seq, previous.entry_hash
+    db.session.delete(newest)
+    db.session.commit()
+
+
+def test_verify_audit_prints_the_head_it_takes_back(app, data, client_for):
+    logged_actions(client_for(data.principal), data)
+    head = recorded_head()
+
+    result = app.test_cli_runner().invoke(args=['verify-audit'])
+    assert result.exit_code == 0 and head in result.output
+
+    result = app.test_cli_runner().invoke(args=['verify-audit', '--head', head])
+    assert result.exit_code == 0 and 'intact' in result.output and 'Compared with the head' in result.output
+
+
+def test_cutting_off_the_newest_entries_with_the_head_is_caught_by_a_recorded_head(app, data, client_for):
+    logged_actions(client_for(data.principal), data)
+    head = recorded_head()
+    cut_off_newest_entry_with_the_head()
+
+    assert verify_chain().ok  # undetectable from the database alone
+    result = app.test_cli_runner().invoke(args=['verify-audit', '--head', head])
+    assert result.exit_code == 1 and 'newest entries were removed since' in result.output
+
+
+def test_a_chain_rewritten_past_a_recorded_head_is_caught(app, data, client_for):
+    """After cutting entries off, new ones reuse their numbers; the recorded entry then differs."""
+    client = client_for(data.principal)
+    logged_actions(client, data)
+    head = recorded_head()
+    cut_off_newest_entry_with_the_head()
+    post(client, '/semesters', {'name': 'Later', 'department_id': data.mca_id})
+
+    assert verify_chain().ok
+    result = app.test_cli_runner().invoke(args=['verify-audit', '--head', head])
+    assert result.exit_code == 1 and 'differs from the head recorded earlier' in result.output
+
+
+def test_verify_audit_refuses_a_head_it_cannot_read(app, data):
+    result = app.test_cli_runner().invoke(args=['verify-audit', '--head', '12:not-a-hash'])
+    assert result.exit_code != 0 and 'neither SEQ:HASH' in result.output
+
+
 # ── Semester lock ────────────────────────────────────────────
 
 def lock(client, data, semester_id=None):

@@ -367,12 +367,22 @@ def _register_cli(app):
                   help='After backing up, keep only this many backups in the default folder (0 keeps all).')
     def backup_db_command(output, keep):
         """Copy the SQLite database safely while the app is running."""
+        from .services.audit import HeadError, backup_head, format_head
         from .services.backup import BackupError, backup_database, prune_backups
         try:
             path = backup_database(output)
         except BackupError as exc:
             raise click.ClickException(str(exc)) from None
         click.echo(f"Backed up the database to {path}")
+        try:
+            seq, head_hash = backup_head(path)
+        except HeadError as exc:
+            click.echo(str(exc), err=True)
+        else:
+            # Someone with database access can cut off the newest log entries together with the head;
+            # this backup (or the value below, kept elsewhere) shows it later.
+            click.echo(f"Activity log head in this backup: {format_head(seq, head_hash)}")
+            click.echo(f"Check the live log against it later with: flask verify-audit --head \"{path}\"")
         for removed in prune_backups(keep):
             click.echo(f"Removed old backup {removed}")
 
@@ -404,16 +414,25 @@ def _register_cli(app):
 
     @app.cli.command('verify-audit')
     @click.option('--seal', is_flag=True, help='Seal entries written outside a request first (e.g. by scripts).')
-    def verify_audit_command(seal):
+    @click.option('--head', 'recorded', metavar='SEQ:HASH|BACKUP',
+                  help='Also compare with a head recorded earlier: SEQ:HASH as printed, or a SQLite backup file.')
+    def verify_audit_command(seal, recorded):
         """Check the activity log's hash chain; exits with status 1 if it was tampered with."""
-        from .services.audit import seal_pending, verify_chain
+        from .services.audit import HeadError, format_head, read_head, seal_pending, verify_chain
+        try:
+            recorded_head = read_head(recorded) if recorded else None
+        except HeadError as exc:
+            raise click.ClickException(str(exc)) from None
         if seal:
             click.echo(f"Sealed {seal_pending()} pending entr(ies).")
-        check = verify_chain()
+        check = verify_chain(recorded_head=recorded_head)
         click.echo(f"Checked {check.entries} sealed entries; {check.unsealed} not sealed yet.")
         click.echo(f"Head: entry {check.head_seq}, hash {check.head_hash or '-'}")
+        if recorded_head:
+            click.echo(f"Compared with the head recorded earlier: entry {recorded_head[0]}.")
         if check.ok:
-            click.echo("The activity log is intact. Keep the head line above with your backups to detect truncation.")
+            click.echo("The activity log is intact. To detect truncation later, keep this head with your backups: "
+                       f"{format_head(check.head_seq, check.head_hash)}")
             return
         for problem in check.problems:
             click.echo(f"  {problem}", err=True)

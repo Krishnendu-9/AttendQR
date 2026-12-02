@@ -121,6 +121,9 @@ they run by themselves at startup (or with `flask --app wsgi init-db`).
 - A filter on the Students list for current students (the default), those who have left, or
   everyone.
 - CI checks that `requirements.lock` satisfies the ranges in `requirements.txt` (`pip check`).
+- `flask verify-audit --head` compares the activity log with a head recorded earlier: a SQLite
+  backup, or a `SEQ:HASH` value as `backup-db` and `verify-audit` now print it. Cutting off the
+  newest entries together with the head record, which the database alone cannot show, is reported.
 
 ## [1.0.0] - 2026-11-18
 

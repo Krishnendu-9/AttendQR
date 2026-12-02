@@ -12,13 +12,18 @@ walks the chain.
 - The two columns a foreign key may set to NULL on its own (the actor's account and the
   department, when those are deleted) are not hashed; the actor's username is.
 - Removing the newest entries and rewinding audit_chain to match is undetectable from the
-  database alone. Write the head (`flask verify-audit` prints it) somewhere else, for
-  example with each backup, and compare.
+  database alone. A head recorded earlier shows it: every SQLite backup holds the head of
+  its moment (`flask backup-db` prints it), and `flask verify-audit --head` compares the
+  live chain with a backup file or a SEQ:HASH value kept elsewhere.
 """
 import hashlib
 import hmac
 import json
+import re
+import sqlite3
+from contextlib import closing
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from flask import current_app, g, has_request_context
 from sqlalchemy import event
@@ -143,8 +148,19 @@ class ChainCheck:
         return not self.problems
 
 
-def verify_chain(max_problems=20):
-    """Recompute the whole chain. Unsealed entries are counted, not trusted."""
+def verify_chain(max_problems=20, recorded_head=None):
+    """Recompute the whole chain. Unsealed entries are counted, not trusted.
+
+    recorded_head: (seq, hash) from earlier (read_head()); the chain must still hold that entry
+    unchanged, which catches the newest entries being cut off together with the head.
+    """
+    check = _walk_chain(max_problems)
+    if recorded_head is not None:
+        check.problems.extend(recorded_head_problems(*recorded_head))
+    return check
+
+
+def _walk_chain(max_problems):
     check = ChainCheck()
     head = db.session.get(AuditChain, 1)
     check.head_seq, check.head_hash = (head.last_seq, head.last_hash) if head else (0, GENESIS)
@@ -177,3 +193,52 @@ def verify_chain(max_problems=20):
         check.problems.append(f"The chain ends at entry {expected_seq} but the head records entry {check.head_seq}: "
                               "the newest entries were removed, or the head was changed.")
     return check
+
+
+# ── A head recorded earlier ──────────────────────────────────
+
+class HeadError(ValueError):
+    """A recorded head that cannot be read; the message says why."""
+
+
+_HEAD_VALUE = re.compile(r'^(\d+):([0-9a-f]{64})$')
+
+
+def format_head(seq, head_hash):
+    """The head as `verify-audit --head` takes it."""
+    return f'{seq}:{head_hash}'
+
+
+def backup_head(path):
+    """(seq, hash) of the chain's head in a SQLite backup, read without changing the file."""
+    try:
+        uri = Path(path).resolve().as_uri() + '?mode=ro'
+        with closing(sqlite3.connect(uri, uri=True)) as backup:
+            row = backup.execute("SELECT last_seq, last_hash FROM audit_chain WHERE id = 1").fetchone()
+    except sqlite3.Error as exc:
+        raise HeadError(f"Cannot read the activity log head from {path}: {exc}.") from None
+    # No head row: nothing had been sealed when the backup was taken.
+    return (int(row[0]), row[1]) if row else (0, GENESIS)
+
+
+def read_head(value):
+    """(seq, hash) from SEQ:HASH (as backup-db and verify-audit print it) or from a SQLite backup file."""
+    match = _HEAD_VALUE.fullmatch(value.strip().lower())
+    if match:
+        return int(match[1]), match[2]
+    if not Path(value).is_file():
+        raise HeadError(f"{value!r} is neither SEQ:HASH (as backup-db prints it) nor a backup file.")
+    return backup_head(value)
+
+
+def recorded_head_problems(seq, head_hash):
+    """What a head recorded earlier shows about the chain now: nothing if that entry is still there, unchanged."""
+    if seq == 0:
+        return []  # recorded before anything was sealed
+    entry = ActivityLog.query.filter(ActivityLog.chain_seq == seq).first()
+    if entry is None:
+        return [(f"Entry {seq}, the newest when the head was recorded, is no longer in the chain: "
+                 "the newest entries were removed since.")]
+    if not hmac.compare_digest(entry.entry_hash or '', head_hash):
+        return [f"Entry {seq} differs from the head recorded earlier: the chain was rewritten from there or before."]
+    return []

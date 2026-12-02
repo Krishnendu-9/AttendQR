@@ -26,7 +26,7 @@ AttendQR/
       spot_checks.py    Random in-class checks of students marked present
       integrity.py      The integrity report: failed checks, buddy pairs, new phones, manual entries
       eligibility.py    Exam eligibility and condonation
-      audit.py          The hash-chained activity log: sealing and `flask verify-audit`
+      audit.py          The hash-chained activity log: sealing, `flask verify-audit` and recorded heads
       locks.py          Locked semesters: the checks routes make, and the guard on every database flush that
                         refuses any change to a locked semester's records
       sessions.py       Starting a QR session (from the Generate form or the routine) and who is absent from one

@@ -243,8 +243,10 @@ Every activity log entry is sealed into a hash chain right after the request tha
 ```powershell
 flask --app wsgi verify-audit          # exits with status 1 and names the entries if anything was changed or deleted
 flask --app wsgi verify-audit --seal   # first seal entries written outside a request (by scripts)
+flask --app wsgi verify-audit --head D:\backups\attendqr.db   # also compare with the head in an older backup
+flask --app wsgi verify-audit --head 1234:9f86d0...            # or with a head written down as SEQ:HASH
 ```
 
-- It prints the head of the chain (entry number and hash). Write that down with each backup: someone with database access could cut off the newest entries together with the head record, and only a copy kept elsewhere shows it.
+- Someone with database access could cut off the newest entries together with the head record, which the database alone cannot show. A head recorded earlier does: every SQLite backup holds the head of its moment (`backup-db` prints it as `SEQ:HASH`), and `verify-audit` prints the current one. Keep backups, or at least those values, somewhere the server cannot change, and check with `--head`. On PostgreSQL, write down the value `verify-audit` prints with each `pg_dump`.
 - A missing head record is reported too, since nothing new is sealed without it. If no entry was ever sealed (a database where an older `seed-demo --reset` deleted it), `verify-audit --seal` starts the chain; once entries have been sealed, a missing head is never replaced on its own.
 - The key comes from `SECRET_KEY`. Keep `instance/secret_key` (or your `SECRET_KEY`) with your backups; with a different key, every entry looks changed.

@@ -148,7 +148,7 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:test@localhost:5432/atte
 
 - **The device lock is a cookie.** It stops one phone serving two students, but not a student registering a friend's phone first. The next step is passkeys (WebAuthn): a key on the phone that cannot be copied. Browsers allow passkeys only over HTTPS, so they come with an HTTPS deployment.
 - **Changing `SECRET_KEY`** makes the activity log fail verification and the stored two-step secrets unreadable (those accounts use a recovery code or a reset). Rotating the key without that needs key versions.
-- **The newest end of the audit chain** can be cut off together with its head record by someone with database access; keep the head that `flask verify-audit` prints with your backups.
+- **The newest end of the audit chain** can be cut off together with its head record by someone with database access. Every backup holds the head of its moment, and `flask verify-audit --head <backup>` shows such a cut, so keep backups where the server cannot change them.
 - **One process by default.** See *Measured performance* for when to add workers on PostgreSQL.
 
 ## License
