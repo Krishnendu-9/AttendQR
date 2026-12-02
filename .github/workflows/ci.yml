@@ -64,6 +64,13 @@ jobs:
         pip install -r requirements.lock
         pip install pytest==9.2.0 ruff==0.17.5 pytest-cov==7.1.0 pyright==1.1.414
 
+    # The app's metadata takes its requirements from requirements.txt, so `pip check` fails when
+    # a pin in requirements.lock falls outside those ranges (a range raised without the lock).
+    - name: Check requirements.lock satisfies requirements.txt
+      run: |
+        pip install --no-deps -e .
+        pip check
+
     - name: Lint
       run: ruff check --output-format=github .
 

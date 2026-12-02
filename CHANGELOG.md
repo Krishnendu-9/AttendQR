@@ -120,6 +120,7 @@ they run by themselves at startup (or with `flask --app wsgi init-db`).
   moment. Migration `0029_student_left`.
 - A filter on the Students list for current students (the default), those who have left, or
   everyone.
+- CI checks that `requirements.lock` satisfies the ranges in `requirements.txt` (`pip check`).
 
 ## [1.0.0] - 2026-11-18
 
