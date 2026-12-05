@@ -88,7 +88,7 @@ def _client_address(value):
         address = ipaddress.ip_address((value or '').split('%', 1)[0])
     except ValueError:
         return None
-    if address.version == 6 and address.ipv4_mapped:
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
         return address.ipv4_mapped
     return address
 

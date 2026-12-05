@@ -675,24 +675,24 @@ def test_special_subject_flag_migration_round_trip(app, data):
         connection.execute(
             sa.text(
                 "INSERT INTO subject (name, department_id, semester_id, counts_towards_attendance) "
-                "VALUES ('__SPECIAL_CLASS__', :d, :s, 1)"
+                "VALUES ('__SPECIAL_CLASS__', :d, :s, :yes)"
             ),
-            {'d': data.mca_id, 's': data.sem1_id},
+            {'d': data.mca_id, 's': data.sem1_id, 'yes': True},
         )
         connection.execute(
             sa.text(
                 "INSERT INTO class_session (subject_id, created_at, expires_at, is_active) "
-                "VALUES (:subject, NULL, '2026-01-05 10:30:00', 1)"
+                "VALUES (:subject, NULL, '2026-01-05 10:30:00', :yes)"
             ),
-            {'subject': data.subject_id},
+            {'subject': data.subject_id, 'yes': True},
         )
         session_id = connection.execute(sa.text("SELECT MAX(id) FROM class_session")).scalar()
         connection.execute(
             sa.text(
                 "INSERT INTO attendance (student_id, session_id, timestamp, source, new_device) "
-                "VALUES (:student, :session, NULL, 'scan', 0)"
+                "VALUES (:student, :session, NULL, 'scan', :no)"
             ),
-            {'student': data.student_id, 'session': session_id},
+            {'student': data.student_id, 'session': session_id, 'no': False},
         )
 
     upgrade()
