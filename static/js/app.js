@@ -4,7 +4,7 @@
   'use strict';
 
   function readConfig() {
-    var el = document.getElementById('app-config');
+    const el = document.getElementById('app-config');
     if (!el) return { urls: {}, idPlaceholder: '', minPasswordLength: 8 };
     try {
       return JSON.parse(el.textContent);
@@ -13,10 +13,10 @@
     }
   }
 
-  var config = readConfig();
+  const config = readConfig();
 
   function url(name, id) {
-    var template = config.urls[name];
+    const template = config.urls[name];
     if (!template) throw new Error('Unknown URL: ' + name);
     return template.replace(config.idPlaceholder, encodeURIComponent(id));
   }
@@ -26,7 +26,7 @@
       .then(function (response) {
         return response.json().catch(function () { return {}; }).then(function (data) {
           if (!response.ok) {
-            var error = new Error(data.message || ('Request failed with status ' + response.status));
+            const error = new Error(data.message || ('Request failed with status ' + response.status));
             error.status = response.status;
             error.data = data;
             throw error;
@@ -37,7 +37,7 @@
   }
 
   function csrfToken() {
-    var meta = document.querySelector('meta[name="csrf-token"]');
+    const meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute('content') : '';
   }
 
@@ -69,17 +69,17 @@
     select.innerHTML = '';
     if (options.placeholder != null) select.add(new Option(options.placeholder, ''));
     if (!items.length && options.emptyLabel) {
-      var empty = new Option(options.emptyLabel, '');
+      const empty = new Option(options.emptyLabel, '');
       empty.disabled = true;
       select.add(empty);
     }
     items.forEach(function (item) {
-      var option = new Option(
+      const option = new Option(
         options.label ? options.label(item) : item.name,
         options.value ? options.value(item) : item.id
       );
       if (options.data) {
-        var data = options.data(item);
+        const data = options.data(item);
         Object.keys(data).forEach(function (key) { option.dataset[key] = data[key]; });
       }
       select.add(option);
@@ -154,9 +154,9 @@
 
   /* Password strength, mirroring the server-side policy (length + letter + digit). */
   function evaluatePassword(value) {
-    var min = config.minPasswordLength || 8;
-    var hasLetter = /[A-Za-z]/.test(value);
-    var hasDigit = /\d/.test(value);
+    const min = config.minPasswordLength || 8;
+    const hasLetter = /[A-Za-z]/.test(value);
+    const hasDigit = /\d/.test(value);
     if (!value) {
       return { label: 'Not checked', width: '0%', tone: 'is-empty', hint: 'Use at least ' + min + ' characters with letters and numbers.', acceptable: false };
     }
@@ -166,7 +166,7 @@
     if (!hasLetter || !hasDigit) {
       return { label: 'Weak', width: '34%', tone: 'is-weak', hint: 'Include at least one letter and one number.', acceptable: false };
     }
-    var score = 0;
+    let score = 0;
     if (value.length >= 12) score += 1;
     if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1;
     if (/[^A-Za-z0-9]/.test(value)) score += 1;
@@ -182,18 +182,18 @@
    * extraProblem() -> text explaining why extraValid() fails (shown under the confirm field), or ''
    */
   function bindPasswordMeter(opts) {
-    var password = resolve(opts.password);
-    var confirm = resolve(opts.confirm);
-    var submit = resolve(opts.submit);
-    var bar = resolve(opts.bar);
-    var label = resolve(opts.label);
-    var hint = resolve(opts.hint);
-    var match = resolve(opts.match);
+    const password = resolve(opts.password);
+    const confirm = resolve(opts.confirm);
+    const submit = resolve(opts.submit);
+    const bar = resolve(opts.bar);
+    const label = resolve(opts.label);
+    const hint = resolve(opts.hint);
+    const match = resolve(opts.match);
     if (!password || !confirm) return;
 
     function update() {
-      var strength = evaluatePassword(password.value);
-      var matches = !!confirm.value && password.value === confirm.value;
+      const strength = evaluatePassword(password.value);
+      const matches = !!confirm.value && password.value === confirm.value;
 
       if (bar) {
         bar.className = 'password-strength-bar ' + strength.tone;
@@ -202,7 +202,7 @@
       if (label) label.textContent = 'Strength: ' + strength.label;
       if (hint) hint.textContent = strength.hint;
 
-      var problem = opts.extraProblem ? opts.extraProblem() : '';
+      const problem = opts.extraProblem ? opts.extraProblem() : '';
       if (match) {
         if (problem && password.value) {
           match.className = 'password-match-status is-mismatch';
@@ -223,7 +223,7 @@
       }
     }
 
-    var inputs = [password, confirm].concat((opts.watch || []).map(resolve).filter(Boolean));
+    const inputs = [password, confirm].concat((opts.watch || []).map(resolve).filter(Boolean));
     inputs.forEach(function (input) {
       input.addEventListener('input', update);
     });
@@ -237,12 +237,12 @@
    * minutes they cover, plus the day names' column, so a long day scrolls instead of squeezing.
    */
   function placeBlocks(root) {
-    var scope = root || document;
+    const scope = root || document;
     scope.querySelectorAll('[data-span-minutes]').forEach(function (el) {
       el.style.minWidth = Math.max(736, 128 + Number(el.getAttribute('data-span-minutes')) * 1.4) + 'px';
     });
     scope.querySelectorAll('[data-place]').forEach(function (el) {
-      var d = el.dataset;
+      const d = el.dataset;
       if (d.top) el.style.top = d.top + '%';
       if (d.height) el.style.height = d.height + '%';
       if (d.left) el.style.left = d.left + '%';

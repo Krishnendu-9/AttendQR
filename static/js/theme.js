@@ -2,12 +2,12 @@
  * Loaded without defer in <head>. The choice (light, dark or system) is kept per browser. */
 (function () {
   'use strict';
-  var KEY = 'attendqr-theme';
-  var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const KEY = 'attendqr-theme';
+  const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function stored() {
     try {
-      var value = window.localStorage.getItem(KEY);
+      const value = window.localStorage.getItem(KEY);
       return value === 'light' || value === 'dark' ? value : 'system';
     } catch (err) {
       return 'system';
@@ -15,7 +15,7 @@
   }
 
   function apply(choice) {
-    var dark = choice === 'dark' || (choice === 'system' && media && media.matches);
+    const dark = choice === 'dark' || (choice === 'system' && media && media.matches);
     document.documentElement.classList.toggle('dark', !!dark);
   }
 

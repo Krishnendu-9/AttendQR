@@ -27,14 +27,14 @@
   }
 
   // ── Toasts ────────────────────────────────────────────────
-  var TOAST_ICONS = { success: 'circle-check', danger: 'circle-alert', warning: 'triangle-alert', info: 'info' };
+  const TOAST_ICONS = { success: 'circle-check', danger: 'circle-alert', warning: 'triangle-alert', info: 'info' };
 
   /* Client-side toast (server messages are rendered by the layout). Text only, never HTML. */
   function toast(message, tone) {
-    var region = document.getElementById('toast-region');
-    var template = document.getElementById('toast-template-' + (TOAST_ICONS[tone] ? tone : 'info'));
+    const region = document.getElementById('toast-region');
+    const template = document.getElementById('toast-template-' + (TOAST_ICONS[tone] ? tone : 'info'));
     if (!region || !template) return;
-    var node = template.content.firstElementChild.cloneNode(true);
+    const node = template.content.firstElementChild.cloneNode(true);
     node.querySelector('[data-toast-message]').textContent = message;
     region.appendChild(node);
   }
@@ -43,13 +43,13 @@
   /* <form data-confirm="Message" data-confirm-title="Delete Rahul Das?" data-confirm-label="Delete"
    *       data-confirm-tone="danger"> asks first, then submits with a pending state. */
   function confirmForm(form, submitter) {
-    var dialog = document.getElementById('confirm-dialog');
+    const dialog = document.getElementById('confirm-dialog');
     if (!dialog || typeof dialog.showModal !== 'function') {
       if (window.confirm(form.dataset.confirm)) submitConfirmed(form, submitter);
       return;
     }
-    var tone = form.dataset.confirmTone || 'danger';
-    var accept = dialog.querySelector('[data-confirm-accept]');
+    const tone = form.dataset.confirmTone || 'danger';
+    const accept = dialog.querySelector('[data-confirm-accept]');
     dialog.querySelector('[data-confirm-title]').textContent = form.dataset.confirmTitle || 'Are you sure?';
     dialog.querySelector('[data-confirm-message]').textContent = form.dataset.confirm;
     dialog.querySelector('[data-confirm-label]').textContent = form.dataset.confirmLabel || 'Confirm';
@@ -80,7 +80,7 @@
   }
 
   document.addEventListener('submit', function (event) {
-    var form = event.target;
+    const form = event.target;
     if (!form.matches || !form.matches('form[data-confirm]')) return;
     if (form.dataset.confirmed === '1') return;
     event.preventDefault();
@@ -92,16 +92,16 @@
   /* A submit button with data-busy-label="Saving..." is disabled and shows a spinner while the form posts. */
   document.addEventListener('submit', function (event) {
     if (event.defaultPrevented) return;
-    var form = event.target;
+    const form = event.target;
     if (form.hasAttribute('hx-get') || form.hasAttribute('hx-post')) return;
-    var button = (event.submitter && event.submitter.hasAttribute('data-busy-label'))
+    const button = (event.submitter && event.submitter.hasAttribute('data-busy-label'))
       ? event.submitter
       : form.querySelector('[type="submit"][data-busy-label]');
     if (!button) return;
     window.setTimeout(function () {
       button.disabled = true;
       button.classList.add('is-busy');
-      var label = button.querySelector('[data-busy-text]');
+      const label = button.querySelector('[data-busy-text]');
       if (label) label.textContent = button.getAttribute('data-busy-label');
     }, 0);
   });
@@ -120,7 +120,7 @@
   /* <tr data-href="..."> opens the record. The title cell holds a real link, so keyboard users,
    * Ctrl/Cmd-click and middle-click behave as on any link. */
   function rowTarget(event) {
-    var row = event.target.closest && event.target.closest('tr[data-href]');
+    const row = event.target.closest && event.target.closest('tr[data-href]');
     if (!row) return null;
     if (event.target.closest('a, button, input, select, textarea, label, form, [data-row-ignore]')) return null;
     if (window.getSelection && String(window.getSelection())) return null;
@@ -128,7 +128,7 @@
   }
 
   document.addEventListener('click', function (event) {
-    var row = rowTarget(event);
+    const row = rowTarget(event);
     if (!row) return;
     if (event.ctrlKey || event.metaKey || event.shiftKey) window.open(row.dataset.href, '_blank', 'noopener');
     else window.location.assign(row.dataset.href);
@@ -136,26 +136,26 @@
 
   document.addEventListener('auxclick', function (event) {
     if (event.button !== 1) return;
-    var row = rowTarget(event);
+    const row = rowTarget(event);
     if (row) window.open(row.dataset.href, '_blank', 'noopener');
   });
 
   // ── htmx integration ──────────────────────────────────────
   document.addEventListener('htmx:configRequest', function (event) {
-    var detail = event.detail;
+    const detail = event.detail;
     if (detail.verb !== 'get' || !detail.formData) return;
     // Defaults stay out of the URL: drop empty filters.
-    var empty = [];
+    const empty = [];
     detail.formData.forEach(function (value, key) { if (value === '') empty.push(key); });
     empty.forEach(function (key) { detail.formData.delete(key); });
   });
 
   document.addEventListener('htmx:beforeSwap', function (event) {
-    var xhr = event.detail.xhr;
+    const xhr = event.detail.xhr;
     // Signed out meanwhile (or any redirect away from this page): load the new page properly.
     if (xhr && xhr.responseURL) {
-      var requested = new URL(event.detail.requestConfig.path, window.location.href).pathname;
-      var landed = new URL(xhr.responseURL).pathname;
+      const requested = new URL(event.detail.requestConfig.path, window.location.href).pathname;
+      const landed = new URL(xhr.responseURL).pathname;
       if (requested !== landed) {
         event.detail.shouldSwap = false;
         window.location.assign(xhr.responseURL);
@@ -164,9 +164,9 @@
   });
 
   function showLoadError(event) {
-    var target = event.detail.target || event.target;
-    var region = target && target.closest ? target.closest('[data-error-template]') : null;
-    var template = region ? document.getElementById(region.getAttribute('data-error-template')) : null;
+    const target = event.detail.target || event.target;
+    const region = target && target.closest ? target.closest('[data-error-template]') : null;
+    const template = region ? document.getElementById(region.getAttribute('data-error-template')) : null;
     if (template) {
       region.replaceChildren(template.content.cloneNode(true));
     } else {
@@ -186,39 +186,39 @@
    * opens <dialog id="subject-dialog"> with its form reset, pointed at data-action and filled by field name.
    * The form then receives a "record:filled" event (detail = values) for dependent selects. */
   function openRecordDialog(opener) {
-    var dialog = document.getElementById(opener.getAttribute('data-record-dialog'));
+    const dialog = document.getElementById(opener.getAttribute('data-record-dialog'));
     if (!dialog) return;
-    var form = dialog.querySelector('form');
-    var values = {};
+    const form = dialog.querySelector('form');
+    let values = {};
     try { values = JSON.parse(opener.getAttribute('data-values') || '{}'); } catch (err) { values = {}; }
     form.reset();
     form.action = opener.getAttribute('data-action');
-    var title = dialog.querySelector('[data-record-title]');
+    const title = dialog.querySelector('[data-record-title]');
     if (title) title.textContent = opener.getAttribute('data-title') || title.textContent;
-    var submit = dialog.querySelector('[data-record-submit]');
+    const submit = dialog.querySelector('[data-record-submit]');
     if (submit) submit.textContent = opener.getAttribute('data-submit') || submit.textContent;
     dialog.querySelectorAll('[data-record-mode]').forEach(function (el) {
       el.hidden = el.getAttribute('data-record-mode') !== (opener.getAttribute('data-mode') || 'create');
     });
     Object.keys(values).forEach(function (name) {
-      var field = form.elements[name];
+      const field = form.elements[name];
       if (field && field.type !== 'hidden') field.value = values[name] == null ? '' : values[name];
     });
     form.dispatchEvent(new CustomEvent('record:filled', { detail: values }));
     dialog.showModal();
-    var first = form.querySelector('input:not([type="hidden"]):not([readonly]), select, textarea');
+    const first = form.querySelector('input:not([type="hidden"]):not([readonly]), select, textarea');
     if (first) first.focus();
   }
 
   document.addEventListener('click', function (event) {
     if (!event.target.closest) return;
-    var opener = event.target.closest('[data-record-dialog]');
+    const opener = event.target.closest('[data-record-dialog]');
     if (opener) {
       event.preventDefault();
       openRecordDialog(opener);
       return;
     }
-    var closer = event.target.closest('[data-dialog-close]');
+    const closer = event.target.closest('[data-dialog-close]');
     if (closer) {
       closer.closest('dialog').close();
       return;
@@ -229,7 +229,7 @@
 
   // ── Alpine components ─────────────────────────────────────
   document.addEventListener('alpine:init', function () {
-    var Alpine = window.Alpine;
+    const Alpine = window.Alpine;
 
     /* App shell: phone drawer and the Ctrl L palette shortcut. */
     Alpine.data('shell', function () {
@@ -276,10 +276,10 @@
         toggle: function () { this.open ? this.close() : this.show(); },
         show: function () {
           this.open = true;
-          var self = this;
+          const self = this;
           this.$nextTick(function () {
             self.place();
-            var items = focusables(self.$refs.panel);
+            const items = focusables(self.$refs.panel);
             if (items.length) items[0].focus();
           });
           this._onViewportChange = function (event) {
@@ -297,15 +297,15 @@
           if (restoreFocus !== false && this.$refs.button) this.$refs.button.focus();
         },
         place: function () {
-          var panel = this.$refs.panel;
-          var anchor = this.$refs.button.getBoundingClientRect();
-          var width = panel.offsetWidth;
-          var height = panel.offsetHeight;
-          var gap = 6;
-          var alignStart = this.$root.dataset.align === 'start';
-          var left = alignStart ? anchor.left : anchor.right - width;
+          const panel = this.$refs.panel;
+          const anchor = this.$refs.button.getBoundingClientRect();
+          const width = panel.offsetWidth;
+          const height = panel.offsetHeight;
+          const gap = 6;
+          const alignStart = this.$root.dataset.align === 'start';
+          let left = alignStart ? anchor.left : anchor.right - width;
           left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-          var top = anchor.bottom + gap;
+          let top = anchor.bottom + gap;
           if (top + height > window.innerHeight - 8 && anchor.top - gap - height > 8) top = anchor.top - gap - height;
           panel.style.left = left + 'px';
           panel.style.top = top + 'px';
@@ -316,8 +316,8 @@
         },
         onKeydown: function (event) {
           if (!this.open) return;
-          var items = focusables(this.$refs.panel);
-          var index = items.indexOf(document.activeElement);
+          const items = focusables(this.$refs.panel);
+          const index = items.indexOf(document.activeElement);
           if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
@@ -368,13 +368,13 @@
           this.schedule();
         },
         schedule: function () {
-          var self = this;
+          const self = this;
           if (this.sticky) return;
           this.timer = window.setTimeout(function () { self.dismiss(); }, 5000);
         },
         pause: function () { window.clearTimeout(this.timer); },
         dismiss: function () {
-          var el = this.$root;
+          const el = this.$root;
           this.visible = false;
           window.setTimeout(function () { el.remove(); }, 200);
         }
@@ -386,11 +386,11 @@
       return {
         query: '',
         init: function () {
-          var self = this;
+          const self = this;
           window.addEventListener('palette:open', function () { self.show(); });
         },
         show: function () {
-          var dialog = this.$refs.dialog;
+          const dialog = this.$refs.dialog;
           if (dialog.open) return;
           this.query = '';
           this.$refs.input.value = '';
@@ -407,10 +407,10 @@
           return this.items().filter(function (item) { return !item.hidden; });
         },
         filter: function () {
-          var terms = this.$refs.input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-          var anyVisible = false;
+          const terms = this.$refs.input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+          let anyVisible = false;
           this.items().forEach(function (item) {
-            var haystack = item.getAttribute('data-search');
+            const haystack = item.getAttribute('data-search');
             item.hidden = !terms.every(function (term) { return haystack.indexOf(term) !== -1; });
             anyVisible = anyVisible || !item.hidden;
           });
@@ -421,7 +421,7 @@
           this.select(0);
         },
         select: function (index) {
-          var items = this.visibleItems();
+          const items = this.visibleItems();
           items.forEach(function (item, i) { item.setAttribute('aria-selected', i === index ? 'true' : 'false'); });
           if (items[index]) {
             items[index].scrollIntoView({ block: 'nearest' });
@@ -429,8 +429,8 @@
           }
         },
         onKeydown: function (event) {
-          var items = this.visibleItems();
-          var current = items.findIndex(function (item) { return item.getAttribute('aria-selected') === 'true'; });
+          const items = this.visibleItems();
+          const current = items.findIndex(function (item) { return item.getAttribute('aria-selected') === 'true'; });
           if (event.key === 'ArrowDown') {
             event.preventDefault();
             this.select(items.length ? (current + 1) % items.length : 0);
@@ -443,7 +443,7 @@
           }
         },
         onHover: function (event) {
-          var item = event.target.closest('[data-palette-item]');
+          const item = event.target.closest('[data-palette-item]');
           if (item) this.select(this.visibleItems().indexOf(item));
         }
       };
@@ -458,24 +458,24 @@
         formId: '',
         init: function () {
           this.formId = this.$el.id;
-          var input = this.$el.querySelector('input[type="search"]');
+          const input = this.$el.querySelector('input[type="search"]');
           this.hasQuery = !!(input && input.value);
         },
         form: function () { return document.getElementById(this.formId); },
         submit: function () {
           window.clearTimeout(this.timer);
-          var form = this.form();
+          const form = this.form();
           if (window.htmx) window.htmx.trigger(form, 'submit');
           else form.requestSubmit();
         },
         onSearch: function (event) {
-          var self = this;
+          const self = this;
           this.hasQuery = !!event.target.value;
           window.clearTimeout(this.timer);
           this.timer = window.setTimeout(function () { self.submit(); }, event.target.value ? 300 : 0);
         },
         clearSearch: function () {
-          var input = this.form().querySelector('input[type="search"]');
+          const input = this.form().querySelector('input[type="search"]');
           input.value = '';
           this.hasQuery = false;
           input.focus();
@@ -483,8 +483,8 @@
         },
         /* Department changed: its semesters differ, so the semester filter starts again. */
         resetAndSubmit: function (event) {
-          var target = event.target.getAttribute('data-resets');
-          var dependent = target ? this.form().querySelector('[name="' + target + '"]') : null;
+          const target = event.target.getAttribute('data-resets');
+          const dependent = target ? this.form().querySelector('[name="' + target + '"]') : null;
           if (dependent) dependent.value = '';
           this.submit();
         }
@@ -503,8 +503,8 @@
         formId: '',
         init: function () {
           this.formId = this.$el.id;
-          var form = this.$el;
-          var params = new URLSearchParams(window.location.search);
+          const form = this.$el;
+          const params = new URLSearchParams(window.location.search);
           Array.prototype.forEach.call(form.elements, function (field) {
             if (field.name && params.has(field.name)) field.value = params.get(field.name);
           });
@@ -512,17 +512,17 @@
         },
         form: function () { return document.getElementById(this.formId); },
         apply: function () {
-          var form = this.form();
-          var target = document.querySelector(form.getAttribute('data-target'));
-          var search = form.elements.q;
-          var terms = (search ? search.value : '').toLowerCase().trim().split(/\s+/).filter(Boolean);
-          var selects = Array.prototype.filter.call(form.querySelectorAll('select[name]'), function (s) { return s.value; });
-          var total = 0;
-          var visible = 0;
+          const form = this.form();
+          const target = document.querySelector(form.getAttribute('data-target'));
+          const search = form.elements.q;
+          const terms = (search ? search.value : '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+          const selects = Array.prototype.filter.call(form.querySelectorAll('select[name]'), function (s) { return s.value; });
+          let total = 0;
+          let visible = 0;
           this.hasQuery = terms.length > 0;
           target.querySelectorAll('[data-search]').forEach(function (item) {
-            var text = item.getAttribute('data-search');
-            var match = terms.every(function (term) { return text.indexOf(term) !== -1; }) &&
+            const text = item.getAttribute('data-search');
+            const match = terms.every(function (term) { return text.indexOf(term) !== -1; }) &&
               selects.every(function (s) { return item.getAttribute('data-filter-' + s.name) === s.value; });
             item.hidden = !match;
             if (!item.hasAttribute('data-search-mirror')) {
@@ -530,8 +530,8 @@
               if (match) visible += 1;
             }
           });
-          var results = target.querySelector('[data-search-results]');
-          var empty = target.querySelector('[data-search-empty]');
+          const results = target.querySelector('[data-search-results]');
+          const empty = target.querySelector('[data-search-empty]');
           if (results) results.hidden = total > 0 && visible === 0;
           if (empty) empty.hidden = !(total > 0 && visible === 0);
           target.querySelectorAll('[data-search-count]').forEach(function (el) {
@@ -543,7 +543,7 @@
             el.hidden = selects.length === 0;
             el.closest('button').classList.toggle('filters-active', selects.length > 0);
           });
-          var url = new URL(window.location.href);
+          const url = new URL(window.location.href);
           Array.prototype.forEach.call(form.elements, function (field) {
             if (!field.name) return;
             if (field.value) url.searchParams.set(field.name, field.value);
@@ -552,7 +552,7 @@
           window.history.replaceState(window.history.state, '', url);
         },
         clearSearch: function () {
-          var input = this.form().elements.q;
+          const input = this.form().elements.q;
           input.value = '';
           input.focus();
           this.apply();
@@ -574,7 +574,7 @@
         key: '',
         table: '',
         init: function () {
-          var self = this;
+          const self = this;
           this.table = this.$el.dataset.table;
           this.key = 'attendqr-columns:' + this.table;
           try { this.hidden = JSON.parse(storageGet('localStorage', this.key) || '[]'); } catch (err) { this.hidden = []; }
@@ -583,14 +583,14 @@
         },
         isShown: function (column) { return this.hidden.indexOf(column) === -1; },
         toggle: function (column) {
-          var index = this.hidden.indexOf(column);
+          const index = this.hidden.indexOf(column);
           if (index === -1) this.hidden.push(column);
           else this.hidden.splice(index, 1);
           storageSet('localStorage', this.key, JSON.stringify(this.hidden));
           this.apply();
         },
         apply: function () {
-          var hidden = this.hidden;
+          const hidden = this.hidden;
           document.querySelectorAll('table[data-table="' + this.table + '"] [data-col]').forEach(function (cell) {
             cell.classList.toggle('hidden', hidden.indexOf(cell.getAttribute('data-col')) !== -1);
           });
