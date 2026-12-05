@@ -4,7 +4,7 @@ import io
 
 import openpyxl
 
-from attendqr.access import teacher_short_name
+from attendqr.display import teacher_short_name
 from attendqr.extensions import db
 from attendqr.models import ActivityLog, Attendance, ClassGroup, ClassSession, Student, Subject, Teacher
 from attendqr.services.analytics import build_class_trends

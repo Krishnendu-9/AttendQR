@@ -3,16 +3,14 @@ from flask_login import login_required
 from sqlalchemy.orm import joinedload
 
 from ..access import (
-    SPECIAL_CLASS_SUBJECT_NAME,
     can_access_department,
     can_access_session,
     own_teacher_filter,
     role_required,
-    session_display_name,
-    subject_display_name,
     user_role,
     visible_subjects_query,
 )
+from ..display import session_display_name, subject_display_name
 from ..extensions import db
 from ..models import STAFF_ROLES, Attendance, ClassSession, Semester, Subject, Teacher
 from ..services.groups import summaries as group_summaries
@@ -20,9 +18,6 @@ from ..services.qr import build_scan_url, make_qr_token, qr_data_uri
 from ..utils import format_12h, sort_semesters
 
 bp = Blueprint('api', __name__, url_prefix='/api')
-
-STAFF = STAFF_ROLES
-
 
 def _subject_json(subject, include_semester=False):
     data = {
@@ -44,7 +39,7 @@ def _subject_json(subject, include_semester=False):
 
 @bp.route('/semesters/<int:department_id>')
 @login_required
-@role_required(*STAFF)
+@role_required(*STAFF_ROLES)
 def semesters(department_id):
     if not can_access_department(department_id):
         abort(403)
@@ -54,7 +49,7 @@ def semesters(department_id):
 
 @bp.route('/subjects/<int:semester_id>')
 @login_required
-@role_required(*STAFF)
+@role_required(*STAFF_ROLES)
 def subjects(semester_id):
     semester = db.get_or_404(Semester, semester_id)
     if not can_access_department(semester.department_id):
@@ -77,7 +72,7 @@ def department_subjects(department_id):
         abort(403)
     rows = (
         Subject.query.options(joinedload(Subject.teacher), joinedload(Subject.semester))
-        .filter(Subject.department_id == department_id, Subject.name != SPECIAL_CLASS_SUBJECT_NAME)
+        .filter(Subject.department_id == department_id, Subject.is_special.is_(False))
         .order_by(Subject.paper_code, Subject.name)
         .all()
     )
@@ -86,7 +81,7 @@ def department_subjects(department_id):
 
 @bp.route('/groups/<int:semester_id>')
 @login_required
-@role_required(*STAFF)
+@role_required(*STAFF_ROLES)
 def groups(semester_id):
     semester = db.get_or_404(Semester, semester_id)
     if not can_access_department(semester.department_id):
@@ -97,7 +92,7 @@ def groups(semester_id):
 
 @bp.route('/teachers/<int:department_id>')
 @login_required
-@role_required(*STAFF)
+@role_required(*STAFF_ROLES)
 def teachers(department_id):
     if not can_access_department(department_id):
         abort(403)
@@ -109,7 +104,7 @@ def teachers(department_id):
 
 @bp.route('/session/<int:id>/qr')
 @login_required
-@role_required(*STAFF)
+@role_required(*STAFF_ROLES)
 def session_qr(id):
     """A freshly signed QR for a live session; the image is generated server-side from the session id."""
     class_session = db.get_or_404(ClassSession, id)
@@ -131,7 +126,7 @@ def session_qr(id):
 
 @bp.route('/session_attendance/<int:session_id>')
 @login_required
-@role_required(*STAFF)
+@role_required(*STAFF_ROLES)
 def session_attendance(session_id):
     class_session = db.get_or_404(ClassSession, session_id)
     if not can_access_session(class_session):

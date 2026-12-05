@@ -94,9 +94,7 @@ class Department(db.Model):
 
     @property
     def display_name(self):
-        if self.branch_name == 'M.TECH':
-            return f"{self.branch_name} - {self.course_name}"
-
+        """"MCA" for "Master of Computer Application (MCA)", with the branch in front when set: "BTECH - CSE"."""
         match = re.search(r'\((.*?)\)', self.course_name)
         if match:
             short_form = match.group(1).strip()
@@ -152,6 +150,9 @@ class Subject(db.Model):
     # Its colour in the routine (a key of services/subject_colors.SUBJECT_COLORS). NULL: chosen
     # automatically, so a class's subjects differ without anyone setting them.
     color = db.Column(db.String(12), nullable=True)
+    # The hidden subject a class's special classes (workshops, talks) belong to: shown, never counted,
+    # and left out of subject lists (services/sessions.get_or_create_special_subject).
+    is_special = db.Column(db.Boolean, nullable=False, default=False, server_default=sa.false())
     teacher = db.relationship('Teacher', backref=db.backref('assigned_subjects', lazy=True), foreign_keys=[teacher_id])
     group = db.relationship('ClassGroup', foreign_keys=[group_id])
     # Teachers besides the main one (subject.teacher) who run and correct its sessions.
@@ -175,7 +176,7 @@ class Teacher(db.Model):
     name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)  # lower case, like User.username
     department_id = db.Column(db.Integer, db.ForeignKey('department.id', ondelete='CASCADE'), nullable=False)
-    # Initials shown in the routine grid ("SC", "MG"); access.teacher_short_name() fills a missing one.
+    # Initials shown in the routine grid ("SC", "MG"); display.teacher_short_name() fills a missing one.
     short_name = db.Column(db.String(10), nullable=True)
 
 
@@ -280,7 +281,7 @@ class ClassSession(db.Model):
     subject_id = db.Column(db.Integer, db.ForeignKey('subject.id', ondelete='CASCADE'), nullable=False)
     teacher_id = db.Column(db.Integer, db.ForeignKey('teacher.id', ondelete='SET NULL'), nullable=True)
     special_title = db.Column(db.String(200), nullable=True)
-    created_at = db.Column(db.DateTime, default=utc_now)
+    created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     expires_at = db.Column(db.DateTime, nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     # The group the session is for; NULL means the whole class. A group with sessions cannot be
@@ -319,7 +320,7 @@ class Attendance(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey('student.id', ondelete='CASCADE'), nullable=False)
     session_id = db.Column(db.Integer, db.ForeignKey('class_session.id', ondelete='CASCADE'), nullable=False)
-    timestamp = db.Column(db.DateTime, default=utc_now)
+    timestamp = db.Column(db.DateTime, nullable=False, default=utc_now)
     # 'scan' when the student scanned the QR, 'manual' when staff entered it.
     source = db.Column(db.String(10), nullable=False, default=SOURCE_SCAN, server_default=SOURCE_SCAN)
     marked_by_user_id = db.Column(

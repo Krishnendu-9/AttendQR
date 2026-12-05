@@ -5,7 +5,7 @@
 
 College attendance by QR code, built so that marking attendance for an absent friend is hard. The teacher's screen shows a code that changes every 10 seconds. A student scans it with their own phone, on the campus network, and confirms with their own account. Departments, roles, leave, reports, shortage lists and analytics are built around it, and every record can be audited: random spot checks in class, an integrity report that flags proxy patterns, and a tamper-evident activity log.
 
-Flask · SQLAlchemy · PostgreSQL or SQLite · server-rendered pages with htmx and Alpine.js · Docker · 550+ tests (92% coverage) in CI on two databases, plus browser tests
+Flask · SQLAlchemy · PostgreSQL or SQLite · server-rendered pages with htmx and Alpine.js · Docker · 600+ tests (92% coverage) in CI on two databases, plus browser tests
 
 ![A class session: the HOD, who also teaches, starts today's RDBMS class from the routine, the QR code changes, a student signs in and confirms on their phone, the name appears on the teacher's screen, a forwarded code has expired, and a spot check removes a student who was not in the room](docs/media/attendance-flow.gif)
 
@@ -28,7 +28,7 @@ Every demo account uses the password `AttendQR@demo1`:
 | Principal | `principal@example.com` | Everything: all departments, accounts, reports |
 | HOD | `manas.ghosh@college.example` | The MCA department: integrity report, exam eligibility, analytics, approving leave. Also teaches RDBMS, so this account has Today's classes and its own routine |
 | Teacher | `ananya.mukherjee@college.example` | Start a QR session and scan it from a phone on the same Wi-Fi |
-| Student | `mca2024003@college.example` | Chocolate: own attendance, applying for leave |
+| Student | `mca2024003@college.example` | Their own attendance, applying for leave |
 
 `seed-demo` refuses to touch a database that already has records. Docker, PostgreSQL, production settings and backups are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -102,8 +102,8 @@ Each rule has tests. What is *not* covered, such as registering a friend's phone
 
 ## Engineering
 
-- **Tests.** pytest, with each test on its own database built by the real migrations. CI runs them on Python 3.11 to 3.14 and on PostgreSQL, and runs browser tests (Playwright) of the QR class flow with an axe-core accessibility check in both themes. It also runs a migration-versus-model check on both databases, pyright, ruff (including bandit's security rules), a coverage floor, `pip-audit` on the pinned, hash-checked dependencies, and a Docker smoke test that walks the attendance flow against the built image.
-- **Migrations.** Alembic, with tests that upgrade and downgrade with data in place, and an automatic upgrade path for databases created before migrations existed.
+- **Tests.** pytest, with each test on its own copy of a database built once by the real migrations. CI runs them on Python 3.11 to 3.14 and on PostgreSQL, and runs browser tests (Playwright) of the QR class flow with an axe-core accessibility check in both themes. It also runs a migration-versus-model check on both databases, pyright, ruff (including bandit's security rules), a coverage floor, `pip-audit` on the pinned, hash-checked dependencies, and a Docker smoke test that walks the attendance flow against the built image.
+- **Migrations.** Alembic, with tests that upgrade and downgrade with data in place.
 - **Time.** Stored in UTC and shown in the college's time zone (set on the Settings page, starting from `TIMEZONE`).
 - **Security.** Two-step sign-in (TOTP, each code usable once, secrets encrypted at rest), CSRF on every form, a CSP with no inline scripts or styles, signed QR tokens, network allowlisting that fails closed, an HMAC-chained activity log, secret key rotation that keeps the log verifiable, and a 30-day retention for scan IP addresses. See the [threat model](docs/THREAT_MODEL.md).
 - **Operations.** Request ids in every log line, optional JSON logs, an access log without IPs or tokens, Prometheus metrics behind a token, a health check, safe online backups, and a non-root Docker image.

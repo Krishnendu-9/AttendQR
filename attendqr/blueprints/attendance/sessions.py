@@ -14,21 +14,14 @@ from flask_login import current_user, login_required
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from ...access import (
-    can_access_session,
-    log_activity,
-    ordered_departments_query,
-    role_required,
-    session_display_name,
-    user_role,
-    visible_sessions_query,
-)
+from ...access import can_access_session, ordered_departments_query, role_required, user_role, visible_sessions_query
+from ...display import session_display_name
 from ...extensions import db
 from ...models import Attendance, ClassSession, SpotCheck, Student, Subject
 from ...security import is_safe_redirect_target
-from ...services import notifications
-from ...services.enrollment import was_in_class
-from ...services.groups import may_attend
+from ...services import corrections
+from ...services.audit import log_activity
+from ...services.corrections import CorrectionError, parse_reason
 from ...services.locks import session_lock_error
 from ...services.occurrences import unscheduled_ids
 from ...services.qr import (
@@ -39,7 +32,6 @@ from ...services.qr import (
 from ...services.reports import attendance_counts
 from ...services.sessions import SessionError, SessionForbidden, SessionRequest, absent_students, start_session
 from ...services.spot_checks import (
-    FAILED_CHECK_NOTE,
     SPOT_CHECK_SIZE,
     candidates,
     checks_for,
@@ -47,7 +39,7 @@ from ...services.spot_checks import (
     spot_check_open,
     start_spot_check,
 )
-from ...utils import normalize_text, parse_int_value, utc_now
+from ...utils import parse_int_value, utc_now
 from . import bp
 
 # Deleting a session that has attendance erases those records, so it is kept from teachers.
@@ -169,7 +161,7 @@ def _locked(class_session, back):
 @role_required('principal', 'hod', 'teacher')
 def deactivate_session(id):
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, lambda: _redirect_after_session_action())):
+    if (refusal := _locked(class_session, _redirect_after_session_action)):
         return refusal
     if class_session.is_live():
         class_session.is_active = False
@@ -188,7 +180,7 @@ def deactivate_session(id):
 @role_required('principal', 'hod', 'teacher')
 def reactivate_session(id):
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, lambda: _redirect_after_session_action())):
+    if (refusal := _locked(class_session, _redirect_after_session_action)):
         return refusal
     if not class_session.is_active and class_session.expires_at > utc_now():
         class_session.is_active = True
@@ -210,32 +202,21 @@ def delete_session(id):
     the HOD or Principal may do that, with a reason; a teacher can deactivate it or
     remove single entries instead."""
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, lambda: _redirect_after_session_action())):
+    if (refusal := _locked(class_session, _redirect_after_session_action)):
         return refusal
     present = Attendance.query.filter_by(session_id=class_session.id).count()
-    description = f"Deleted QR session for '{session_display_name(class_session)}'"
-
-    if present:
-        if user_role() not in SESSION_DELETE_WITH_ATTENDANCE_ROLES:
-            flash(
-                f"This session has {present} attendance record(s), so only the HOD or Principal can delete it. "
-                "Deactivate it, or remove single entries from the session view, instead.",
-                'warning',
-            )
-            return _redirect_after_session_action()
-        note, error = _correction_reason()
-        if error:
-            flash(error, 'danger')
-            return _redirect_after_session_action()
-        description += f" with {present} attendance record(s). Reason: {note}"
-        for entry in Attendance.query.filter_by(session_id=class_session.id):
-            notifications.session_deleted(entry.student, class_session, note)
-
-    log_activity(
-        'qr_session_deleted', description + ('' if present else '.'),
-        'class_session', class_session.id, class_session.subject.department_id,
-    )
-    db.session.delete(class_session)  # attendance rows cascade
+    if present and user_role() not in SESSION_DELETE_WITH_ATTENDANCE_ROLES:
+        flash(
+            f"This session has {present} attendance record(s), so only the HOD or Principal can delete it. "
+            "Deactivate it, or remove single entries from the session view, instead.",
+            'warning',
+        )
+        return _redirect_after_session_action()
+    try:
+        corrections.delete_session(class_session, parse_reason(request.form.get('note')) if present else None)
+    except CorrectionError as exc:
+        flash(str(exc), 'danger')
+        return _redirect_after_session_action()
     db.session.commit()
     flash("Session deleted.", "success")
     return redirect(url_for('attendance.generate_qr'))
@@ -243,21 +224,8 @@ def delete_session(id):
 
 # ── Manual corrections ───────────────────────────────────────
 
-MAX_NOTE_LENGTH = 200
-
-
 def _back_to_session_attendance(class_session):
     return redirect(url_for('attendance.generate_qr', session_id=class_session.id) + '#qr-attendance')
-
-
-def _correction_reason():
-    """The required reason for a manual change, or (None, error message)."""
-    note = normalize_text(request.form.get('note'))
-    if not note:
-        return None, "Give a short reason for the change, for example \"phone battery died\"."
-    if len(note) > MAX_NOTE_LENGTH:
-        return None, f"Keep the reason under {MAX_NOTE_LENGTH} characters."
-    return note, None
 
 
 @bp.route('/sessions/<int:id>/attendance', methods=['POST'])
@@ -268,40 +236,18 @@ def mark_present(id):
     class_session = _session_for_action(id)
     if (refusal := _locked(class_session, lambda: _back_to_session_attendance(class_session))):
         return refusal
-    note, error = _correction_reason()
     student = db.session.get(Student, parse_int_value(request.form.get('student_id')) or 0)
-    subject = class_session.subject
-
-    if error:
-        flash(error, 'danger')
-    elif not student or not was_in_class(student, subject.department_id, subject.semester_id, class_session.created_at):
-        flash("Choose a student from this session's class.", 'danger')
-    elif not may_attend(student, class_session):
-        flash(f"Choose a student from this session's group ({class_session.group.name}).", 'danger')
-    elif Attendance.query.filter_by(student_id=student.id, session_id=class_session.id).first():
-        flash(f"{student.name} is already marked present for this session.", 'warning')
+    try:
+        entry = corrections.mark_present(class_session, student, parse_reason(request.form.get('note')), current_user)
+        name = entry.student.name
+        db.session.commit()
+    except CorrectionError as exc:
+        flash(str(exc), 'danger')
+    except IntegrityError:  # marked at the same moment by a scan or another teacher
+        db.session.rollback()
+        flash("That student is already marked present for this session.", 'warning')
     else:
-        db.session.add(Attendance(
-            student_id=student.id,
-            session_id=class_session.id,
-            timestamp=utc_now(),
-            source=Attendance.SOURCE_MANUAL,
-            marked_by_user_id=current_user.id,
-            note=note,
-        ))
-        log_activity(
-            'attendance_marked_manually',
-            f"Marked {student.name} ({student.roll_no}) present in '{session_display_name(class_session)}' "
-            f"manually. Reason: {note}",
-            'class_session', class_session.id, subject.department_id,
-        )
-        notifications.attendance_added(student, class_session, note)
-        try:
-            db.session.commit()
-            flash(f"{student.name} marked present.", 'success')
-        except IntegrityError:
-            db.session.rollback()
-            flash(f"{student.name} is already marked present for this session.", 'warning')
+        flash(f"{name} marked present.", 'success')
     return _back_to_session_attendance(class_session)
 
 
@@ -316,22 +262,13 @@ def remove_attendance(id, attendance_id):
     entry = db.get_or_404(Attendance, attendance_id)
     if entry.session_id != class_session.id:
         abort(404)
-    note, error = _correction_reason()
-    if error:
-        flash(error, 'danger')
+    try:
+        corrections.remove_attendance(entry, class_session, parse_reason(request.form.get('note')))
+    except CorrectionError as exc:
+        flash(str(exc), 'danger')
         return _back_to_session_attendance(class_session)
-
-    student = entry.student
-    log_activity(
-        'attendance_removed',
-        f"Removed {student.name} ({student.roll_no}) from '{session_display_name(class_session)}' "
-        f"({entry.source} entry). Reason: {note}",
-        'class_session', class_session.id, class_session.subject.department_id,
-    )
-    notifications.attendance_removed(student, class_session, note)
-    db.session.delete(entry)
     db.session.commit()
-    flash(f"Removed {student.name}'s attendance for this session.", 'success')
+    flash(f"Removed {entry.student.name}'s attendance for this session.", 'success')
     return _back_to_session_attendance(class_session)
 
 
@@ -356,11 +293,6 @@ def start_spot_checks(id):
     if not checks:
         flash("Nobody marked present by QR scan is left to check.", 'warning')
         return _back_to_spot_checks(class_session)
-    log_activity(
-        'spot_check_started',
-        f"Started a spot check of {len(checks)} student(s) in '{session_display_name(class_session)}'.",
-        'class_session', class_session.id, class_session.subject.department_id,
-    )
     db.session.commit()
     return _back_to_spot_checks(class_session)
 
@@ -386,22 +318,11 @@ def resolve_spot_checks(id, check_id):
         return _back_to_spot_checks(class_session)
 
     student = check.student
-    removed = resolve_spot_check(check, result == 'present', current_user)
-    department_id = class_session.subject.department_id
     if result == 'present':
-        log_activity('spot_check_passed', f"{student.name} ({student.roll_no}) was in the room for "
-                     f"'{session_display_name(class_session)}'.", 'class_session', class_session.id, department_id)
+        resolve_spot_check(check, True, current_user)
         flash(f"{student.name} confirmed in the room.", 'success')
     else:
-        log_activity('spot_check_failed', f"{student.name} ({student.roll_no}) was not in the room for "
-                     f"'{session_display_name(class_session)}'"
-                     + ("; their attendance was removed." if removed else "."),
-                     'class_session', class_session.id, department_id)
-        if removed:
-            log_activity('attendance_removed', f"Removed {student.name} ({student.roll_no}) from "
-                         f"'{session_display_name(class_session)}' ({removed.source} entry). Reason: {FAILED_CHECK_NOTE}",
-                         'class_session', class_session.id, department_id)
-            notifications.spot_check_failed(student, class_session)
+        resolve_spot_check(check, False, current_user)
         flash(f"{student.name} was not in the room; their attendance for this session was removed.", 'warning')
     db.session.commit()
     return _back_to_spot_checks(class_session)

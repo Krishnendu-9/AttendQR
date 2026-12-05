@@ -15,7 +15,6 @@
 <form method="POST" action="{{ url_for('students.edit', id=student.id) if editing else url_for('students.index') }}" class="card">
   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="return_to" value="{{ return_to }}">
-  <input type="hidden" name="form_page" value="1">
 
   {% call form_section('Student details', 'Name, roll number and the email the student signs in with.') %}
     {{ text_input('name', 'Full name', values.name, required=True, error=errors.name, placeholder='Rahul Das',

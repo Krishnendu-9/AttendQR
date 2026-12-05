@@ -22,10 +22,11 @@ from zoneinfo import available_timezones
 
 from flask import current_app, g
 
-from ..access import log_activity
+from ..config import Config
 from ..extensions import db
 from ..models import InstitutionSetting
 from ..utils import normalize_text, utc_now
+from .audit import log_activity
 
 WEEKDAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
 MAX_INSTITUTION_NAME_LENGTH = 80
@@ -180,14 +181,13 @@ SETTINGS = {spec.key: spec for spec in (
 
 TERM_NAMES = {'department': 'Department', 'semester': 'Semester', 'subject': 'Subject', 'group': 'Group',
               'paper_code': 'Paper code'}
-ROLE_KEYS = {'principal': 'Principal', 'hod': 'HOD', 'teacher': 'Teacher', 'student': 'Student'}
 for _name, _label in TERM_NAMES.items():
     for _index, _form in ((0, ''), (1, 's')):
         _key = f'term_{_name}{_form}'
         SETTINGS[_key] = SettingSpec(
             _key, f"{_label}{' (plural)' if _index else ''}", 'terms',
             f'The word for "{_label.lower()}{"s" if _index else ""}".', 'word', 'TERMS', _word, (_name, _index))
-for _role, _label in ROLE_KEYS.items():
+for _role, _label in Config.ROLE_NAMES.items():
     SETTINGS[f'role_{_role}'] = SettingSpec(f'role_{_role}', f"Role: {_label}", 'terms',
                                             f'What the {_label} role is called.', 'word', 'ROLE_NAMES', _word, (_role,))
 

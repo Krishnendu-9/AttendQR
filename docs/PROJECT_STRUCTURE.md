@@ -5,14 +5,18 @@ AttendQR is a Flask application built with an application factory and blueprints
 ```text
 AttendQR/
   attendqr/
-    __init__.py         create_app(): config checks, extensions, blueprints, request guards, error pages, template helpers, CLI
+    __init__.py         create_app(): config checks, extensions, blueprints, request guards, error pages
+    cli.py              The `flask` commands: init-db, backup-db, seed-demo, verify-audit, rotate-secret-key, purge-scan-ips
+    templating.py       Jinja filters, globals and the values every template can use
     config.py           Config class read from environment variables / .env
     extensions.py       db, login_manager, migrate; SQLite foreign keys, WAL mode and busy timeout
     models.py           SQLAlchemy models
-    access.py           Roles, scope checks, visible_*_query() helpers, display helpers, activity log
+    access.py           Roles, department scope, visible_*_query() helpers, who may manage which account
+    display.py          How roles, departments, subjects, sessions and teachers are named on screen; initials
+    emails.py           Valid email addresses and the staff domains (ALLOWED_STAFF_DOMAINS)
     security.py         Secret key, CSRF, safe redirects, password policy, temporary passwords, CSP/security headers,
                         idle sign-out, login throttling
-    schema.py           prepare_database(): migrations, upgrade of pre-migration databases, first Principal
+    schema.py           prepare_database(): migrations and the first Principal
     observability.py    Request ids, JSON logs, the access log, Prometheus metrics (/metrics)
     utils.py            Time (stored UTC, shown in the institution's time zone), normalisation, natural sorting, date parsing
     services/
@@ -26,12 +30,14 @@ AttendQR/
       spot_checks.py    Random in-class checks of students marked present
       integrity.py      The integrity report: failed checks, buddy pairs, new phones, manual entries
       eligibility.py    Exam eligibility and condonation
-      audit.py          The hash-chained activity log: sealing, `flask verify-audit` and recorded heads
+      audit.py          The activity log: log_activity(), sealing the hash chain, `flask verify-audit` and recorded heads
       key_rotation.py   `flask rotate-secret-key`: a new SECRET_KEY, the old one kept to read older records
       locks.py          Locked semesters: the checks routes make, and the guard on every database flush that
                         refuses any change to a locked semester's records
       sessions.py       Starting a QR session (from the Generate form or the routine) and who is absent from one
       two_factor.py     Two-step sign-in (TOTP) and recovery codes
+      accounts.py       Staff accounts: adding, editing, deleting, activating, resetting passwords and two-step
+      corrections.py    Staff corrections to attendance (mark present, remove, delete a session), each with a reason
       roster.py         Student login accounts and bulk import
       spreadsheet.py    Reading an uploaded .xlsx safely (defusedxml), for the student and routine imports
       enrollment.py     Class membership over time: late joiners, moved students in their old class's reports,
@@ -64,7 +70,7 @@ AttendQR/
       accounts.py       Staff account management (/accounts)
       settings.py       The Principal's Settings page (/settings)
       api.py            JSON endpoints used by the pages (/api/...)
-  migrations/           Alembic environment and versions (Flask-Migrate), 0001_baseline to 0030_leave_window
+  migrations/           Alembic environment and versions (Flask-Migrate), 0001_baseline to 0032_special_subject_flag
   templates/            Jinja2 templates (see "Frontend" below)
     layouts/            app.html (sidebar, header, content) and auth.html (sign in, errors)
     components/         Shared macros (ui.html, forms.html), navigation (nav.html), shell parts, Lucide icons

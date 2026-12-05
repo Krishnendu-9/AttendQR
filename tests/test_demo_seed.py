@@ -112,7 +112,8 @@ def test_same_seed_gives_the_same_data(app):
 def test_demo_has_a_lab_split_into_two_batches(app):
     """Each batch's lab sessions count only for its own members, so nobody is absent for the other batch."""
     from attendqr.models import ClassGroup, ClassGroupMember
-    from attendqr.services.reports import NOT_IN_GROUP, ReportFilters, build_attendance_matrix
+    from attendqr.services.counting import NOT_IN_GROUP
+    from attendqr.services.reports import ReportFilters, build_attendance_matrix
 
     seed_demo(DEMO_PASSWORD)
     groups = ClassGroup.query.order_by(ClassGroup.name).all()

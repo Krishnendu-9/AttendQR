@@ -5,44 +5,26 @@ import re
 import secrets
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-import click
-from flask import Flask, current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, logout_user
 from werkzeug.exceptions import BadRequest
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from .access import (
-    avatar_initials,
-    can_edit_account,
-    can_manage_account,
-    can_reset_staff_account,
-    can_reset_student_access,
-    department_scope_label,
-    is_hidden_special_subject,
-    role_label,
-    session_display_name,
-    staff_email_html_pattern,
-    subject_display_name,
-    teacher_short_name,
-    user_role,
-)
+from .cli import register_cli
 from .config import Config
 from .extensions import db, login_manager, migrate
 from .models import User
 from .security import (
     apply_security_headers,
     configure_secret_key,
-    csp_nonce,
-    get_csrf_token,
     session_idle_expired,
     validate_csrf_request,
     wants_json_response,
 )
-from .services import notifications, two_factor
+from .services import two_factor
 from .services.network import describe_scan_networks, parse_scan_networks
-from .services.retention import purge_expired_scan_ips, register_scan_ip_purge
-from .services.settings import get_setting, institution_name, term, terms
-from .utils import compact_number, format_12h, full_number, to_local, utc_now
+from .services.retention import register_scan_ip_purge
+from .templating import register_template_helpers
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -60,9 +42,6 @@ PUBLIC_EMAIL_DOMAINS = frozenset({
     '@gmail.com', '@googlemail.com', '@outlook.com', '@hotmail.com', '@live.com',
     '@yahoo.com', '@yahoo.co.in', '@icloud.com', '@rediffmail.com', '@proton.me', '@protonmail.com',
 })
-
-# Stand-in id used to render API URL templates for JavaScript.
-URL_ID_PLACEHOLDER = 987654321
 
 # Windows' registry often lacks these, so the vendored fonts would be served as octet-stream.
 mimetypes.add_type('font/woff2', '.woff2')
@@ -106,8 +85,8 @@ def create_app(overrides=None):
     _register_request_hooks(app)
     _register_error_pages(app)
     register_scan_ip_purge(app)
-    _register_template_helpers(app)
-    _register_cli(app)
+    register_template_helpers(app)
+    register_cli(app)
 
     if app.config['AUTO_MIGRATE']:
         from .schema import prepare_database
@@ -278,197 +257,3 @@ def _register_error_pages(app):
         # The request's transaction may be half done; never let the next query reuse it.
         db.session.rollback()
         return render_error(500)
-
-
-def build_js_config():
-    p = URL_ID_PLACEHOLDER
-    return {
-        'idPlaceholder': str(p),
-        'minPasswordLength': current_app.config['MIN_PASSWORD_LENGTH'],
-        'urls': {
-            'semesters': url_for('api.semesters', department_id=p),
-            'subjects': url_for('api.subjects', semester_id=p),
-            'groups': url_for('api.groups', semester_id=p),
-            'departmentSubjects': url_for('api.department_subjects', department_id=p),
-            'teachers': url_for('api.teachers', department_id=p),
-            'sessionQr': url_for('api.session_qr', id=p),
-            'sessionAttendance': url_for('api.session_attendance', session_id=p),
-        },
-    }
-
-
-def static_url(filename):
-    """url_for('static') plus the file's modification time, so a rebuilt CSS or JS file is fetched at once."""
-    try:
-        version = int(os.path.getmtime(os.path.join(current_app.static_folder, filename)))
-    except OSError:
-        return url_for('static', filename=filename)
-    return url_for('static', filename=filename, v=version)
-
-
-def _register_template_helpers(app):
-    # Stored timestamps are UTC; `value|local` gives the college's local time for formatting.
-    app.jinja_env.filters['local'] = to_local
-    # Counts: `n|full_number` is "6,000,000"; `n|compact_number` is "6M" for a small space.
-    app.jinja_env.filters['full_number'] = full_number
-    app.jinja_env.filters['compact_number'] = compact_number
-    # A global, not a context value, so macros imported without context (monogram) can use it.
-    app.jinja_env.globals['avatar_initials'] = avatar_initials
-    # Subject colours in the routine: subject_color(subject) is a key for the .subject-<key> class.
-    from .services.subject_colors import SUBJECT_COLORS, subject_color
-    app.jinja_env.globals['subject_color'] = subject_color
-    app.jinja_env.globals['subject_color_choices'] = list(SUBJECT_COLORS.items())
-
-    @app.context_processor
-    def inject_helpers():
-        return {
-            'now': utc_now,
-            'role_label': role_label,
-            'user_role': user_role,
-            'department_scope_label': department_scope_label,
-            'subject_display_name': subject_display_name,
-            'is_hidden_special_subject': is_hidden_special_subject,
-            'session_display_name': session_display_name,
-            'teacher_short_name': teacher_short_name,
-            # The institution's words: term('semester') is "Semester", or "Batch" where set.
-            'term': term,
-            'terms': terms,
-            'format_12h': format_12h,
-            'csrf_token': get_csrf_token,
-            'csp_nonce': csp_nonce,
-            'can_edit_account': can_edit_account,
-            'can_manage_account': can_manage_account,
-            'can_toggle_account_status': can_manage_account,
-            'can_reset_staff_account': can_reset_staff_account,
-            'can_reset_student_access': can_reset_student_access,
-            'attendance_target': get_setting('attendance_target'),
-            # Empty unless the Principal names the institution; pages then show only "AttendQR".
-            'institution_name': institution_name(),
-            'min_password_length': app.config['MIN_PASSWORD_LENGTH'],
-            'staff_email_pattern': staff_email_html_pattern,
-            'staff_domains': app.config['ALLOWED_STAFF_DOMAINS'],
-            'js_config': build_js_config,
-            'static_url': static_url,
-            # Called by the header for students only, so other pages make no query for it.
-            'unread_notifications': lambda: notifications.unread_count(current_user),
-        }
-
-
-def _register_cli(app):
-    @app.cli.command('init-db')
-    def init_db_command():
-        """Create or upgrade the database (also bridges databases created before migrations)."""
-        from .schema import prepare_database
-        prepare_database()
-        click.echo("Database is up to date.")
-
-    @app.cli.command('backup-db')
-    @click.option('--output', '-o', type=click.Path(dir_okay=False), default=None,
-                  help='File to write. Default: instance/backups/attendance-<date>-<time>.db')
-    @click.option('--keep', type=click.IntRange(min=0), default=0,
-                  help='After backing up, keep only this many backups in the default folder (0 keeps all).')
-    def backup_db_command(output, keep):
-        """Copy the SQLite database safely while the app is running."""
-        from .services.audit import HeadError, backup_head, format_head
-        from .services.backup import BackupError, backup_database, prune_backups
-        try:
-            path = backup_database(output)
-        except BackupError as exc:
-            raise click.ClickException(str(exc)) from None
-        click.echo(f"Backed up the database to {path}")
-        try:
-            seq, head_hash = backup_head(path)
-        except HeadError as exc:
-            click.echo(str(exc), err=True)
-        else:
-            # Someone with database access can cut off the newest log entries together with the head;
-            # this backup (or the value below, kept elsewhere) shows it later.
-            click.echo(f"Activity log head in this backup: {format_head(seq, head_hash)}")
-            click.echo(f"Check the live log against it later with: flask verify-audit --head \"{path}\"")
-        for removed in prune_backups(keep):
-            click.echo(f"Removed old backup {removed}")
-
-    @app.cli.command('seed-demo')
-    @click.option('--reset', is_flag=True, help='Delete ALL existing data first (asks for confirmation).')
-    @click.option('--yes', is_flag=True, help='With --reset, do not ask for confirmation.')
-    @click.option('--password', default=None, help='Password for every demo account (default: AttendQR@demo1).')
-    @click.option('--weeks', type=click.IntRange(1, 26), default=6, show_default=True,
-                  help='Weeks of past classes to create.')
-    @click.option('--seed', type=int, default=2026, show_default=True,
-                  help='Random seed; the same seed gives the same attendance pattern.')
-    def seed_demo_command(reset, yes, password, weeks, seed):
-        """Load a sample college with weeks of attendance history, for demonstrations."""
-        from .services.demo import DEFAULT_DEMO_PASSWORD, DemoSeedError, seed_demo
-        if reset and not yes:
-            click.confirm(
-                f"This deletes every record in {db.engine.url.render_as_string(hide_password=True)}. Continue?",
-                abort=True,
-            )
-        try:
-            summary = seed_demo(password or DEFAULT_DEMO_PASSWORD, weeks=weeks, seed=seed, reset=reset)
-        except DemoSeedError as exc:
-            raise click.ClickException(str(exc)) from None
-        click.echo("Loaded demo data: " + ", ".join(f"{n} {label}" for label, n in summary.counts.items()) + ".")
-        click.echo(f"\nEvery account below uses the password: {summary.password}\n")
-        width = max(len(username) for _, username, _ in summary.logins)
-        for role, username, hint in summary.logins:
-            click.echo(f"  {role:<10} {username:<{width}}  {hint}")
-
-    @app.cli.command('verify-audit')
-    @click.option('--seal', is_flag=True, help='Seal entries written outside a request first (e.g. by scripts).')
-    @click.option('--head', 'recorded', metavar='SEQ:HASH|BACKUP',
-                  help='Also compare with a head recorded earlier: SEQ:HASH as printed, or a SQLite backup file.')
-    def verify_audit_command(seal, recorded):
-        """Check the activity log's hash chain; exits with status 1 if it was tampered with."""
-        from .services.audit import HeadError, format_head, read_head, seal_pending, verify_chain
-        try:
-            recorded_head = read_head(recorded) if recorded else None
-        except HeadError as exc:
-            raise click.ClickException(str(exc)) from None
-        if seal:
-            click.echo(f"Sealed {seal_pending()} pending entr(ies).")
-        check = verify_chain(recorded_head=recorded_head)
-        click.echo(f"Checked {check.entries} sealed entries; {check.unsealed} not sealed yet.")
-        click.echo(f"Head: entry {check.head_seq}, hash {check.head_hash or '-'}")
-        if recorded_head:
-            click.echo(f"Compared with the head recorded earlier: entry {recorded_head[0]}.")
-        if check.ok:
-            click.echo("The activity log is intact. To detect truncation later, keep this head with your backups: "
-                       f"{format_head(check.head_seq, check.head_hash)}")
-            return
-        for problem in check.problems:
-            click.echo(f"  {problem}", err=True)
-        raise SystemExit(1)
-
-    @app.cli.command('rotate-secret-key')
-    @click.option('--reencrypt-only', is_flag=True,
-                  help='Only re-encrypt two-step secrets under the current key (after rotating a SECRET_KEY '
-                       'set in the environment by hand).')
-    @click.option('--yes', is_flag=True, help='Do not ask for confirmation.')
-    def rotate_secret_key_command(reencrypt_only, yes):
-        """Replace the secret key; the old one is kept only to read older records."""
-        from .services.key_rotation import RotationError, reencrypt_two_step_secrets, rotate_secret_key
-        if reencrypt_only:
-            done, unreadable = reencrypt_two_step_secrets()
-        else:
-            if not yes:
-                click.confirm(
-                    "Stop the app first: until it restarts it keeps the old key and cannot read two-step secrets "
-                    "re-encrypted now. Everyone is signed out. Continue?", abort=True,
-                )
-            try:
-                done, unreadable = rotate_secret_key()
-            except RotationError as exc:
-                raise click.ClickException(str(exc)) from None
-            click.echo("The secret key was replaced; the old one is kept in old_secret_keys beside it. "
-                       "Back up both files, then start the app.")
-        click.echo(f"Re-encrypted {done} two-step secret(s) under the current key.")
-        if unreadable:
-            click.echo(f"{unreadable} could not be read with any known key; reset those accounts' two-step sign-in.",
-                       err=True)
-
-    @app.cli.command('purge-scan-ips')
-    def purge_scan_ips_command():
-        """Clear scan IP addresses older than SCAN_IP_RETENTION_DAYS (the app also does this hourly)."""
-        cleared = purge_expired_scan_ips()
-        click.echo(f"Cleared {cleared} scan IP address(es).")

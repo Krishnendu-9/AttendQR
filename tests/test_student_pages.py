@@ -42,25 +42,17 @@ def test_edit_page_is_prefilled_and_posts_to_the_existing_route(data, client_for
     assert f'<option value="{data.sem1_id}" selected>' in html
 
 
-def test_failed_save_from_the_form_page_keeps_the_input(data, client_for):
+def test_failed_save_keeps_the_input(data, client_for):
     client = client_for(data.principal)
     response = post(client, '/students', {
         'name': 'New Person', 'roll_no': 'MCA001', 'email': 'new@example.com',
-        'department_id': data.mca_id, 'semester_id': data.sem1_id, 'form_page': '1',
+        'department_id': data.mca_id, 'semester_id': data.sem1_id,
     })
     assert response.status_code == 400
     html = response.get_data(as_text=True)
     assert 'value="New Person"' in html and 'value="new@example.com"' in html
     assert 'id="roll_no-error"' in html and 'Roll number MCA001 already exists' in html
     assert Student.query.filter_by(email='new@example.com').first() is None
-
-
-def test_failed_save_without_the_form_page_still_redirects(data, client_for):
-    response = post(client_for(data.principal), '/students', {
-        'name': 'New Person', 'roll_no': 'MCA001', 'email': 'new@example.com',
-        'department_id': data.mca_id, 'semester_id': data.sem1_id,
-    })
-    assert response.status_code == 302 and response.headers['Location'] == '/students'
 
 
 def test_actions_return_to_the_student_page_or_the_list(data, client_for):

@@ -6,7 +6,6 @@ from sqlalchemy.orm import joinedload
 
 from ..access import (
     can_access_department,
-    log_activity,
     ordered_departments_query,
     role_required,
     user_role,
@@ -17,6 +16,7 @@ from ..extensions import db
 from ..models import STAFF_ROLES, ClassSession, Condonation, Department, Semester, Student, Subject, Teacher
 from ..services import notifications
 from ..services.analytics import PERIODS, build_class_trends, parse_weeks
+from ..services.audit import log_activity
 from ..services.eligibility import LABELS, NEEDS_CONDONATION, build_eligibility, export_rows
 from ..services.integrity import (
     BUDDY_MIN_SESSIONS,

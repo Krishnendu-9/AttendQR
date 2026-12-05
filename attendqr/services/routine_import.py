@@ -15,7 +15,7 @@ from datetime import date, datetime, time
 from flask import current_app
 from werkzeug.datastructures import MultiDict
 
-from ..access import SPECIAL_CLASS_SUBJECT_NAME, teacher_short_name
+from ..display import teacher_short_name
 from ..extensions import db
 from ..models import ClassGroup, Subject, Teacher, TimetableEntry
 from ..utils import normalize_header
@@ -33,7 +33,7 @@ _REPEATS = {'': 'every', 'every': 'every', 'every week': 'every', 'weekly': 'eve
 
 def template_rows(semester):
     """(headers, sample rows) for the download, using the class's own subjects and groups when it has them."""
-    subjects = [s for s in Subject.query.filter_by(semester_id=semester.id) if s.name != SPECIAL_CLASS_SUBJECT_NAME]
+    subjects = [s for s in Subject.query.filter_by(semester_id=semester.id) if not s.is_special]
     groups = ClassGroup.query.filter_by(semester_id=semester.id).order_by(ClassGroup.name).all()
     first = subjects[0] if subjects else None
     second = subjects[1] if len(subjects) > 1 else first

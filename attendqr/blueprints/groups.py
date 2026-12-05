@@ -2,9 +2,10 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
-from ..access import can_access_department, log_activity, role_required, taught_classes, user_role
+from ..access import can_access_department, role_required, taught_classes, user_role
 from ..extensions import db
 from ..models import ClassGroup, Semester
+from ..services.audit import log_activity
 from ..services.groups import (
     GroupError,
     class_students,

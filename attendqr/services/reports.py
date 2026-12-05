@@ -9,12 +9,10 @@ import openpyxl
 from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.orm import joinedload
 
-from ..access import SPECIAL_CLASS_SUBJECT_NAME, teacher_session_clause, user_role
+from ..access import teacher_session_clause, user_role
 from ..extensions import db
 from ..models import Attendance, ClassSession, Semester, Subject
 from ..utils import local_day_start_utc, local_now, normalize_paper_code, parse_date_range, to_local
-
-# The marks are defined with the counting rule; importing them from here keeps working.
 from .counting import NOT_IN_CLASS, NOT_IN_GROUP, SessionMarks, is_counted
 from .enrollment import class_roster, current_class_member, judged_elsewhere
 from .leave import ON_LEAVE, ON_LEAVE_MARK
@@ -33,10 +31,6 @@ def countable_session_clause():
     """
     has_attendance = exists().where(Attendance.session_id == ClassSession.id)
     return or_(ClassSession.is_active.is_(True), has_attendance)
-
-
-def is_void_session(class_session, attendance_count):
-    return not class_session.is_active and not attendance_count
 
 
 def session_ids_select(session_query):
@@ -80,13 +74,13 @@ def classes_needed_for_target(attended, total, target):
 def counted_subject_clause():
     """SQL condition: the subject's sessions count towards attendance. Special classes and
     subjects switched off ("counts towards attendance" unticked, e.g. a non-credit course) do not."""
-    return and_(Subject.name != SPECIAL_CLASS_SUBJECT_NAME, Subject.counts_towards_attendance.is_(True))
+    return and_(Subject.is_special.is_(False), Subject.counts_towards_attendance.is_(True))
 
 
 def session_counts(class_session):
     """Whether a session counts towards attendance at all (see counted_subject_clause)."""
     subject = class_session.subject
-    return bool(subject) and subject.name != SPECIAL_CLASS_SUBJECT_NAME and bool(subject.counts_towards_attendance)
+    return bool(subject) and not subject.is_special and bool(subject.counts_towards_attendance)
 
 
 def build_student_attendance_summary(student):
@@ -223,7 +217,7 @@ def report_sessions_query(filters, countable_only=False):
 
 
 def is_special_session(class_session):
-    return bool(class_session.subject and class_session.subject.name == SPECIAL_CLASS_SUBJECT_NAME)
+    return bool(class_session.subject and class_session.subject.is_special)
 
 
 def build_attendance_matrix(filters):

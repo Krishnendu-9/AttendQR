@@ -202,7 +202,7 @@ def test_malformed_staff_domain_stops_the_app_and_public_ones_warn(tmp_path, cap
 
 def test_teacher_account_without_a_profile_sees_nothing(app, data, client_for):
     # A special class in another department with no teacher: `teacher_id IS NULL`.
-    special = Subject(name='__SPECIAL_CLASS__', department_id=data.other_id, semester_id=data.other_sem_id)
+    special = Subject(name='Special class', is_special=True, department_id=data.other_id, semester_id=data.other_sem_id)
     db.session.add(special)
     db.session.flush()
     now = utc_now()

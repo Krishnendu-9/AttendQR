@@ -5,14 +5,8 @@ import itertools
 
 from flask import current_app
 
-from ..access import (
-    can_access_department,
-    current_department_id,
-    is_principal,
-    is_valid_email,
-    taught_classes,
-    user_role,
-)
+from ..access import can_access_department, current_department_id, is_principal, taught_classes, user_role
+from ..emails import is_valid_email
 from ..extensions import db
 from ..models import Department, Semester, Student, User
 from ..security import generate_temporary_password, hash_temporary_password

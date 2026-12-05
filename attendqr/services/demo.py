@@ -19,7 +19,6 @@ from flask import current_app
 from sqlalchemy.schema import sort_tables
 from werkzeug.security import generate_password_hash
 
-from ..access import SPECIAL_CLASS_SUBJECT_NAME
 from ..extensions import db
 from ..models import (
     ActivityLog,
@@ -48,6 +47,7 @@ from ..schema import discard_used_initial_password
 from ..utils import local_now, local_to_utc, normalize_email, utc_now
 from .audit import GENESIS, seal_pending
 from .leave import approve as approve_leave
+from .sessions import get_or_create_special_subject
 from .settings import forget_cached
 
 DEFAULT_DEMO_PASSWORD = 'AttendQR@demo1'  # noqa: S105 - published on purpose; demo accounts only
@@ -626,11 +626,4 @@ def _add_routine_changes(department, semester, entries, subjects, staff, hod, to
 
 
 def _special_subject(department, semester):
-    special = Subject.query.filter_by(department_id=department.id, semester_id=semester.id,
-                                      name=SPECIAL_CLASS_SUBJECT_NAME).first()
-    if special is None:
-        special = Subject(name=SPECIAL_CLASS_SUBJECT_NAME, paper_code=None, department_id=department.id,
-                          semester_id=semester.id)
-        db.session.add(special)
-        db.session.flush()
-    return special
+    return get_or_create_special_subject(department.id, semester.id)

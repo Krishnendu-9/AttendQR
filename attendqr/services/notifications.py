@@ -14,7 +14,7 @@ from datetime import timedelta
 from flask import url_for
 from sqlalchemy import delete
 
-from ..access import session_display_name
+from ..display import session_display_name
 from ..extensions import db
 from ..models import Notification, User
 from ..utils import to_local, utc_now

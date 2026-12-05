@@ -4,18 +4,13 @@ from datetime import timedelta
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
-from ...access import (
-    current_department_id,
-    is_principal,
-    log_activity,
-    ordered_departments_query,
-    role_required,
-)
+from ...access import current_department_id, is_principal, ordered_departments_query, role_required
 from ...extensions import db
 from ...models import (
     BellSchedule,
     Holiday,
 )
+from ...services.audit import log_activity
 from ...services.routine import (
     RoutineError,
     clock,

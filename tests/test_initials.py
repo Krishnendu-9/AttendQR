@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from attendqr.access import avatar_initials
+from attendqr.display import avatar_initials
 from attendqr.extensions import db
 from attendqr.models import Teacher
 from conftest import make_account

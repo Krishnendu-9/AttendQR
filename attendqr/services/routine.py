@@ -18,7 +18,7 @@ from itertools import pairwise
 
 from sqlalchemy import or_
 
-from ..access import SPECIAL_CLASS_SUBJECT_NAME, teacher_short_name
+from ..display import teacher_short_name
 from ..extensions import db
 from ..models import (
     BellPeriod,
@@ -54,10 +54,6 @@ def minutes(value):
 def clock(value):
     """"10:50" for a time (24-hour, as the time inputs use)."""
     return value.strftime('%H:%M') if value else ''
-
-
-def clock_12h(value):
-    return value.strftime('%I:%M %p').lstrip('0') if value else ''
 
 
 def parse_clock(value):
@@ -259,11 +255,6 @@ def start_draft(semester, user):
     return draft, True
 
 
-def latest_start(semester_id):
-    latest = (published_versions(semester_id) or [None])[0]
-    return latest.effective_from if latest else None
-
-
 def publish(draft, effective_from, user):
     """Publish the draft from `effective_from`. Raises RoutineError (with every problem) and changes nothing on failure.
 
@@ -362,7 +353,7 @@ def parse_entry_form(form, timetable):
     if subject_id:
         subject = db.session.get(Subject, subject_id)
         if (not subject or subject.semester_id != timetable.semester_id
-                or subject.name == SPECIAL_CLASS_SUBJECT_NAME):
+                or subject.is_special):
             raise RoutineError("Choose a subject of this class.")
     title = normalize_text(form.get('title')) or None
     if not subject and not title:

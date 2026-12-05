@@ -3,15 +3,12 @@
 from flask import abort, flash, redirect, request, url_for
 from flask_login import current_user, login_required
 
-from ...access import (
-    log_activity,
-    role_required,
-    user_role,
-)
+from ...access import role_required, user_role
 from ...extensions import db
 from ...models import (
     RoutineChange,
 )
+from ...services.audit import log_activity
 from ...services.changes import (
     add_extra_class,
     can_undo,

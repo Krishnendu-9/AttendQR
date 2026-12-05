@@ -1,7 +1,6 @@
 """Analytics: weekly trend, per-subject rate and students at risk, consistent with the reports."""
 import html
 
-from attendqr.access import SPECIAL_CLASS_SUBJECT_NAME
 from attendqr.extensions import db
 from attendqr.models import LeaveRequest, Subject
 from attendqr.services.analytics import DEFAULT_WEEKS, build_class_trends, parse_weeks
@@ -22,7 +21,7 @@ def trends_for(app, data, weeks=DEFAULT_WEEKS):
 
 def test_totals_subjects_and_students_at_risk(app, data):
     history(data)
-    special = Subject(name=SPECIAL_CLASS_SUBJECT_NAME, department_id=data.mca_id, semester_id=data.sem1_id)
+    special = Subject(name='Special class', is_special=True, department_id=data.mca_id, semester_id=data.sem1_id)
     db.session.add(special)
     db.session.commit()
     add_session(data, subject_id=special.id, present=[data.student_id], special_title='Workshop')  # never counted

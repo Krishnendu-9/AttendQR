@@ -5,7 +5,6 @@ from flask import abort, render_template, request
 from flask_login import current_user, login_required
 
 from ...access import (
-    SPECIAL_CLASS_SUBJECT_NAME,
     role_required,
     user_role,
 )
@@ -92,7 +91,7 @@ def class_week(semester_id):
         start=start, end=end, today=local_now().date(),
         previous_week=start - timedelta(days=7), next_week=start + timedelta(days=7),
         allowed_kinds=allowed_kinds, can_undo=can_undo, may_run=may_run, is_manager=is_manager_of(semester),
-        subjects=[s for s in Subject.query.filter_by(semester_id=semester.id) if s.name != SPECIAL_CLASS_SUBJECT_NAME],
+        subjects=[s for s in Subject.query.filter_by(semester_id=semester.id) if not s.is_special],
         groups=class_groups(semester.id),
         teachers=Teacher.query.filter_by(department_id=semester.department_id).order_by(Teacher.name).all(),
     )

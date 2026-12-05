@@ -8,7 +8,6 @@ need no inline styles under the CSP.
 """
 from flask import g
 
-from ..access import SPECIAL_CLASS_SUBJECT_NAME
 from ..extensions import db
 from ..models import Subject
 
@@ -36,13 +35,13 @@ def _class_order(semester_id):
     cache = g.setdefault('subject_color_order', {})
     if semester_id not in cache:
         cache[semester_id] = [subject_id for (subject_id,) in db.session.query(Subject.id).filter(
-            Subject.semester_id == semester_id, Subject.name != SPECIAL_CLASS_SUBJECT_NAME).order_by(Subject.id)]
+            Subject.semester_id == semester_id, Subject.is_special.is_(False)).order_by(Subject.id)]
     return cache[semester_id]
 
 
 def subject_color(subject):
     """The colour key a subject shows in: its own, or the automatic one. Grey without a subject."""
-    if subject is None or subject.name == SPECIAL_CLASS_SUBJECT_NAME:
+    if subject is None or subject.is_special:
         return NO_SUBJECT
     if subject.color in SUBJECT_COLORS:
         return subject.color

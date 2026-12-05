@@ -9,7 +9,6 @@ from ..access import (
     is_principal,
     own_teacher_profile,
     role_required,
-    session_display_name,
     user_role,
     visible_activity_logs_query,
     visible_departments_query,
@@ -19,6 +18,7 @@ from ..access import (
     visible_subjects_query,
     visible_teachers_query,
 )
+from ..display import session_display_name
 from ..extensions import db
 from ..models import ActivityLog, ClassSession, Student, Subject, User
 from ..services import notifications

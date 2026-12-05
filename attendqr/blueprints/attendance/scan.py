@@ -1,4 +1,5 @@
 """QR attendance, student side: the scan link in the QR, the confirmation page, and marking."""
+from dataclasses import dataclass
 
 from flask import (
     current_app,
@@ -12,10 +13,8 @@ from flask_login import current_user, login_required
 from itsdangerous import BadSignature, SignatureExpired
 from sqlalchemy.exc import IntegrityError
 
-from ...access import (
-    session_display_name,
-    user_role,
-)
+from ...access import user_role
+from ...display import session_display_name
 from ...extensions import db
 from ...models import Attendance, ClassSession
 from ...observability import count_scan
@@ -77,6 +76,7 @@ OTHER_BROWSER_TITLE = 'Scan Again on This Phone'
 OTHER_BROWSER_MESSAGE = (
     'This scan was opened in a different browser. Scan the QR code again with the phone you are marking attendance on.'
 )
+ALREADY_MARKED_MESSAGE = 'Your attendance has already been marked for this QR session.'
 GRANT_USED_TITLE = 'Scan Already Used'
 GRANT_USED_MESSAGE = 'This scan has already been used to mark attendance. Scan the QR code shown in class again.'
 # Their login is turned off when they leave; this holds even if one is somehow signed in.
@@ -94,7 +94,7 @@ def _network_refusal(stage):
 
 
 def _grant_refusal(grant):
-    """Why this scan grant cannot be used from this request, as (title, message, status), or None.
+    """Why this scan grant cannot be used from this request, or None.
 
     The grant lives in a cookie, so it could have been copied to another browser
     off campus; check the network again, the phone it was issued to, and that it
@@ -102,12 +102,67 @@ def _grant_refusal(grant):
     """
     refusal = _network_refusal('attendance confirmation')
     if refusal:
-        return refusal
+        return Refusal(*refusal, metric='grant_refused')
     if read_device_cookie() != grant['device']:
-        return OTHER_BROWSER_TITLE, OTHER_BROWSER_MESSAGE, 403
+        return Refusal(OTHER_BROWSER_TITLE, OTHER_BROWSER_MESSAGE, 403, metric='grant_refused')
     if db.session.query(Attendance.query.filter_by(scan_grant=grant['id']).exists()).scalar():
-        return GRANT_USED_TITLE, GRANT_USED_MESSAGE, 409
+        return Refusal(GRANT_USED_TITLE, GRANT_USED_MESSAGE, 409, metric='grant_refused')
     return None
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """Why a student cannot mark attendance with this scan, for the confirmation page and the JSON reply."""
+    title: str
+    message: str
+    status: int
+    # The scan outcome counted in the metrics, if any.
+    metric: str | None = None
+    # True when the scan grant can never succeed (the session ended, attendance is already marked...).
+    # Otherwise it is kept: signing in as the right student may still use it.
+    clear_grant: bool = False
+
+
+SESSION_GONE = Refusal('Invalid QR', 'This QR session no longer exists.', 404, clear_grant=True)
+
+
+def _marking_refusal(student, class_session, grant):
+    """Why `student` cannot mark attendance in `class_session` (which exists) with `grant`, or None.
+
+    The one list of checks, used by the confirmation page and again when the student confirms.
+    """
+    if not class_session.is_live():
+        return Refusal(*_ended_status(class_session), 410, clear_grant=True)
+    lock_error = session_lock_error(class_session)
+    if lock_error:
+        return Refusal('Attendance Locked', lock_error, 403, clear_grant=True)
+    if student.left_at is not None:
+        return Refusal(LEFT_COLLEGE_TITLE, LEFT_COLLEGE_MESSAGE, 403, metric='student_left', clear_grant=True)
+    subject = class_session.subject
+    if student.department_id != subject.department_id or student.semester_id != subject.semester_id:
+        return Refusal('Wrong Class', f'This QR code is only for {subject.department.display_name} - {subject.semester.name}.',
+                       403, metric='wrong_class')
+    if not may_attend(student, class_session):
+        return Refusal('Wrong Group', f'This QR code is only for {describe_group(class_session)}.', 403,
+                       metric='wrong_group')
+    device_error = device_binding_error(student, read_device_cookie())
+    if device_error:
+        return Refusal('Device Verification Failed', device_error, 403, metric='device_rejected')
+    if Attendance.query.filter_by(student_id=student.id, session_id=class_session.id).first():
+        return Refusal('Attendance Already Marked', ALREADY_MARKED_MESSAGE, 409, clear_grant=True)
+    # Last: also guarantees the device cookie is present, since it must match the grant's.
+    return _grant_refusal(grant)
+
+
+def _refusal_page(refusal, session_info=None, student=None):
+    if refusal.clear_grant:
+        clear_scan_grant()
+    return _status_page(refusal.title, refusal.message, refusal.status, session_info, student=student)
+
+
+def _current_student():
+    """The signed-in student, or None for any other account."""
+    return current_user.student if user_role() == 'student' else None
 
 
 @bp.route('/scan/<token>')
@@ -131,9 +186,10 @@ def scan(token):
     class_session = db.session.get(ClassSession, class_session_id)
     if not class_session or not class_session.subject:
         return _status_page('Invalid QR', 'This QR session no longer exists.', 404)
-    if session_lock_error(class_session):
+    lock_error = session_lock_error(class_session)
+    if lock_error:
         count_scan('session_locked')
-        return _status_page('Attendance Locked', session_lock_error(class_session), 403, _session_info(class_session))
+        return _status_page('Attendance Locked', lock_error, 403, _session_info(class_session))
     if not class_session.is_live():
         count_scan('session_ended')
         title, message = _ended_status(class_session)
@@ -157,49 +213,16 @@ def attend():
         return _status_page('Scan Required', 'Scan the QR code shown in class to mark your attendance.')
 
     class_session = db.session.get(ClassSession, grant['session_id'])
-    if not class_session or not class_session.subject:
-        clear_scan_grant()
-        return _status_page('Invalid QR', 'This QR session no longer exists.', 404)
-
+    if class_session is None or class_session.subject is None:
+        return _refusal_page(SESSION_GONE)
     info = _session_info(class_session)
-    if user_role() != 'student' or not current_user.student:
+    student = _current_student()
+    if student is None:
         return _status_page('Student Login Required', 'Attendance marking is only available for student accounts.', 403, info)
-    if not class_session.is_live():
-        title, message = _ended_status(class_session)
-        return _status_page(title, message, 410, info)
-    # The semester may have been locked since the scan; say so now, not after the student confirms.
-    lock_error = session_lock_error(class_session)
-    if lock_error:
-        clear_scan_grant()
-        return _status_page('Attendance Locked', lock_error, 403, info)
 
-    student = current_user.student
-    if student.left_at is not None:
-        clear_scan_grant()
-        return _status_page(LEFT_COLLEGE_TITLE, LEFT_COLLEGE_MESSAGE, 403, info)
-    subject = class_session.subject
-    if student.department_id != subject.department_id or student.semester_id != subject.semester_id:
-        return _status_page(
-            'Wrong Class',
-            f'This QR code is only for {subject.department.display_name} - {subject.semester.name}.',
-            403, info, student=student,
-        )
-    if not may_attend(student, class_session):
-        return _status_page('Wrong Group', f'This QR code is only for {describe_group(class_session)}.',
-                            403, info, student=student)
-
-    device_error = device_binding_error(student, read_device_cookie())
-    if device_error:
-        return _status_page('Device Verification Failed', device_error, 403, info, student=student)
-
-    if Attendance.query.filter_by(student_id=student.id, session_id=class_session.id).first():
-        return _status_page('Attendance Already Marked', 'Your attendance has already been marked for this QR session.',
-                            session_info=info, student=student)
-
-    refusal = _grant_refusal(grant)
+    refusal = _marking_refusal(student, class_session, grant)
     if refusal:
-        title, message, status = refusal
-        return _status_page(title, message, status, info, student=student)
+        return _refusal_page(refusal, info, student)
 
     response = make_response(render_template(
         'scan_qr.html',
@@ -216,11 +239,20 @@ def _json_error(message, status=400):
     return jsonify({'success': False, 'message': message}), status
 
 
+def _refusal_json(refusal):
+    if refusal.clear_grant:
+        clear_scan_grant()
+    if refusal.metric:
+        count_scan(refusal.metric)
+    return _json_error(refusal.message, refusal.status)
+
+
 @bp.route('/mark_attendance', methods=['POST'])
 def mark_attendance():
     if not current_user.is_authenticated:
         return _json_error('Please log in with your student account before marking attendance.', 401)
-    if user_role() != 'student' or not current_user.student:
+    student = _current_student()
+    if student is None:
         return _json_error('Attendance marking is only available for student accounts.', 403)
 
     grant = current_scan_grant()
@@ -228,43 +260,13 @@ def mark_attendance():
         return _json_error('Your scan has expired. Scan the QR code shown in class again.', 410)
 
     class_session = db.session.get(ClassSession, grant['session_id'])
-    if not class_session or not class_session.subject or not class_session.is_live():
-        clear_scan_grant()
-        return _json_error('This QR session has ended.', 410)
-    if session_lock_error(class_session):
-        clear_scan_grant()
-        return _json_error(session_lock_error(class_session), 403)
-
-    student = current_user.student
-    if student.left_at is not None:
-        clear_scan_grant()
-        count_scan('student_left')
-        return _json_error(LEFT_COLLEGE_MESSAGE, 403)
-    subject = class_session.subject
-    if student.department_id != subject.department_id or student.semester_id != subject.semester_id:
-        count_scan('wrong_class')
-        return _json_error(f'This QR code is only for {subject.department.display_name} - {subject.semester.name}.', 403)
-    if not may_attend(student, class_session):
-        count_scan('wrong_group')
-        return _json_error(f'This QR code is only for {describe_group(class_session)}.', 403)
+    if class_session is None or class_session.subject is None:
+        return _refusal_json(SESSION_GONE)
+    refusal = _marking_refusal(student, class_session, grant)
+    if refusal:
+        return _refusal_json(refusal)
 
     device_id = read_device_cookie()
-    device_error = device_binding_error(student, device_id)
-    if device_error:
-        count_scan('device_rejected')
-        return _json_error(device_error, 403)
-
-    if Attendance.query.filter_by(student_id=student.id, session_id=class_session.id).first():
-        clear_scan_grant()
-        return _json_error('Attendance already marked')
-
-    # Also guarantees the device cookie is present: it must match the grant's.
-    refusal = _grant_refusal(grant)
-    if refusal:
-        _, message, status = refusal
-        count_scan('grant_refused')
-        return _json_error(message, status)
-
     registers_device = not student.device_id
     if registers_device:
         student.device_id = device_id
@@ -281,7 +283,7 @@ def mark_attendance():
         db.session.rollback()
         if Attendance.query.filter_by(student_id=student.id, session_id=class_session.id).first():
             clear_scan_grant()
-            return _json_error('Attendance already marked')
+            return _json_error(ALREADY_MARKED_MESSAGE, 409)
         if Attendance.query.filter_by(scan_grant=grant['id']).first():
             # The same grant, copied to another browser, was used at the same moment.
             count_scan('grant_refused')

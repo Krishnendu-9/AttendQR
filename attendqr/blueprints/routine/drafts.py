@@ -4,15 +4,8 @@ from datetime import timedelta
 from flask import flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 
-from ...access import (
-    can_access_department,
-    log_activity,
-    role_required,
-    subject_display_name,
-    taught_classes,
-    user_role,
-    visible_semesters_query,
-)
+from ...access import can_access_department, role_required, taught_classes, user_role, visible_semesters_query
+from ...display import subject_display_name
 from ...extensions import db
 from ...models import (
     Subject,
@@ -20,6 +13,7 @@ from ...models import (
     Timetable,
     TimetableEntry,
 )
+from ...services.audit import log_activity
 from ...services.groups import class_groups
 from ...services.locks import semester_lock_error
 from ...services.reports import render_excel
@@ -125,7 +119,7 @@ def editor(semester_id):
     draft = draft_for(semester.id)
     if draft is None:
         return redirect(url_for('routine.view', semester_id=semester.id))
-    subjects = sorted((s for s in Subject.query.filter_by(semester_id=semester.id) if s.name != '__SPECIAL_CLASS__'),
+    subjects = sorted((s for s in Subject.query.filter_by(semester_id=semester.id) if not s.is_special),
                       key=lambda s: natural_key(s.paper_code or s.name))
     other_versions = (Timetable.query.filter(Timetable.status == Timetable.PUBLISHED,
                                              Timetable.department_id == semester.department_id)

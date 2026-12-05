@@ -7,14 +7,8 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..access import (
-    SIGN_IN_ATTEMPT_ACTOR,
-    build_account_profile,
-    current_department_id,
-    log_activity,
-    own_security_activity_logs_query,
-    role_label,
-)
+from ..access import current_department_id, own_security_activity_logs_query
+from ..display import build_account_profile, role_label
 from ..extensions import db
 from ..models import ActivityLog, User
 from ..observability import count_login
@@ -31,6 +25,7 @@ from ..security import (
     register_login_failure,
 )
 from ..services import two_factor
+from ..services.audit import SIGN_IN_ATTEMPT_ACTOR, log_activity
 from ..services.qr import SCAN_GRANT_KEY, qr_data_uri
 from ..utils import normalize_email
 

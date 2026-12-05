@@ -1,6 +1,4 @@
-"""Upgrading databases created before migrations existed."""
-import sqlite3
-from contextlib import closing
+"""Migrations: upgrading, round trips with data in place, and what they leave in the database."""
 from pathlib import Path
 
 import pytest
@@ -17,113 +15,6 @@ def head_revision():
     config = Config()
     config.set_main_option('script_location', str(MIGRATIONS))
     return ScriptDirectory.from_config(config).get_current_head()
-
-# Schema produced by the pre-migration app (create_all followed by its ALTER TABLE helpers).
-LEGACY_SCHEMA = """
-CREATE TABLE department (id INTEGER NOT NULL, name VARCHAR(100) NOT NULL, PRIMARY KEY (id), UNIQUE (name));
-CREATE TABLE semester (id INTEGER NOT NULL, name VARCHAR(50) NOT NULL, department_id INTEGER NOT NULL,
-    PRIMARY KEY (id), FOREIGN KEY(department_id) REFERENCES department (id) ON DELETE CASCADE);
-CREATE TABLE teacher (id INTEGER NOT NULL, name VARCHAR(100) NOT NULL, email VARCHAR(120) NOT NULL,
-    department_id INTEGER NOT NULL, PRIMARY KEY (id), UNIQUE (email),
-    FOREIGN KEY(department_id) REFERENCES department (id) ON DELETE CASCADE);
-CREATE TABLE subject (id INTEGER NOT NULL, name VARCHAR(100) NOT NULL, department_id INTEGER NOT NULL,
-    semester_id INTEGER NOT NULL, PRIMARY KEY (id),
-    FOREIGN KEY(department_id) REFERENCES department (id) ON DELETE CASCADE,
-    FOREIGN KEY(semester_id) REFERENCES semester (id) ON DELETE CASCADE);
-CREATE TABLE student (id INTEGER NOT NULL, name VARCHAR(100) NOT NULL, roll_no VARCHAR(20) NOT NULL,
-    email VARCHAR(120) NOT NULL, department_id INTEGER NOT NULL, semester_id INTEGER NOT NULL, device_id VARCHAR(100),
-    PRIMARY KEY (id), CONSTRAINT unique_roll_dept_sem UNIQUE (roll_no, department_id, semester_id), UNIQUE (email),
-    FOREIGN KEY(department_id) REFERENCES department (id) ON DELETE CASCADE,
-    FOREIGN KEY(semester_id) REFERENCES semester (id) ON DELETE CASCADE);
-CREATE TABLE class_session (id INTEGER NOT NULL, subject_id INTEGER NOT NULL, teacher_id INTEGER,
-    token VARCHAR(100) NOT NULL, created_at DATETIME, expires_at DATETIME NOT NULL, PRIMARY KEY (id),
-    FOREIGN KEY(subject_id) REFERENCES subject (id) ON DELETE CASCADE,
-    FOREIGN KEY(teacher_id) REFERENCES teacher (id) ON DELETE SET NULL, UNIQUE (token));
-CREATE TABLE attendance (id INTEGER NOT NULL, student_id INTEGER NOT NULL, session_id INTEGER NOT NULL,
-    timestamp DATETIME, PRIMARY KEY (id),
-    CONSTRAINT unique_student_session_attendance UNIQUE (student_id, session_id),
-    FOREIGN KEY(student_id) REFERENCES student (id) ON DELETE CASCADE,
-    FOREIGN KEY(session_id) REFERENCES class_session (id) ON DELETE CASCADE);
-CREATE TABLE admin (id INTEGER NOT NULL, username VARCHAR(80) NOT NULL, password VARCHAR(200) NOT NULL,
-    PRIMARY KEY (id), UNIQUE (username));
-CREATE TABLE activity_log (id INTEGER NOT NULL, actor_admin_id INTEGER, actor_username VARCHAR(120) NOT NULL,
-    department_id INTEGER, action VARCHAR(80) NOT NULL, target_type VARCHAR(40), target_id INTEGER,
-    description VARCHAR(255) NOT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (id),
-    FOREIGN KEY(actor_admin_id) REFERENCES admin (id) ON DELETE SET NULL,
-    FOREIGN KEY(department_id) REFERENCES department (id) ON DELETE SET NULL);
-
-INSERT INTO department VALUES (1, 'Master of Computer Application(MCA)');
-INSERT INTO semester VALUES (1, 'Semester 1', 1);
-INSERT INTO teacher VALUES (1, 'Asha', 'asha@college.example', 1);
-INSERT INTO subject VALUES (1, 'DBMS', 1, 1);
-INSERT INTO student VALUES (1, 'A', 'R1', 'a@example.com', 1, 1, 'shared-phone');
-INSERT INTO student VALUES (2, 'B', 'R2', 'b@example.com', 1, 1, 'shared-phone');
-INSERT INTO student VALUES (3, 'C', 'R3', 'c@example.com', 1, 1, 'own-phone');
-INSERT INTO class_session VALUES (1, 1, 1, 'tok', '2026-01-01 10:00:00', '2026-01-01 10:30:00');
-INSERT INTO attendance VALUES (1, 1, 1, '2026-01-01 10:05:00');
-INSERT INTO admin VALUES (1, 'admin', 'x');
-INSERT INTO admin VALUES (2, 'principal2@gmail.com', 'x');
-INSERT INTO activity_log VALUES (1, 1, 'admin', 1, 'x', NULL, NULL, 'kept', '2026-01-01 10:00:00');
-INSERT INTO activity_log VALUES (2, 2, 'principal2@gmail.com', 1, 'x', NULL, NULL, 'kept', '2026-01-01 10:00:00');
-"""
-
-
-def test_legacy_database_is_upgraded_without_losing_data(tmp_path, initial_password_file):
-    path = tmp_path / 'legacy.db'
-    # sqlite3's own `with` only commits; closing() closes the file as well.
-    with closing(sqlite3.connect(path)) as conn:
-        conn.executescript(LEGACY_SCHEMA)
-
-    app = create_app({
-        'TESTING': True,
-        'SECRET_KEY': 'legacy-test-secret-key',
-        'SQLALCHEMY_DATABASE_URI': f"sqlite:///{path.as_posix()}",
-        'DEFAULT_PRINCIPAL_EMAIL': 'principal@example.com',
-    })
-    with app.app_context():
-        from attendqr.extensions import db
-        db.engine.dispose()
-
-    conn = sqlite3.connect(path)
-    try:
-        assert conn.execute('SELECT version_num FROM alembic_version').fetchone()[0] == head_revision()
-
-        # Table rebuilds must not trigger ON DELETE SET NULL on child rows.
-        assert conn.execute('SELECT actor_user_id FROM activity_log ORDER BY id').fetchall() == [(1,), (2,)]
-        assert conn.execute('PRAGMA foreign_key_check').fetchall() == []
-
-        account_columns = {row[1] for row in conn.execute('PRAGMA table_info(user_account)')}
-        assert {'role', 'is_active', 'must_change_password', 'session_token'} <= account_columns
-        assert not {'failed_login_attempts', 'locked_until'} & account_columns
-        assert conn.execute('SELECT COUNT(*) FROM user_account WHERE session_token IS NULL').fetchone()[0] == 0
-
-        # The legacy "admin" login is renamed and must pick a new password.
-        assert conn.execute("SELECT username, must_change_password FROM user_account WHERE id = 1").fetchone() == ('principal@example.com', 1)
-        # ...starting from a generated password, not a published one.
-        assert initial_password_file.exists()
-
-        # Legacy staff accounts were Principals, stored as 'super_admin' before 0009.
-        assert dict(conn.execute("SELECT id, role FROM user_account WHERE role != 'student'")) == {1: 'principal', 2: 'principal'}
-        assert 'admin' not in {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-
-        # A phone shared by two students is cleared; a phone used by one student is kept.
-        assert dict(conn.execute('SELECT id, device_id FROM student')) == {1: None, 2: None, 3: 'own-phone'}
-
-        # Exactly one uniqueness rule on attendance, and the data is intact.
-        attendance_sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'attendance'").fetchone()[0]
-        assert 'unique_student_session_attendance' not in attendance_sql
-        indexes = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='attendance'")}
-        assert 'uq_attendance_student_session' in indexes
-        assert conn.execute('SELECT COUNT(*) FROM attendance').fetchone()[0] == 1
-        # Existing attendance was recorded by QR scan.
-        assert conn.execute('SELECT source, marked_by_user_id FROM attendance').fetchone() == ('scan', None)
-
-        # Startup data fixes ran once: department name normalised and branch inferred, student logins created.
-        assert conn.execute('SELECT name, branch FROM department').fetchone() == ('Master of Computer Application (MCA)', 'MCA')
-        assert conn.execute("SELECT COUNT(*) FROM user_account WHERE role = 'student'").fetchone()[0] == 3
-        assert conn.execute('SELECT is_active FROM class_session').fetchone()[0] == 1
-    finally:
-        conn.close()
 
 
 def test_upgrading_twice_is_a_no_op(tmp_path):
@@ -515,10 +406,9 @@ def test_activity_log_text_migration_round_trip(app, data, caplog):
     back to 255 characters, but refuses while a longer entry exists rather than cut sealed text."""
     from flask_migrate import downgrade, upgrade
 
-    from attendqr.access import log_activity
     from attendqr.extensions import db
     from attendqr.models import ActivityLog
-    from attendqr.services.audit import seal_pending, verify_chain
+    from attendqr.services.audit import log_activity, seal_pending, verify_chain
 
     with app.test_request_context():
         log_activity('test_short', 'A short entry.')
@@ -680,3 +570,45 @@ def test_notification_migration_round_trip(app, data):
                                    "VALUES (:u, 'attendance_added', 'Hello', CURRENT_TIMESTAMP)"), {'u': user_id})
         connection.execute(sa.text("DELETE FROM user_account WHERE id = :u"), {'u': user_id})
         assert connection.execute(sa.text("SELECT COUNT(*) FROM notification")).scalar() == 0
+
+
+def test_special_subject_flag_migration_round_trip(app, data):
+    """0032 marks the reserved-name subject as special and renames it, and requires session and
+    attendance times, filling missing ones; down restores the reserved name and drops the flag."""
+    from flask_migrate import downgrade, upgrade
+
+    from attendqr.extensions import db
+
+    db.session.remove()
+    downgrade(revision='0031_notification')
+    with db.engine.begin() as connection:
+        assert 'is_special' not in {c['name'] for c in sa.inspect(connection).get_columns('subject')}
+        connection.execute(sa.text(
+            "INSERT INTO subject (name, department_id, semester_id, counts_towards_attendance) "
+            "VALUES ('__SPECIAL_CLASS__', :d, :s, 1)"), {'d': data.mca_id, 's': data.sem1_id})
+        connection.execute(sa.text(
+            "INSERT INTO class_session (subject_id, created_at, expires_at, is_active) "
+            "VALUES (:subject, NULL, '2026-01-05 10:30:00', 1)"), {'subject': data.subject_id})
+        session_id = connection.execute(sa.text("SELECT MAX(id) FROM class_session")).scalar()
+        connection.execute(sa.text(
+            "INSERT INTO attendance (student_id, session_id, timestamp, source, new_device) "
+            "VALUES (:student, :session, NULL, 'scan', 0)"), {'student': data.student_id, 'session': session_id})
+
+    upgrade()
+    with db.engine.connect() as connection:
+        special = connection.execute(sa.text("SELECT name FROM subject WHERE is_special = :yes"), {'yes': True}).all()
+        assert special == [('Special class',)]
+        assert connection.execute(sa.text("SELECT COUNT(*) FROM subject WHERE is_special = :no"), {'no': False}).scalar() == 2
+        session_start = connection.execute(sa.text("SELECT created_at FROM class_session WHERE id = :id"),
+                                           {'id': session_id}).scalar()
+        assert str(session_start).startswith('2026-01-05 10:30:00')
+        marked = connection.execute(sa.text("SELECT timestamp FROM attendance WHERE session_id = :id"),
+                                    {'id': session_id}).scalar()
+        assert str(marked) == str(session_start)
+        columns = {c['name']: c for c in sa.inspect(connection).get_columns('class_session')}
+        assert columns['created_at']['nullable'] is False
+
+    downgrade(revision='0031_notification')
+    with db.engine.connect() as connection:
+        assert connection.execute(sa.text("SELECT COUNT(*) FROM subject WHERE name = '__SPECIAL_CLASS__'")).scalar() == 1
+    upgrade()

@@ -151,20 +151,6 @@ def sort_semesters(semesters):
     return sorted(semesters, key=lambda s: natural_key(s.name))
 
 
-def infer_department_branch(course_name):
-    title = normalize_course_name(course_name)
-    match = re.search(r'\(([A-Za-z0-9&./-]+)\)\s*$', title)
-    if match:
-        return normalize_branch(match.group(1))
-    if title.isupper() and ' ' not in title and len(title) <= 12:
-        return title
-
-    words = re.findall(r'[A-Za-z0-9]+', title)
-    ignored = {'of', 'and', 'in', 'the', 'for'}
-    acronym = ''.join(word[0] for word in words if word.lower() not in ignored).upper()
-    return acronym[:12] if acronym else ''
-
-
 def parse_iso_date(value):
     """A date from a form field in YYYY-MM-DD form, or None."""
     try:

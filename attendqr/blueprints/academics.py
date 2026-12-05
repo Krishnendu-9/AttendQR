@@ -6,21 +6,17 @@ from ..access import (
     can_access_department,
     can_access_teacher,
     current_department_id,
-    describe_delete_block,
     has_active_hod,
-    is_allowed_staff_email,
     is_principal,
-    log_activity,
     ordered_departments_query,
-    role_label,
     role_required,
-    staff_email_rule_message,
-    subject_display_name,
     user_role,
     visible_semesters_query,
     visible_subjects_query,
     visible_teachers_query,
 )
+from ..display import describe_delete_block, role_label, subject_display_name
+from ..emails import is_allowed_staff_email, staff_email_rule_message
 from ..extensions import db
 from ..models import (
     Attendance,
@@ -34,6 +30,8 @@ from ..models import (
     TimetableEntry,
     User,
 )
+from ..services.accounts import teacher_links
+from ..services.audit import log_activity
 from ..services.locks import semester_lock_error
 from ..services.settings import get_setting, term, terms
 from ..services.subject_colors import SUBJECT_COLORS, parse_color
@@ -486,11 +484,8 @@ def teachers():
 
 
 def _teacher_links_block(teacher, label):
-    assigned_subjects = Subject.query.filter_by(teacher_id=teacher.id).count()
-    sessions_count = ClassSession.query.filter_by(teacher_id=teacher.id).count()
-    if assigned_subjects or sessions_count:
-        return describe_delete_block(label, {'assigned subjects': assigned_subjects, 'sessions': sessions_count})
-    return None
+    links = teacher_links(teacher.id)
+    return describe_delete_block(label, links) if any(links.values()) else None
 
 
 @bp.route('/teachers/edit/<int:id>', methods=['POST'])
@@ -549,7 +544,7 @@ def edit_teacher(id):
     teacher.name = name
     teacher.email = email
     teacher.department_id = department_id
-    if 'short_name' in request.form:  # older forms without the field leave it alone
+    if 'short_name' in request.form:  # a form without the field leaves it alone
         teacher.short_name = short_name
     if linked_account:
         linked_account.username = email

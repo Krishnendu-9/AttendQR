@@ -1,7 +1,7 @@
 """Configurable terms: an institution can say "Batch" for semester, "Course" for department, "Director"..."""
 import html
 
-from attendqr.access import role_label
+from attendqr.display import role_label
 from attendqr.services.settings import term, terms
 from conftest import post
 

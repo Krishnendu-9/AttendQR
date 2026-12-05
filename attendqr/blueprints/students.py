@@ -13,10 +13,7 @@ from ..access import (
     can_access_student,
     can_reset_student_access,
     current_department_id,
-    email_format_rule_message,
     is_principal,
-    is_valid_email,
-    log_activity,
     ordered_departments_query,
     role_required,
     taught_classes,
@@ -24,6 +21,7 @@ from ..access import (
     visible_semesters_query,
     visible_students_query,
 )
+from ..emails import email_format_rule_message, is_valid_email
 from ..extensions import db
 from ..models import Attendance, Semester, Student, User
 from ..security import (
@@ -33,6 +31,7 @@ from ..security import (
     is_safe_redirect_target,
 )
 from ..services import enrollment
+from ..services.audit import log_activity
 from ..services.enrollment import record_class_change
 from ..services.groups import student_groups
 from ..services.locks import semester_lock_error, student_lock_error
@@ -177,11 +176,8 @@ def _render_form(student=None, error=None, status=200):
 
 
 def _save_failed(error, student=None):
-    """A failed save: the full-page form shows again with the input; older forms go back to the list."""
-    if request.form.get('form_page'):
-        return _render_form(student, error=error, status=400)
-    flash(error, "danger")
-    return back_to_list()
+    """A failed save: the form shows again with the input and the error."""
+    return _render_form(student, error=error, status=400)
 
 
 def _find_student(id):

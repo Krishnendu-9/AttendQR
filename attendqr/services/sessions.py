@@ -13,21 +13,19 @@ from flask import current_app
 from sqlalchemy.exc import IntegrityError
 
 from ..access import (
-    SPECIAL_CLASS_SUBJECT_NAME,
     can_access_department,
     can_access_session,
     can_access_subject,
     can_access_teacher,
     current_teacher_id,
-    log_activity,
     own_teacher_profile,
-    session_display_name,
-    subject_display_name,
     user_role,
 )
+from ..display import session_display_name, subject_display_name
 from ..extensions import db
 from ..models import Attendance, ClassGroup, ClassSession, RoutineChange, Semester, Subject, Teacher
 from ..utils import local_now, normalize_text, parse_int_value, utc_now
+from .audit import log_activity
 from .enrollment import class_roster
 from .groups import GroupRosters, current_members
 from .locks import semester_lock_error
@@ -42,16 +40,15 @@ class SessionForbidden(Exception):
     """The person may not start a session for that department, subject or teacher."""
 
 
+SPECIAL_SUBJECT_NAME = 'Special class'
+
+
 def get_or_create_special_subject(department_id, semester_id):
     """The hidden subject that a class's special classes (workshops, talks) belong to."""
-    subject = Subject.query.filter_by(
-        department_id=department_id,
-        semester_id=semester_id,
-        name=SPECIAL_CLASS_SUBJECT_NAME,
-    ).first()
+    subject = Subject.query.filter_by(department_id=department_id, semester_id=semester_id, is_special=True).first()
     if subject:
         return subject
-    subject = Subject(name=SPECIAL_CLASS_SUBJECT_NAME, paper_code=None,
+    subject = Subject(name=SPECIAL_SUBJECT_NAME, paper_code=None, is_special=True,
                       department_id=department_id, semester_id=semester_id)
     db.session.add(subject)
     db.session.flush()

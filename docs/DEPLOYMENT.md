@@ -98,7 +98,7 @@ docker compose exec attendqr cat /app/instance/initial_principal_password       
 
 Log in with it. The Principal must choose a new password before anything else, and the file is deleted as soon as they do. If it is still there afterwards (for example because the password was reset another way), the next start deletes it.
 
-To choose the first password yourself, set `DEFAULT_PRINCIPAL_PASSWORD`; it must still be changed at first login. `ChangeMe123!`, the placeholder older versions published, is ignored. When a database from a very old version is upgraded, its renamed `admin` account gets a generated password the same way.
+To choose the first password yourself, set `DEFAULT_PRINCIPAL_PASSWORD`; it must still be changed at first login. `ChangeMe123!`, the placeholder older versions published, is ignored.
 
 ## Demo Data
 

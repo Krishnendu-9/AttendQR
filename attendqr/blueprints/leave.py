@@ -3,11 +3,12 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 from sqlalchemy.orm import joinedload
 
-from ..access import can_access_student, department_filter, is_principal, log_activity, role_required, user_role
+from ..access import can_access_student, department_filter, is_principal, role_required, user_role
 from ..extensions import db
 from ..models import LeaveRequest, Student
 from ..services import leave as leave_rules
 from ..services import notifications
+from ..services.audit import log_activity
 from ..services.leave import (
     MAX_NOTE_LENGTH,
     describe_range,

@@ -1,4 +1,4 @@
-"""A tamper-evident activity log.
+"""The activity log: writing entries (log_activity), and the hash chain that makes it tamper-evident.
 
 Every activity log entry is sealed into a hash chain: its hash is an HMAC, keyed with a
 key derived from SECRET_KEY, over the entry and the previous entry's hash. Changing or
@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from flask import current_app, g, has_request_context
+from flask_login import current_user
 from sqlalchemy import event
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -33,6 +34,31 @@ from sqlalchemy.orm import Session
 from ..extensions import db
 from ..models import ActivityLog, AuditChain
 from ..security import secret_keys
+from ..utils import utc_now
+
+# ── Writing entries ──────────────────────────────────────────
+
+SIGN_IN_ATTEMPT_ACTOR = 'Sign-in attempt'
+
+
+# A bound, not a column limit: the longest entries (names, a session title and a 200-character
+# reason) stay far below it, so the reason at the end is always kept.
+MAX_ACTIVITY_DESCRIPTION = 2000
+
+
+def log_activity(action, description, target_type=None, target_id=None, department_id=None, anonymous_actor='System'):
+    authenticated = current_user.is_authenticated
+    db.session.add(ActivityLog(
+        actor_user_id=current_user.id if authenticated else None,
+        actor_username=current_user.username if authenticated else anonymous_actor,
+        department_id=department_id,
+        action=action,
+        target_type=target_type,
+        target_id=target_id,
+        description=description[:MAX_ACTIVITY_DESCRIPTION],
+        created_at=utc_now(),
+    ))
+
 
 GENESIS = ''
 

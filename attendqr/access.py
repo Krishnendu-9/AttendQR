@@ -1,14 +1,13 @@
-"""Role-based access control, scoped queries, and display helpers."""
-import re
+"""Role-based access control: roles, department scope, scoped queries and account rules."""
 from functools import wraps
 
-from flask import abort, current_app, g, has_app_context
+from flask import abort, g
 from flask_login import current_user
 from sqlalchemy import and_, false, or_, select
 
+from .config import Config
 from .extensions import db, login_manager
 from .models import (
-    ROLES,
     STAFF_ROLES,
     ActivityLog,
     ClassSession,
@@ -20,18 +19,9 @@ from .models import (
     Teacher,
     User,
 )
-from .utils import infer_department_branch, normalize_email, normalize_paper_code, utc_now
 
-ROLE_LABELS = dict(zip(ROLES, ('Principal', 'HOD', 'Teacher', 'Student'), strict=True))
-SPECIAL_CLASS_SUBJECT_NAME = '__SPECIAL_CLASS__'
-
-
-def role_label(role):
-    """What a role is called here: the Settings page's word ("Director"), else the usual one."""
-    if role in ROLE_LABELS and has_app_context():
-        from .services.settings import get_setting  # here: services.settings imports this module
-        return get_setting(f'role_{role}')
-    return ROLE_LABELS.get(role, role.replace('_', ' ').title() if role else 'User')
+# The usual names; the Principal may rename them on the Settings page (role_label() gives the current one).
+ROLE_LABELS = Config.ROLE_NAMES
 
 
 def user_role():
@@ -57,46 +47,6 @@ def role_required(*roles):
             return fn(*args, **kwargs)
         return wrapper
     return decorator
-
-
-# ── Email rules ──────────────────────────────────────────────
-
-EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$")
-
-
-def allowed_staff_domains():
-    return tuple(current_app.config.get('ALLOWED_STAFF_DOMAINS') or ())
-
-
-def is_valid_email(value):
-    email = normalize_email(value)
-    if not email or len(email) > 120:
-        return False
-    return bool(EMAIL_PATTERN.fullmatch(email))
-
-
-def is_allowed_staff_email(value):
-    email = normalize_email(value)
-    return is_valid_email(email) and any(email.endswith(domain) for domain in allowed_staff_domains())
-
-
-def email_format_rule_message():
-    return "Use a valid email address."
-
-
-def staff_email_rule_message():
-    if not allowed_staff_domains():
-        return (
-            "Staff accounts cannot be created yet: the server administrator must set ALLOWED_STAFF_DOMAINS "
-            "(for example @your-college.edu)."
-        )
-    return f"Use a valid email ending with {' or '.join(allowed_staff_domains())}."
-
-
-def staff_email_html_pattern():
-    """HTML pattern attribute matching the configured staff domains."""
-    domains = '|'.join(domain.lstrip('@').replace('.', r'\.') for domain in allowed_staff_domains())
-    return rf"^[^@\s]+@({domains})$" if domains else r"^[^@\s]+@[^@\s]+$"
 
 
 # ── Scope ────────────────────────────────────────────────────
@@ -274,7 +224,7 @@ def visible_semesters_query():
 
 
 def visible_subjects_query():
-    query = Subject.query.filter(Subject.name != SPECIAL_CLASS_SUBJECT_NAME)
+    query = Subject.query.filter(Subject.is_special.is_(False))
     if user_role() == 'teacher':
         query = query.filter(taught_subject_clause(Subject.id))
     elif not is_principal():
@@ -374,142 +324,7 @@ def can_reset_staff_account(account):
     return account.role in STAFF_ROLES and account.id != current_user.id
 
 
-# ── Display helpers ──────────────────────────────────────────
-
-def department_scope_label(department):
-    if not department:
-        return 'Not assigned'
-    branch = department.branch_name or infer_department_branch(department.course_name)
-    course_short = infer_department_branch(department.course_name)
-    if branch and course_short:
-        return f"{branch} - {course_short}"
-    return branch or department.course_name
-
-
-def is_hidden_special_subject(subject):
-    return bool(subject and subject.name == SPECIAL_CLASS_SUBJECT_NAME)
-
-
-def subject_display_name(subject):
-    if not subject:
-        return ''
-    if is_hidden_special_subject(subject):
-        return 'Special Class'
-    paper_code = normalize_paper_code(getattr(subject, 'paper_code', None))
-    if paper_code:
-        return f"{paper_code} - {subject.name}"
-    return subject.name
-
-
-# Titles left out of automatic initials: "Dr. Sutapa Chatterjee" is SC.
-_NAME_TITLES = frozenset({'dr', 'prof', 'mr', 'mrs', 'ms', 'smt', 'sri', 'shri', 'miss'})
-
-
-# Role words that start some usernames ("hod.partha.sarkar"): not part of the person's name.
-_ROLE_WORDS = frozenset({'principal', 'hod', 'teacher', 'student'})
-
-
-def avatar_initials(name, from_email=False):
-    """Up to two letters for an avatar: "Dr. Manas Ghosh" is "MG", "Chocolate" is "C".
-
-    Titles (Dr, Prof, ...) are skipped. from_email: the name is the part of an email address
-    before the @, where a leading role word is skipped too ("hod.partha.sarkar" is "PS").
-    """
-    words = re.findall(r"[^\W\d_]+", name or '')
-    named = [word for word in words if word.lower() not in _NAME_TITLES]
-    if from_email and len(named) > 1 and named[0].lower() in _ROLE_WORDS:
-        named = named[1:]
-    letters = ''.join(word[0] for word in named[:2]).upper()
-    return letters or (words[0][0].upper() if words else '?')
-
-
-def teacher_short_name(teacher):
-    """The teacher's short name for the routine grid: the one saved, else their initials."""
-    if teacher is None:
-        return ''
-    if teacher.short_name:
-        return teacher.short_name
-    words = [word for word in re.findall(r"[A-Za-z]+", teacher.name or '') if word.lower() not in _NAME_TITLES]
-    return ''.join(word[0] for word in words).upper()[:4] or (teacher.name or '')[:4]
-
-
-def session_display_name(class_session):
-    """The session's title, with its group for a group's session: "C291 - Networks Lab · Gr-1"."""
-    if getattr(class_session, 'special_title', None):
-        name = class_session.special_title
-    else:
-        name = subject_display_name(class_session.subject) if class_session.subject else 'Special Class'
-    group = getattr(class_session, 'group', None)
-    return f"{name} · {group.name}" if group else name
-
-
-def build_account_profile(account):
-    role = account.role
-    profile = {
-        'display_name': account.username,
-        'username': account.username,
-        'role_label': role_label(role),
-        'email': account.username if '@' in (account.username or '') else None,
-        'scope_label': 'System Access',
-        'scope_value': 'All departments' if role == 'principal' else 'Not assigned',
-        'details': [],
-    }
-
-    if role == 'student' and account.student:
-        profile.update({
-            'display_name': account.student.name,
-            'email': account.student.email,
-            'scope_label': 'Department',
-            'scope_value': account.student.department.display_name,
-        })
-        profile['details'] = [
-            ('Roll Number', account.student.roll_no),
-            ('Semester', account.student.semester.name),
-        ]
-    elif role == 'teacher' and account.teacher:
-        profile.update({
-            'display_name': account.teacher.name,
-            'email': account.teacher.email,
-            'scope_label': 'Department',
-            'scope_value': account.teacher.department.display_name,
-        })
-        profile['details'] = [('Teacher Profile', account.teacher.name)]
-    elif role == 'hod':
-        profile.update({
-            'scope_label': 'Department',
-            'scope_value': account.department.display_name if account.department else 'Not assigned',
-        })
-    return profile
-
-
 # Actions shown to users in their own "Recent Security Activity".
 OWN_SECURITY_ACTIONS = (
     'password_changed', 'account_password_reset', 'account_status_changed', 'login_failed', 'login_locked',
 )
-SIGN_IN_ATTEMPT_ACTOR = 'Sign-in attempt'
-
-
-# A bound, not a column limit: the longest entries (names, a session title and a 200-character
-# reason) stay far below it, so the reason at the end is always kept.
-MAX_ACTIVITY_DESCRIPTION = 2000
-
-
-def log_activity(action, description, target_type=None, target_id=None, department_id=None, anonymous_actor='System'):
-    authenticated = current_user.is_authenticated
-    db.session.add(ActivityLog(
-        actor_user_id=current_user.id if authenticated else None,
-        actor_username=current_user.username if authenticated else anonymous_actor,
-        department_id=department_id,
-        action=action,
-        target_type=target_type,
-        target_id=target_id,
-        description=description[:MAX_ACTIVITY_DESCRIPTION],
-        created_at=utc_now(),
-    ))
-
-
-def describe_delete_block(entity_name, counts):
-    used_counts = [f"{label}: {value}" for label, value in counts.items() if value]
-    if not used_counts:
-        return f"{entity_name} still has linked records."
-    return f"Cannot delete {entity_name} because it still has linked records ({', '.join(used_counts)})."
