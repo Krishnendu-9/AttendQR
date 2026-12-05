@@ -89,7 +89,7 @@ def build_scan_url(token):
 
 def qr_data_uri(text):
     buffer = io.BytesIO()
-    qrcode.make(text).save(buffer, format='PNG')
+    qrcode.make(text).save(buffer)  # PNG, the default
     return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii')
 
 

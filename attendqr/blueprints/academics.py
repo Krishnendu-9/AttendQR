@@ -58,13 +58,14 @@ def scoped_department_id_from_form():
 # ── Departments ──────────────────────────────────────────────
 
 def _department_form():
+    """(branch, course name) from the form. Raises ValueError with the message to show."""
     branch = normalize_branch(request.form.get('branch'))
     course_name = normalize_course_name(request.form.get('name'))
     if not branch or not course_name:
-        return None, None, "Branch and course name are required."
+        raise ValueError("Branch and course name are required.")
     if len(branch) > 20 or len(course_name) > 100:
-        return None, None, "Branch must be at most 20 characters and course name at most 100."
-    return branch, course_name, None
+        raise ValueError("Branch must be at most 20 characters and course name at most 100.")
+    return branch, course_name
 
 
 @bp.route('/departments', methods=['GET', 'POST'])
@@ -74,9 +75,10 @@ def departments():
     if request.method == 'POST':
         if not is_principal():
             abort(403)
-        branch, course_name, error = _department_form()
-        if error or not course_name:
-            flash(error, "danger")
+        try:
+            branch, course_name = _department_form()
+        except ValueError as error:
+            flash(str(error), "danger")
             return redirect(url_for('academics.departments'))
         existing = Department.query.filter(db.func.lower(Department.name) == course_name.lower()).first()
         if existing:
@@ -96,9 +98,10 @@ def departments():
 @role_required('principal')
 def edit_department(id):
     department = db.get_or_404(Department, id)
-    branch, course_name, error = _department_form()
-    if error or not course_name:
-        flash(error, "danger")
+    try:
+        branch, course_name = _department_form()
+    except ValueError as error:
+        flash(str(error), "danger")
         return redirect(url_for('academics.departments'))
     existing = Department.query.filter(
         db.func.lower(Department.name) == course_name.lower(),

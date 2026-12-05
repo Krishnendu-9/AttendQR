@@ -70,8 +70,9 @@ def create_app(overrides=None):
     db.init_app(app)
     migrate.init_app(app, db, directory=os.path.join(PROJECT_ROOT, 'migrations'), render_as_batch=True)
     login_manager.init_app(app)
-    login_manager.login_view = 'auth.login'
-    login_manager.login_message = None
+    # Flask-Login declares both from their defaults (None and a str), so a checker infers the wrong types.
+    login_manager.login_view = 'auth.login'  # pyright: ignore[reportAttributeAccessIssue]
+    login_manager.login_message = None  # pyright: ignore[reportAttributeAccessIssue]
 
     from .blueprints import ALL_BLUEPRINTS
     for blueprint in ALL_BLUEPRINTS:

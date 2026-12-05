@@ -141,7 +141,7 @@ def _render_form(student=None, error=None, status=200):
     submitted = request.method == 'POST'
     source = request.form if submitted else {}
 
-    def value(name, default=''):
+    def value(name, default: str | int | None = ''):
         return source.get(name, '') if submitted else default
 
     department_id = parse_int_value(value('department_id', student.department_id if student else '')) if is_principal() else current_department_id()
@@ -231,7 +231,7 @@ def index():
     if request.method == 'POST':
         values, error = _student_form()
         error = error or _duplicate_error(values) or _joining_lock_error(values)
-        if error:
+        if error or values is None:
             return _save_failed(error)
         # Sessions the class held before today are not the new student's (services/counting.py).
         student = Student(**values, class_joined_at=utc_now())

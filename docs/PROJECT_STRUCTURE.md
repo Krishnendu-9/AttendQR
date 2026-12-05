@@ -9,8 +9,8 @@ AttendQR/
     cli.py              The `flask` commands: init-db, backup-db, seed-demo, verify-audit, rotate-secret-key, purge-scan-ips
     templating.py       Jinja filters, globals and the values every template can use
     config.py           Config class read from environment variables / .env
-    extensions.py       db, login_manager, migrate; SQLite foreign keys, WAL mode and busy timeout
-    models.py           SQLAlchemy models
+    extensions.py       db (on a typed DeclarativeBase), login_manager, migrate; SQLite foreign keys, WAL mode and busy timeout
+    models.py           SQLAlchemy models, typed (Mapped[...] columns, relationships declared on both sides)
     access.py           Roles, department scope, visible_*_query() helpers, who may manage which account
     display.py          How roles, departments, subjects, sessions and teachers are named on screen; initials
     emails.py           Valid email addresses and the staff domains (ALLOWED_STAFF_DOMAINS)

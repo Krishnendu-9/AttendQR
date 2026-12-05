@@ -56,7 +56,8 @@ def status_for(percentage, held, condoned, eligible_at, condonable_at):
 def eligibility_limits(semester):
     """(eligible_at, condonable_at, from_lock): the percentages saved when the semester was
     locked, else the current settings."""
-    if semester is not None and semester.attendance_locked and semester.locked_eligibility_percent is not None:
+    if (semester is not None and semester.attendance_locked and semester.locked_eligibility_percent is not None
+            and semester.locked_condonation_percent is not None):
         return semester.locked_eligibility_percent, semester.locked_condonation_percent, True
     return get_setting('eligibility_percent'), get_setting('condonation_percent'), False
 

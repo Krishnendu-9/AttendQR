@@ -15,6 +15,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from itertools import pairwise
+from types import EllipsisType
 
 from sqlalchemy import or_
 
@@ -226,7 +227,8 @@ def version_on(semester_id, day):
     ).first()
 
 
-def copy_entry(entry, timetable, subject=..., group=..., teachers=None):
+def copy_entry(entry, timetable, subject: Subject | EllipsisType | None = ...,
+               group: ClassGroup | EllipsisType | None = ..., teachers=None):
     """A copy of `entry` in `timetable`; subject, group and teachers can be replaced (None clears them)."""
     copied = TimetableEntry(
         timetable=timetable, weekday=entry.weekday, start_time=entry.start_time, end_time=entry.end_time,

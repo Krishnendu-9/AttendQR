@@ -43,9 +43,12 @@ def build_js_config():
 
 def static_url(filename):
     """url_for('static') plus the file's modification time, so a rebuilt CSS or JS file is fetched at once."""
+    folder = current_app.static_folder
     try:
-        version = int(os.path.getmtime(os.path.join(current_app.static_folder, filename)))
+        version = int(os.path.getmtime(os.path.join(folder, filename))) if folder else None
     except OSError:
+        version = None
+    if version is None:
         return url_for('static', filename=filename)
     return url_for('static', filename=filename, v=version)
 

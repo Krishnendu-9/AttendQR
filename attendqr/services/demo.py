@@ -175,8 +175,9 @@ _NULLABLE_BACK_REFERENCES = {'fk_semester_locked_by_user'}
 
 def clear_all_data():
     """Delete every row of every table (the schema and migration history stay)."""
+    # skip_fn is given each ForeignKey, though SQLAlchemy types it as taking the constraint.
     tables = sort_tables(db.metadata.tables.values(),
-                         skip_fn=lambda fk: fk.constraint.name in _NULLABLE_BACK_REFERENCES)
+                         skip_fn=lambda fk: fk.constraint.name in _NULLABLE_BACK_REFERENCES)  # pyright: ignore[reportAttributeAccessIssue]
     for table in reversed(tables):
         db.session.execute(table.delete())
     # The audit chain's head row went too, and only migration 0013 creates it: without it nothing new

@@ -3,10 +3,12 @@ import io
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import cast
 from xml.sax.saxutils import escape
 
 import openpyxl
-from sqlalchemy import and_, exists, func, or_
+from openpyxl.styles import Font, PatternFill
+from sqlalchemy import Select, and_, exists, func, or_
 from sqlalchemy.orm import joinedload
 
 from ..access import teacher_session_clause, user_role
@@ -34,7 +36,7 @@ def countable_session_clause():
 
 
 def session_ids_select(session_query):
-    return session_query.with_entities(ClassSession.id).order_by(None).statement
+    return cast(Select, session_query.with_entities(ClassSession.id).order_by(None).statement)
 
 
 def attendance_counts(session_ids):
@@ -355,8 +357,8 @@ def render_excel(headers, data, notes=(), title="Attendance Report", institution
         if sheet.oddHeader is not None:
             sheet.oddHeader.center.text = institution.replace('&', '&&')  # "&" starts a header code
         notes = [f"Institution: {institution}", *notes]
-    header_font = openpyxl.styles.Font(color="FFFFFF", bold=True)
-    header_fill = openpyxl.styles.PatternFill(start_color="366092", end_color="366092", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+    header_fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
 
     for col_idx, header in enumerate(headers, 1):
         text = ' - '.join(header) if isinstance(header, list) else header
@@ -368,7 +370,7 @@ def render_excel(headers, data, notes=(), title="Attendance Report", institution
             sheet.cell(row=row_idx, column=col_idx, value=_excel_safe(value))
     for offset, note in enumerate(notes):
         cell = sheet.cell(row=len(data) + 3 + offset, column=1, value=_excel_safe(note))
-        cell.font = openpyxl.styles.Font(italic=True, color="555555")
+        cell.font = Font(italic=True, color="555555")
 
     buffer = io.BytesIO()
     workbook.save(buffer)

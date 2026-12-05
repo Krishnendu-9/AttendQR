@@ -13,9 +13,9 @@ enters any student's percentage. Only sessions count (services/reports.py).
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import or_, update
+from sqlalchemy import CursorResult, or_, update
 
 from ..extensions import db
 from ..models import ClassSession, Holiday, RoutineChange, Timetable, TimetableEntry
@@ -317,12 +317,12 @@ def link_session(class_session, occurrence):
         class_session.timetable_entry_id = occurrence.entry.id
         class_session.occurrence_date = occurrence.original_day
         return True
-    claimed = db.session.execute(
+    claimed = cast(CursorResult, db.session.execute(
         update(RoutineChange)
         .where(RoutineChange.id == occurrence.change.id, RoutineChange.session_id.is_(None))
         .values(session_id=class_session.id)
         .execution_options(synchronize_session=False)
-    ).rowcount
+    )).rowcount
     db.session.expire(occurrence.change, ['session_id'])
     return bool(claimed)
 

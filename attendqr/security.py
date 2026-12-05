@@ -4,6 +4,7 @@ import re
 import secrets
 import time
 from datetime import timedelta
+from typing import TypeGuard
 from urllib.parse import urlsplit
 
 from flask import abort, current_app, g, jsonify, request, session
@@ -154,7 +155,7 @@ def validate_csrf_request():
 
 # ── Redirects ────────────────────────────────────────────────
 
-def is_safe_redirect_target(target):
+def is_safe_redirect_target(target: object) -> TypeGuard[str]:
     """Allow only same-site, path-only redirect targets such as "/students?page=2"."""
     if not target or not isinstance(target, str):
         return False

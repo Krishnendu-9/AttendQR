@@ -137,7 +137,7 @@ def import_rows(draft, rows):
         try:
             weekday = _weekday(_text(row, 'day'))
             start, end = _times(row, weekday, periods)
-            form = MultiDict([('weekday', str(weekday)), ('start_time', start), ('end_time', end),
+            form: MultiDict[str, str] = MultiDict([('weekday', str(weekday)), ('start_time', start), ('end_time', end),
                               ('title', _text(row, 'title')), ('room', _text(row, 'room')),
                               ('valid_from', _text(row, 'valid_from')), ('valid_to', _text(row, 'valid_to')),
                               ('note', _text(row, 'note'))])
