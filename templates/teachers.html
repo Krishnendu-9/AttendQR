@@ -1,7 +1,8 @@
 {% extends 'layouts/app.html' %}
-{% from 'components/ui.html' import icon, btn, badge, page_header, empty_state, monogram, callout, client_toolbar, search_empty with context %}
-{% from 'components/forms.html' import select_control with context %}
+{% from 'components/ui.html' import icon, btn, badge, page_header, empty_state, monogram, callout, client_toolbar, search_empty, dropdown, menu_form, menu_separator, record_opener, record_dialog with context %}
+{% from 'components/forms.html' import select_control, select_input, text_input with context %}
 {% set page_title = 'Teachers' %}
+{% set principal = current_user.role == 'principal' %}
 {% set show_department = departments|length > 1 %}
 
 {% block content %}
@@ -10,7 +11,7 @@
 {% endcall %}
 
 <div class="mb-6">
-  {% call callout() %}Teacher logins are created and edited on the Accounts page. Subjects are assigned on the Subjects page.{% endcall %}
+  {% call callout() %}Teacher logins are created on the Accounts page, and subjects are assigned on the Subjects page. Here you can correct a profile, or delete one that no longer has a login.{% endcall %}
 </div>
 
 <section class="card overflow-hidden" aria-label="Teacher list">
@@ -29,6 +30,7 @@
             <th scope="col">Teacher</th>
             {% if show_department %}<th scope="col">{{ term('department') }}</th>{% endif %}
             <th scope="col">Assigned subjects</th>
+            <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -40,7 +42,8 @@
                 {{ monogram(t.name) }}
                 <div class="min-w-0">
                   <p class="truncate text-label-lg text-foreground">{{ t.name }} <span class="font-mono text-body-sm text-muted-foreground" title="Short name in the class routine">{{ teacher_short_name(t) }}</span></p>
-                  <p class="truncate text-body-sm text-muted-foreground">{{ t.email }}</p>
+                  <p class="truncate text-body-sm text-muted-foreground">{{ t.email }}
+                    {%- if t.id not in logins %} {{ badge('No login', 'neutral', 'Its account was deleted, or it belongs to an HOD who no longer teaches') }}{% endif %}</p>
                 </div>
               </div>
             </td>
@@ -56,6 +59,18 @@
               </div>
               {% else %}{{ badge('None yet', 'neutral') }}{% endif %}
             </td>
+            <td class="col-actions">
+              {% set login_role = logins.get(t.id) %}
+              {% call dropdown('Actions for ' ~ t.name) %}
+                {{ record_opener('Edit', 'teacher-dialog', url_for('academics.edit_teacher', id=t.id), 'Edit teacher', 'Save changes',
+                                 {'name': t.name, 'short_name': t.short_name or '', 'email': t.email, 'department_id': t.department_id}, 'pencil') }}
+                {{ menu_separator() }}
+                {{ menu_form('Delete', url_for('academics.delete_teacher', id=t.id), 'trash-2', danger=True,
+                             confirm=('Their teacher login is deleted with the profile. ' if login_role == 'teacher' else '')
+                                     ~ 'A teacher with assigned subjects or sessions cannot be deleted.',
+                             confirm_title='Delete ' ~ t.name ~ '?', confirm_label='Delete') }}
+              {% endcall %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -70,4 +85,16 @@
     {% endcall %}
   {% endif %}
 </section>
+
+{% call record_dialog('teacher-dialog', 'Edit teacher', 'Save changes') %}
+  {{ text_input('name', 'Name', id='teacher_name', required=True, attrs={'maxlength': 100, 'autocomplete': 'off'}) }}
+  {{ text_input('short_name', 'Short name', id='teacher_short_name', placeholder='MG',
+                hint='Shown in the class routine. Leave empty to use the initials.', attrs={'maxlength': 10, 'autocomplete': 'off'}) }}
+  {{ text_input('email', 'Email', id='teacher_email', type='email', required=True, cls='sm:col-span-2',
+                hint='If the teacher has a login, this is also the email they sign in with.', attrs={'autocomplete': 'off'}) }}
+  {% if principal %}
+    {{ select_input('department_id', term('department'), departments, id='teacher_department', placeholder='Select department',
+                    required=True, value_attr='id', label_attr='display_name', cls='sm:col-span-2') }}
+  {% endif %}
+{% endcall %}
 {% endblock %}

@@ -531,9 +531,16 @@ def delete_subject(id):
 @login_required
 @role_required('principal', 'hod')
 def teachers():
+    teacher_list = visible_teachers_query().order_by(Teacher.name).all()
+    # The role of the login each profile belongs to; a profile missing here has none (its account was
+    # deleted, or an HOD stopped teaching), and can be deleted from this page.
+    logins = dict(
+        db.session.query(User.teacher_id, User.role).filter(User.teacher_id.in_([t.id for t in teacher_list])).all()
+    )
     return render_template(
         'teachers.html',
-        teachers=visible_teachers_query().order_by(Teacher.name).all(),
+        teachers=teacher_list,
+        logins=logins,
         departments=ordered_departments_query().all(),
     )
 

@@ -13,6 +13,7 @@ The system supports four roles:
 
 - Manages all academic data.
 - Creates Principal, HOD, and Teacher accounts from the Accounts page, including teacher profile setup.
+- Corrects teacher profiles (name, short name, email, department) and deletes them on the Teachers page. Deleting a profile deletes its teacher login too; one with assigned subjects or sessions cannot be deleted.
 - Keeps one active HOD per department.
 - Can activate, deactivate, reset, or delete non-student accounts from the Accounts page.
 - Creates or bulk-imports student profiles from the Students page; student login accounts are auto-created.
@@ -32,6 +33,7 @@ The system supports four roles:
 
 - Manages teachers, students, subjects, and semesters for the assigned department.
 - Creates Teacher accounts for the assigned department from the Accounts page, including teacher profile setup.
+- Corrects and deletes the department's teacher profiles on the Teachers page, but cannot move them to another department. The email of a profile that belongs to an HOD account, and deleting one, are left to the Principal.
 - Can activate, deactivate, reset, or delete Teacher accounts in the assigned department.
 - Creates or bulk-imports student profiles from the Students page; student login accounts are auto-created.
 - Can reset student passwords and device locks in the assigned department.

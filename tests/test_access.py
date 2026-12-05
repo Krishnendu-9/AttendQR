@@ -2,6 +2,7 @@
 
 import html
 import io
+import re
 
 import pytest
 
@@ -203,8 +204,14 @@ def test_hod_cannot_edit_principal(data, client_for):
 
 
 def test_teachers_page_has_no_creation_controls(data, client_for):
+    # Teachers are created with their login on the Accounts page; here a profile can only be edited
+    # or deleted, so every form and dialog targets an existing teacher.
     html = client_for(data.principal).get('/teachers').get_data(as_text=True)
-    assert 'Add Teacher' not in html and 'teacher_email' not in html
+    assert 'Add Teacher' not in html
+    form_actions = set(re.findall(r'<form method="POST" action="([^"]*)"', html)) - {'', '/logout'}
+    dialog_actions = set(re.findall(r'data-record-dialog="teacher-dialog" data-action="([^"]*)"', html))
+    assert form_actions and all(re.fullmatch(r'/teachers/\d+/delete', action) for action in form_actions)
+    assert dialog_actions and all(re.fullmatch(r'/teachers/\d+/edit', action) for action in dialog_actions)
 
 
 def test_teacher_import_is_scoped_to_own_department(data, client_for):

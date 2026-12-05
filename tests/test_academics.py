@@ -328,6 +328,35 @@ def test_deleting_a_teacher_profile_still_deletes_its_teacher_login(data, client
     assert db.session.get(User, login_id) is None
 
 
+def test_teachers_page_offers_edit_and_delete(data, client_for):
+    text = page(client_for(data.hod).get('/teachers'))
+    assert f'data-action="/teachers/{data.teacher_id}/edit"' in text and 'id="teacher-dialog"' in text
+    assert f'action="/teachers/{data.teacher_id}/delete"' in text
+    # Asha's profile has a teacher login, which goes with it, and the page says so before deleting.
+    assert 'Their teacher login is deleted with the profile.' in text
+    assert 'No login' not in text
+
+
+def test_a_profile_left_without_a_login_is_marked_and_can_be_deleted(data, client_for):
+    profile = Teacher(name='Former Teacher', email='former@college.example', department_id=data.mca_id)
+    db.session.add(profile)
+    db.session.commit()
+    client = client_for(data.hod)
+
+    text = page(client.get('/teachers'))
+    assert 'No login' in text and f'action="/teachers/{profile.id}/delete"' in text
+
+    send(client, f'/teachers/{profile.id}/delete', {})
+    db.session.expire_all()
+    assert db.session.get(Teacher, profile.id) is None
+
+
+def test_hods_edit_dialog_has_no_department_choice(data, client_for):
+    hod_page = page(client_for(data.hod).get('/teachers'))
+    principal_page = page(client_for(data.principal).get('/teachers'))
+    assert 'id="teacher_department"' not in hod_page and 'id="teacher_department"' in principal_page
+
+
 def test_moving_a_profile_cannot_give_a_department_two_active_hods(data, client_for):
     make_account('cse.hod@college.example', 'hod', department_id=data.other_id)
     profile = Teacher(name='Teaching HOD', email=data.hod, department_id=data.mca_id)
