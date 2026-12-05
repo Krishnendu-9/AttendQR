@@ -28,7 +28,7 @@ Every demo account uses the password `AttendQR@demo1`:
 | Principal | `principal@example.com` | Everything: all departments, accounts, reports |
 | HOD | `manas.ghosh@college.example` | The MCA department: integrity report, exam eligibility, analytics, approving leave. Also teaches RDBMS, so this account has Today's classes and its own routine |
 | Teacher | `ananya.mukherjee@college.example` | Start a QR session and scan it from a phone on the same Wi-Fi |
-| Student | `mca2024003@college.example` | Their own attendance, applying for leave |
+| Student | `mca2024003@college.example` | Chocolate, the demo student: their own attendance, applying for leave |
 
 `seed-demo` refuses to touch a database that already has records. Docker, PostgreSQL, production settings and backups are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
