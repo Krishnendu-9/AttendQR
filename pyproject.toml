@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "attendqr"
-version = "1.0.0"
+version = "1.1.0"
 description = "QR-based attendance management for colleges"
 readme = "README.md"
 license = { file = "LICENSE" }
