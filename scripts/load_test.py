@@ -229,10 +229,10 @@ def start_session(base_url, teacher_email):
     teacher.request(None, '/login')
     status, location, _ = teacher.request(None, '/login', {'username': teacher_email, 'password': PASSWORD})
     expect(status == 302, f'teacher sign-in failed ({status})')
-    teacher.request(None, '/generate_qr')
+    teacher.request(None, '/sessions')
     status, location, _ = teacher.request(
         None,
-        '/generate_qr',
+        '/sessions',
         {'class_mode': 'regular', 'department_id': 1, 'semester_id': 1, 'subject_id': 1, 'duration': 30},
     )
     match = re.search(r'session_id=(\d+)', location)
@@ -252,7 +252,7 @@ class Projector(threading.Thread):
         self.refresh()
 
     def refresh(self):
-        _, _, text = self.teacher.request(None, f'/api/session/{self.session_id}/qr')
+        _, _, text = self.teacher.request(None, f'/api/sessions/{self.session_id}/qr')
         self.scan_url = json.loads(text)['scan_url']
 
     def run(self):
@@ -274,7 +274,7 @@ def student_flow(base_url, number, projector, delay, timings, errors):
         expect(status == 302, f'sign in -> {status}')
         status, _, text = phone.request('confirmation page', '/attend')
         expect(status == 200 and 'Mark Attendance' in text, f'attend -> {status}')
-        status, _, text = phone.request('confirm attendance', '/mark_attendance', json_body={})
+        status, _, text = phone.request('confirm attendance', '/attend/mark', json_body={})
         expect(status == 200 and json.loads(text).get('success'), f'confirm -> {status} {text[:120]}')
         timings['whole flow'].append((time.perf_counter() - started) * 1000)
     except (FlowError, OSError, ValueError) as error:  # every failure is reported; none stops the test
@@ -324,7 +324,7 @@ def main():
         elapsed = time.perf_counter() - started
         projector.stop.set()
 
-        _, _, text = teacher.request(None, f'/api/session_attendance/{session_id}')
+        _, _, text = teacher.request(None, f'/api/sessions/{session_id}/attendance')
         recorded = json.loads(text)['total']
     finally:
         server.terminate()

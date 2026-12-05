@@ -143,13 +143,13 @@ def main(base_url):
     )
 
     principal.post('/departments', branch='SMOKE', name='Smoke Testing')
-    page = principal.get('/generate_qr')[2]
+    page = principal.get('/sessions')[2]
     match = re.search(r'<option value="(\d+)">[^<]*smoke', page, re.IGNORECASE)
     check(match is not None, "department created")
     department_id = match.group(1)
 
     principal.post('/semesters', department_id=department_id, name='Semester 1')
-    semesters = principal.get_json(f'/api/semesters/{department_id}')
+    semesters = principal.get_json(f'/api/departments/{department_id}/semesters')
     check(len(semesters) == 1, "semester created")
     semester_id = semesters[0]['id']
 
@@ -160,18 +160,18 @@ def main(base_url):
     location = expect_redirect(
         # A special class needs no teacher account; scanning and marking work the same way.
         principal.post(
-            '/generate_qr',
+            '/sessions',
             class_mode='special',
             special_title='Smoke test class',
             department_id=department_id,
             semester_id=semester_id,
             duration=10,
         ),
-        '/generate_qr',
+        '/sessions',
         "QR session started",
     )
     session_id = urllib.parse.parse_qs(urllib.parse.urlparse(location).query)['session_id'][0]
-    scan_url = principal.get_json(f'/api/session/{session_id}/qr')['scan_url']
+    scan_url = principal.get_json(f'/api/sessions/{session_id}/qr')['scan_url']
     check(scan_url.startswith(f"{base_url.rstrip('/')}/scan/"), f"QR points at APP_BASE_URL ({scan_url[:40]}...)")
 
     phone = Browser(base_url)
@@ -199,10 +199,10 @@ def main(base_url):
     )
     status, _, page = phone.get('/attend')
     check(status == 200 and 'Mark My Attendance' in page, "attendance confirmation page shown")
-    status, _, body = phone.request('/mark_attendance', json_body={})
+    status, _, body = phone.request('/attend/mark', json_body={})
     check(status == 200 and json.loads(body).get('success') is True, f"attendance marked ({body.strip()})")
 
-    attendance = principal.get_json(f'/api/session_attendance/{session_id}')
+    attendance = principal.get_json(f'/api/sessions/{session_id}/attendance')
     check(
         attendance['total'] == 1 and attendance['attendances'][0]['student_roll'] == STUDENT['roll_no'],
         "Principal sees exactly one entry, for the student",
