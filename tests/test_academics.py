@@ -1,5 +1,6 @@
 """Departments, semesters, subjects and teachers: scope rules, validation, and edits that
 would corrupt existing attendance are blocked."""
+
 import html
 
 from attendqr.extensions import db
@@ -37,6 +38,7 @@ def test_subject_without_sessions_can_move(data, client_for):
 
 # ── Helpers ──────────────────────────────────────────────────
 
+
 def page(response):
     return html.unescape(response.get_data(as_text=True))
 
@@ -47,6 +49,7 @@ def send(client, url, form):
 
 # ── Departments ──────────────────────────────────────────────
 
+
 def test_principal_creates_a_department_and_it_is_logged(data, client_for):
     send(client_for(data.principal), '/departments', {'branch': 'm.tech', 'name': 'Data Science (DS)'})
 
@@ -56,8 +59,9 @@ def test_principal_creates_a_department_and_it_is_logged(data, client_for):
 
 
 def test_department_names_are_unique_ignoring_case(data, client_for):
-    response = send(client_for(data.principal), '/departments',
-                    {'branch': 'MCA', 'name': 'master of computer application (mca)'})
+    response = send(
+        client_for(data.principal), '/departments', {'branch': 'MCA', 'name': 'master of computer application (mca)'}
+    )
     assert 'already exists' in page(response)
     assert Department.query.count() == 2
 
@@ -75,8 +79,11 @@ def test_hod_cannot_create_or_edit_departments(data, client_for):
 
 
 def test_department_rename_cannot_take_another_departments_name(data, client_for):
-    response = send(client_for(data.principal), f'/departments/{data.mca_id}/edit',
-                    {'branch': 'MCA', 'name': 'Bachelor of Technology (CSE)'})
+    response = send(
+        client_for(data.principal),
+        f'/departments/{data.mca_id}/edit',
+        {'branch': 'MCA', 'name': 'Bachelor of Technology (CSE)'},
+    )
     assert 'already exists' in page(response)
     db.session.expire_all()
     assert db.session.get(Department, data.mca_id).name == 'Master of Computer Application (MCA)'
@@ -97,6 +104,7 @@ def test_department_with_records_cannot_be_deleted_but_an_empty_one_can(data, cl
 
 
 # ── Semesters ────────────────────────────────────────────────
+
 
 def test_hod_creates_semesters_only_in_their_own_department(data, client_for):
     # The department in the form is ignored for an HOD: their own is used.
@@ -124,8 +132,11 @@ def test_hod_cannot_edit_or_delete_another_departments_semester(data, client_for
 
 
 def test_semester_with_students_cannot_change_department(data, client_for):
-    response = send(client_for(data.principal), f'/semesters/{data.sem1_id}/edit',
-                    {'name': 'Semester One', 'department_id': data.other_id})
+    response = send(
+        client_for(data.principal),
+        f'/semesters/{data.sem1_id}/edit',
+        {'name': 'Semester One', 'department_id': data.other_id},
+    )
     assert 'before changing its department' in page(response)
     db.session.expire_all()
     assert db.session.get(Semester, data.sem1_id).department_id == data.mca_id
@@ -147,6 +158,7 @@ def test_semester_with_students_cannot_be_deleted_but_an_empty_one_can(data, cli
 
 
 # ── Subjects ─────────────────────────────────────────────────
+
 
 def new_subject(**changes):
     form = {'name': 'Compilers', 'paper_code': 'mca103', 'semester_id': '', 'teacher_id': ''}
@@ -177,8 +189,11 @@ def test_teachers_cannot_create_subjects(data, client_for):
 
 def test_subject_cannot_be_assigned_a_teacher_from_another_department(data, client_for):
     other_teacher = Teacher.query.filter_by(email='ravi@college.example').one()
-    response = post(client_for(data.principal), '/subjects', new_subject(
-        semester_id=data.sem1_id, teacher_id=other_teacher.id, department_id=data.mca_id))
+    response = post(
+        client_for(data.principal),
+        '/subjects',
+        new_subject(semester_id=data.sem1_id, teacher_id=other_teacher.id, department_id=data.mca_id),
+    )
     assert response.status_code == 403
     assert Subject.query.filter_by(name='Compilers').count() == 0
 
@@ -194,6 +209,7 @@ def test_subject_with_sessions_cannot_be_deleted_but_one_without_can(data, clien
 
 
 # ── Teachers ─────────────────────────────────────────────────
+
 
 def edit_teacher(client, data, **changes):
     form = {'name': 'Asha Teacher', 'email': 'asha@college.example', 'department_id': data.mca_id}
@@ -240,12 +256,14 @@ def test_deleting_an_unused_teacher_removes_their_login(data, client_for):
 
 def test_hod_cannot_edit_another_departments_teacher(data, client_for):
     other_teacher = Teacher.query.filter_by(email='ravi@college.example').one()
-    response = post(client_for(data.hod), f'/teachers/{other_teacher.id}/edit',
-                    {'name': 'X', 'email': 'x@college.example'})
+    response = post(
+        client_for(data.hod), f'/teachers/{other_teacher.id}/edit', {'name': 'X', 'email': 'x@college.example'}
+    )
     assert response.status_code == 403
 
 
 # ── Teacher profiles linked to an HOD account ────────────────
+
 
 def former_hod_who_taught(data):
     """An inactive HOD of the department whose login is linked to a teacher profile."""
@@ -260,8 +278,12 @@ def former_hod_who_taught(data):
 
 def test_hod_cannot_rename_another_hods_login_through_the_teachers_page(data, client_for):
     account, profile = former_hod_who_taught(data)
-    response = post(client_for(data.hod), f'/teachers/{profile.id}/edit',
-                    {'name': 'Old HOD', 'email': 'renamed@college.example'}, follow_redirects=True)
+    response = post(
+        client_for(data.hod),
+        f'/teachers/{profile.id}/edit',
+        {'name': 'Old HOD', 'email': 'renamed@college.example'},
+        follow_redirects=True,
+    )
     assert 'Only the Principal can change its email' in html.unescape(response.get_data(as_text=True))
     db.session.expire_all()
     assert db.session.get(User, account.id).username == 'oldhod@college.example'
@@ -270,7 +292,9 @@ def test_hod_cannot_rename_another_hods_login_through_the_teachers_page(data, cl
 
 def test_hod_may_still_rename_the_teacher_name_of_such_a_profile(data, client_for):
     _, profile = former_hod_who_taught(data)
-    post(client_for(data.hod), f'/teachers/{profile.id}/edit', {'name': 'Dr. Old HOD', 'email': 'oldhod@college.example'})
+    post(
+        client_for(data.hod), f'/teachers/{profile.id}/edit', {'name': 'Dr. Old HOD', 'email': 'oldhod@college.example'}
+    )
     db.session.expire_all()
     assert db.session.get(Teacher, profile.id).name == 'Dr. Old HOD'
 
@@ -312,8 +336,12 @@ def test_moving_a_profile_cannot_give_a_department_two_active_hods(data, client_
     mca_hod = User.query.filter_by(username=data.hod).one()
     mca_hod.teacher_id = profile.id
     db.session.commit()
-    response = post(client_for(data.principal), f'/teachers/{profile.id}/edit',
-                    {'name': 'Teaching HOD', 'email': data.hod, 'department_id': data.other_id}, follow_redirects=True)
+    response = post(
+        client_for(data.principal),
+        f'/teachers/{profile.id}/edit',
+        {'name': 'Teaching HOD', 'email': data.hod, 'department_id': data.other_id},
+        follow_redirects=True,
+    )
     assert 'already has an active HOD' in html.unescape(response.get_data(as_text=True))
     db.session.expire_all()
     assert db.session.get(User, mca_hod.id).department_id == data.mca_id
@@ -321,6 +349,7 @@ def test_moving_a_profile_cannot_give_a_department_two_active_hods(data, client_
 
 
 # ── Locked semesters ─────────────────────────────────────────
+
 
 def lock_semester(semester_id):
     db.session.get(Semester, semester_id).attendance_locked_at = utc_now()

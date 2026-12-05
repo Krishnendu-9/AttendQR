@@ -80,8 +80,13 @@ def change_view():
         flash(f"Not changed: {exc}", 'danger')
         return _back(back)
     label = entry_label(occurrence.subject, occurrence.title, occurrence.group)
-    log_activity(f'routine_{change.kind}', describe_change(change, f"{label} ({class_name(occurrence.semester)})"),
-                 'routine_change', change.id, occurrence.semester.department_id)
+    log_activity(
+        f'routine_{change.kind}',
+        describe_change(change, f"{label} ({class_name(occurrence.semester)})"),
+        'routine_change',
+        change.id,
+        occurrence.semester.department_id,
+    )
     db.session.commit()
     flash(f"{change.kind_label}: {label} on {occurrence.original_day:%d %b}.", 'success')
     return _back(back)
@@ -96,9 +101,13 @@ def undo_change(id):
         abort(403)
     label = entry_label(change.subject, change.title, change.group)
     semester_id, day = change.semester_id, change.date
-    log_activity('routine_change_undone', f"Undid the change '{change.kind_label}' to {label} "
-                 f"({class_name(change.semester)}) on {change.date:%d %b %Y}.", 'routine_change', change.id,
-                 change.department_id)
+    log_activity(
+        'routine_change_undone',
+        f"Undid the change '{change.kind_label}' to {label} ({class_name(change.semester)}) on {change.date:%d %b %Y}.",
+        'routine_change',
+        change.id,
+        change.department_id,
+    )
     db.session.delete(change)
     db.session.commit()
     flash("Change undone.", 'success')
@@ -118,8 +127,13 @@ def add_extra(semester_id):
         flash(f"Not added: {exc}", 'danger')
         return _back(url_for('routine.class_week', semester_id=semester.id))
     label = entry_label(change.subject, change.title, change.group)
-    log_activity('routine_extra', describe_change(change, f"{label} ({class_name(semester)})"),
-                 'routine_change', change.id, semester.department_id)
+    log_activity(
+        'routine_extra',
+        describe_change(change, f"{label} ({class_name(semester)})"),
+        'routine_change',
+        change.id,
+        semester.department_id,
+    )
     db.session.commit()
     flash(f"Extra class added on {change.date:%d %b}.", 'success')
     return redirect(url_for('routine.class_week', semester_id=semester.id, week=change.date.isoformat()))

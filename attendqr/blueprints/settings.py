@@ -1,4 +1,5 @@
 """The Settings page: institution-wide options the Principal changes (services/settings.py)."""
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
@@ -45,16 +46,26 @@ def _render(errors=None, form=None):
     saved = saved_rows()
     sections = []
     for section_key, title, description in SECTIONS:
-        fields = [{
-            'spec': spec,
-            'value': _shown_value(key, form),
-            'default': display(key, spec.default()),
-            'saved': saved.get(key),
-            'error': errors.get(key),
-        } for key, spec in SETTINGS.items() if spec.section == section_key]
+        fields = [
+            {
+                'spec': spec,
+                'value': _shown_value(key, form),
+                'default': display(key, spec.default()),
+                'saved': saved.get(key),
+                'error': errors.get(key),
+            }
+            for key, spec in SETTINGS.items()
+            if spec.section == section_key
+        ]
         sections.append({'title': title, 'description': description, 'fields': fields})
-    return render_template('settings.html', sections=sections, weekdays=WEEKDAYS,
-                           day_options=list(enumerate(WEEKDAYS)), timezones=timezone_names(), saved_keys=sorted(saved))
+    return render_template(
+        'settings.html',
+        sections=sections,
+        weekdays=WEEKDAYS,
+        day_options=list(enumerate(WEEKDAYS)),
+        timezones=timezone_names(),
+        saved_keys=sorted(saved),
+    )
 
 
 @bp.route('/settings', methods=['GET', 'POST'])

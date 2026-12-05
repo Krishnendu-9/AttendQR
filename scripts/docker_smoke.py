@@ -9,6 +9,7 @@ with the one-time password shown to the Principal, replaces it, and marks attend
 sees exactly one entry. Standard library only, so it runs on the CI runner
 without installing the app.
 """
+
 import base64
 import hashlib
 import hmac
@@ -38,7 +39,7 @@ def totp(key, at=None):
     secret = base64.b32decode(key.replace(' ', '') + '=' * (-len(key.replace(' ', '')) % 8))
     digest = hmac.new(secret, struct.pack('>Q', int(at or time.time()) // 30), hashlib.sha1).digest()
     offset = digest[-1] & 0x0F
-    return f"{(struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+    return f"{(struct.unpack('>I', digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -52,7 +53,8 @@ class Browser:
     def __init__(self, base_url):
         self.base_url = base_url.rstrip('/')
         self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), NoRedirect(),
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+            NoRedirect(),
         )
         self.csrf = None
 
@@ -112,21 +114,33 @@ def main(base_url):
 
     principal = Browser(base_url)
     principal.get('/login')
-    check(not Browser(base_url).post('/login', username=PRINCIPAL_EMAIL, password='ChangeMe123!')[1],
-          "the old published password does not work")
-    expect_redirect(principal.post('/login', username=PRINCIPAL_EMAIL, password=PRINCIPAL_PASSWORD),
-                    '/', "seeded Principal logs in with the generated password")
+    check(
+        not Browser(base_url).post('/login', username=PRINCIPAL_EMAIL, password='ChangeMe123!')[1],
+        "the old published password does not work",
+    )
+    expect_redirect(
+        principal.post('/login', username=PRINCIPAL_EMAIL, password=PRINCIPAL_PASSWORD),
+        '/',
+        "seeded Principal logs in with the generated password",
+    )
     expect_redirect(principal.get('/departments'), '/account', "Principal must replace the one-time password first")
     new_password = 'Smoke-Harbor-2026'
     principal.get('/account')
-    expect_redirect(principal.post('/account', current_password=PRINCIPAL_PASSWORD,
-                                   new_password=new_password, confirm_password=new_password),
-                    '/account', "Principal sets a private password")
+    expect_redirect(
+        principal.post(
+            '/account', current_password=PRINCIPAL_PASSWORD, new_password=new_password, confirm_password=new_password
+        ),
+        '/account',
+        "Principal sets a private password",
+    )
     expect_redirect(principal.get('/departments'), '/account/two-step', "Principal must set up two-step sign-in next")
     match = TWO_STEP_KEY_PATTERN.search(principal.get('/account/two-step')[2])
     check(match is not None, "two-step setup shows the key for an authenticator app")
     status, _, page = principal.post('/account/two-step', action='enable', code=totp(match.group(1)))
-    check(status == 200 and 'recovery codes' in page.lower(), "Principal turns on two-step sign-in and gets recovery codes")
+    check(
+        status == 200 and 'recovery codes' in page.lower(),
+        "Principal turns on two-step sign-in and gets recovery codes",
+    )
 
     principal.post('/departments', branch='SMOKE', name='Smoke Testing')
     page = principal.get('/generate_qr')[2]
@@ -145,9 +159,16 @@ def main(base_url):
     student_first_password = match.group(1)
     location = expect_redirect(
         # A special class needs no teacher account; scanning and marking work the same way.
-        principal.post('/generate_qr', class_mode='special', special_title='Smoke test class',
-                       department_id=department_id, semester_id=semester_id, duration=10),
-        '/generate_qr', "QR session started",
+        principal.post(
+            '/generate_qr',
+            class_mode='special',
+            special_title='Smoke test class',
+            department_id=department_id,
+            semester_id=semester_id,
+            duration=10,
+        ),
+        '/generate_qr',
+        "QR session started",
     )
     session_id = urllib.parse.parse_qs(urllib.parse.urlparse(location).query)['session_id'][0]
     scan_url = principal.get_json(f'/api/session/{session_id}/qr')['scan_url']
@@ -157,22 +178,35 @@ def main(base_url):
     expect_redirect(phone.get(scan_url), '/attend', "student's phone opens the scan link")
     expect_redirect(phone.get('/attend'), '/login', "not logged in yet, so the scan waits for login")
     phone.get('/login?next=/attend')
-    expect_redirect(phone.post('/login', username=STUDENT['email'], password=student_first_password, next='/attend'),
-                    '/attend', "student logs in with the one-time password")
+    expect_redirect(
+        phone.post('/login', username=STUDENT['email'], password=student_first_password, next='/attend'),
+        '/attend',
+        "student logs in with the one-time password",
+    )
     expect_redirect(phone.get('/attend'), '/account', "student must replace the one-time password")
     phone.get('/account?next=/attend')
     student_password = 'Smoke-Student-2026'
-    expect_redirect(phone.post('/account', current_password=student_first_password, new_password=student_password,
-                               confirm_password=student_password, next='/attend'),
-                    '/attend', "student sets a private password and returns to the scan")
+    expect_redirect(
+        phone.post(
+            '/account',
+            current_password=student_first_password,
+            new_password=student_password,
+            confirm_password=student_password,
+            next='/attend',
+        ),
+        '/attend',
+        "student sets a private password and returns to the scan",
+    )
     status, _, page = phone.get('/attend')
     check(status == 200 and 'Mark My Attendance' in page, "attendance confirmation page shown")
     status, _, body = phone.request('/mark_attendance', json_body={})
     check(status == 200 and json.loads(body).get('success') is True, f"attendance marked ({body.strip()})")
 
     attendance = principal.get_json(f'/api/session_attendance/{session_id}')
-    check(attendance['total'] == 1 and attendance['attendances'][0]['student_roll'] == STUDENT['roll_no'],
-          "Principal sees exactly one entry, for the student")
+    check(
+        attendance['total'] == 1 and attendance['attendances'][0]['student_roll'] == STUDENT['roll_no'],
+        "Principal sees exactly one entry, for the student",
+    )
     print("Smoke test passed.")
 
 

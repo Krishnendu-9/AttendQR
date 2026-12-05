@@ -11,6 +11,7 @@ Revises: 0029_student_left
 Create Date: 2026-11-21
 
 """
+
 import json
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -44,18 +45,25 @@ def upgrade():
     op.add_column('leave_request', sa.Column('ends_at', sa.DateTime(), nullable=True))
     connection = op.get_bind()
     zone = _zone(connection)
-    approved = connection.execute(sa.text(
-        "SELECT id, start_date, end_date FROM leave_request WHERE status = 'approved'"
-    )).all()
+    approved = connection.execute(
+        sa.text("SELECT id, start_date, end_date FROM leave_request WHERE status = 'approved'")
+    ).all()
     # Typed, so each database gets its own datetime format (SQLite stores text).
     fill = sa.text("UPDATE leave_request SET starts_at = :starts, ends_at = :ends WHERE id = :id").bindparams(
-        sa.bindparam('starts', type_=sa.DateTime()), sa.bindparam('ends', type_=sa.DateTime()),
+        sa.bindparam('starts', type_=sa.DateTime()),
+        sa.bindparam('ends', type_=sa.DateTime()),
     )
     for leave_id, start, end in approved:
         start = start if not isinstance(start, str) else datetime.strptime(start, '%Y-%m-%d').date()
         end = end if not isinstance(end, str) else datetime.strptime(end, '%Y-%m-%d').date()
-        connection.execute(fill, {'starts': _day_start_utc(start, zone),
-                                  'ends': _day_start_utc(end + timedelta(days=1), zone), 'id': leave_id})
+        connection.execute(
+            fill,
+            {
+                'starts': _day_start_utc(start, zone),
+                'ends': _day_start_utc(end + timedelta(days=1), zone),
+                'id': leave_id,
+            },
+        )
 
 
 def downgrade():

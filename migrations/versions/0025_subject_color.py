@@ -5,6 +5,7 @@ Revises: 0024_class_joined_at
 Create Date: 2026-11-16
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

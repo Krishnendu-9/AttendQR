@@ -5,6 +5,7 @@ moved (for example promoted to the next semester), the class they left is record
 when they had joined it and when they left, so that class's reports still list them for
 the sessions held while they were in it, and only those.
 """
+
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -21,6 +22,7 @@ class ClassMember:
     Each span is (joined_at, left_at) in stored UTC; None at either end means "open": from
     the start, or still in the class. A student can have several spans if they left and came back.
     """
+
     student: Student
     spans: list = field(default_factory=list)
 
@@ -47,8 +49,7 @@ class ClassMember:
         """Whether the student was in the class at `when` (stored UTC)."""
         if when is None:
             return True
-        return any((joined is None or joined <= when) and (left is None or when < left)
-                   for joined, left in self.spans)
+        return any((joined is None or joined <= when) and (left is None or when < left) for joined, left in self.spans)
 
 
 def record_class_change(student, old_department_id, old_semester_id):
@@ -61,13 +62,15 @@ def record_class_change(student, old_department_id, old_semester_id):
     if (old_department_id, old_semester_id) == (student.department_id, student.semester_id):
         return
     now = utc_now()
-    db.session.add(StudentClassHistory(
-        student_id=student.id,
-        department_id=old_department_id,
-        semester_id=old_semester_id,
-        joined_at=student.class_joined_at,
-        left_at=now,
-    ))
+    db.session.add(
+        StudentClassHistory(
+            student_id=student.id,
+            department_id=old_department_id,
+            semester_id=old_semester_id,
+            joined_at=student.class_joined_at,
+            left_at=now,
+        )
+    )
     student.class_joined_at = now
     end_memberships_in_class(student.id, old_department_id, old_semester_id, now)
 
@@ -97,9 +100,15 @@ def restore(student, when=None):
     """A student who left comes back to the same class. The time away is not theirs: it is kept as
     a past span in the class history, and they rejoin now, like a student moved in."""
     when = when or utc_now()
-    db.session.add(StudentClassHistory(student_id=student.id, department_id=student.department_id,
-                                       semester_id=student.semester_id, joined_at=student.class_joined_at,
-                                       left_at=student.left_at))
+    db.session.add(
+        StudentClassHistory(
+            student_id=student.id,
+            department_id=student.department_id,
+            semester_id=student.semester_id,
+            joined_at=student.class_joined_at,
+            left_at=student.left_at,
+        )
+    )
     student.class_joined_at, student.left_at, student.left_reason = when, None, None
     account = User.query.filter_by(student_id=student.id).first()
     if account is not None:
@@ -108,7 +117,9 @@ def restore(student, when=None):
 
 def _history_spans(department_id, semester_id, student_ids=None):
     query = db.session.query(
-        StudentClassHistory.student_id, StudentClassHistory.joined_at, StudentClassHistory.left_at,
+        StudentClassHistory.student_id,
+        StudentClassHistory.joined_at,
+        StudentClassHistory.left_at,
     ).filter(StudentClassHistory.department_id == department_id, StudentClassHistory.semester_id == semester_id)
     if student_ids is not None:
         query = query.filter(StudentClassHistory.student_id.in_(list(student_ids)))

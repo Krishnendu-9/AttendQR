@@ -18,6 +18,7 @@ Works with any authenticator: Google, Microsoft, Zoho, 2FAS, Aegis, password man
   simply lost makes them unreadable: those accounts sign in with a recovery code, or the
   Principal resets their two-step sign-in.
 """
+
 import base64
 import hashlib
 import hmac
@@ -54,6 +55,7 @@ def is_enabled(user):
 
 
 # ── Encryption at rest ───────────────────────────────────────
+
 
 def _fernet_for(secret_key):
     key = hmac.new(str(secret_key).encode(), SECRET_KEY_PURPOSE, hashlib.sha256).digest()
@@ -101,6 +103,7 @@ def decrypt_secret(stored):
 
 # ── Setup ────────────────────────────────────────────────────
 
+
 def pending_secret(user):
     """The secret being set up (plain), created on first use and stored encrypted."""
     secret = decrypt_secret(user.totp_pending_secret)
@@ -117,7 +120,7 @@ def provisioning_uri(user, secret):
 
 def grouped(secret):
     """The key as the user types it by hand: groups of four."""
-    return ' '.join(secret[i:i + 4] for i in range(0, len(secret), 4))
+    return ' '.join(secret[i : i + 4] for i in range(0, len(secret), 4))
 
 
 def enable(user, code):
@@ -136,6 +139,7 @@ def disable(user):
 
 
 # ── Codes ────────────────────────────────────────────────────
+
 
 def _digits(code):
     return re.sub(r'\s', '', str(code or ''))
@@ -163,6 +167,7 @@ def verify_code(user, code):
 
 
 # ── Recovery codes ───────────────────────────────────────────
+
 
 def _normalise_recovery(code):
     return re.sub(r'[^A-Z0-9]', '', str(code or '').upper())

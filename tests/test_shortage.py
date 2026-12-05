@@ -1,4 +1,5 @@
 """The shortage list: students below the attendance requirement."""
+
 import html
 import io
 
@@ -75,13 +76,25 @@ def test_scope_is_enforced(term, client_for):
 
 
 def test_excel_export(term, client_for):
-    response = client_for(term.hod).get('/reports/shortage/export', query_string={
-        'department_id': term.mca_id, 'semester_id': term.sem1_id,
-    })
+    response = client_for(term.hod).get(
+        '/reports/shortage/export',
+        query_string={
+            'department_id': term.mca_id,
+            'semester_id': term.sem1_id,
+        },
+    )
     assert response.status_code == 200
     sheet = openpyxl.load_workbook(io.BytesIO(response.data)).active
     rows = list(sheet.iter_rows(values_only=True))
-    assert rows[0][:7] == ('Roll No', 'Name', 'Email', 'Overall Attended', 'Classes Held', 'Overall %', 'Classes Needed')
+    assert rows[0][:7] == (
+        'Roll No',
+        'Name',
+        'Email',
+        'Overall Attended',
+        'Classes Held',
+        'Overall %',
+        'Classes Needed',
+    )
     assert rows[1][:7] == ('MCA002', 'Priya Sen', 'priya@example.com', 4, 6, 66.67, 4)
     assert rows[1][-1] == 'MCA101 (needs 6)'
 

@@ -92,8 +92,9 @@ def _one_time_password_page(student, temporary_password, heading, intro):
         intro=intro,
         done_url=safe_return_to(request.form.get('return_to')) or url_for('students.index'),
         download_name='student_login.csv',
-        credentials=[{'roll_no': student.roll_no, 'name': student.name, 'email': student.email,
-                      'password': temporary_password}],
+        credentials=[
+            {'roll_no': student.roll_no, 'name': student.name, 'email': student.email, 'password': temporary_password}
+        ],
     )
 
 
@@ -103,7 +104,9 @@ def _student_form():
         'name': normalize_text(request.form.get('name')),
         'roll_no': normalize_roll_no(request.form.get('roll_no')),
         'email': normalize_email(request.form.get('email')),
-        'department_id': parse_int_value(request.form.get('department_id')) if is_principal() else current_department_id(),
+        'department_id': parse_int_value(request.form.get('department_id'))
+        if is_principal()
+        else current_department_id(),
         'semester_id': parse_int_value(request.form.get('semester_id')),
     }
     if not values['name'] or not values['roll_no'] or not values['email']:
@@ -144,7 +147,11 @@ def _render_form(student=None, error=None, status=200):
     def value(name, default: str | int | None = ''):
         return source.get(name, '') if submitted else default
 
-    department_id = parse_int_value(value('department_id', student.department_id if student else '')) if is_principal() else current_department_id()
+    department_id = (
+        parse_int_value(value('department_id', student.department_id if student else ''))
+        if is_principal()
+        else current_department_id()
+    )
     departments = ordered_departments_query().all()
     if department_id is None and len(departments) == 1:
         department_id = departments[0].id
@@ -194,8 +201,10 @@ def _joining_lock_error(values, student=None):
     """Why the student cannot join the chosen class, or None. Staying in a locked class (editing a
     name, say) is fine; joining one would add a row to its final reports. A student who left the
     college comes back (Restore) before moving to another class."""
-    if student is not None and (student.department_id, student.semester_id) == (values['department_id'],
-                                                                                  values['semester_id']):
+    if student is not None and (student.department_id, student.semester_id) == (
+        values['department_id'],
+        values['semester_id'],
+    ):
         return None
     if student is not None and student.left_at is not None:
         return f"{student.name} has left the college. Restore them before moving them to another class."
@@ -241,15 +250,19 @@ def index():
         log_activity(
             'student_created',
             f"Created student profile '{student.name}' ({student.roll_no}).",
-            'student', student.id, student.department_id,
+            'student',
+            student.id,
+            student.department_id,
         )
         db.session.commit()
         if not temporary_password:
-            flash(f"Added {student.name}. No new login was created because that email already has an account.",
-                  "success")
+            flash(
+                f"Added {student.name}. No new login was created because that email already has an account.", "success"
+            )
             return back_to_list()
-        return _one_time_password_page(student, temporary_password, 'Student added',
-                                       f"Added {student.name}. Their login has a temporary password.")
+        return _one_time_password_page(
+            student, temporary_password, 'Student added', f"Added {student.name}. Their login has a temporary password."
+        )
 
     filters = student_filters()
     query = visible_students_query().options(joinedload(Student.department), joinedload(Student.semester))
@@ -263,11 +276,13 @@ def index():
         query = query.filter(Student.left_at.isnot(None))
     if filters['q']:
         like = f"%{filters['q'].lower()}%"
-        query = query.filter(or_(
-            db.func.lower(Student.name).like(like),
-            db.func.lower(Student.roll_no).like(like),
-            db.func.lower(Student.email).like(like),
-        ))
+        query = query.filter(
+            or_(
+                db.func.lower(Student.name).like(like),
+                db.func.lower(Student.roll_no).like(like),
+                db.func.lower(Student.email).like(like),
+            )
+        )
     page = query.order_by(Student.roll_no).paginate(
         page=request.args.get('page', 1, type=int),
         per_page=current_app.config['STUDENTS_PER_PAGE'],
@@ -352,7 +367,13 @@ def import_students():
     try:
         created, errors = import_students_from_rows(rows)
         if created:
-            log_activity('student_imported', f"Imported {len(created)} student profile(s) by bulk upload.", 'student', None, current_department_id())
+            log_activity(
+                'student_imported',
+                f"Imported {len(created)} student profile(s) by bulk upload.",
+                'student',
+                None,
+                current_department_id(),
+            )
             db.session.commit()
     except Exception:
         db.session.rollback()
@@ -368,12 +389,15 @@ def import_students():
         return redirect(url_for('students.index'))
 
     # The one-time passwords exist only in this response, so show them here instead of redirecting.
-    credentials = [{
-        'roll_no': student.roll_no,
-        'name': student.name,
-        'email': student.email,
-        'password': password or '',
-    } for student, password in created]
+    credentials = [
+        {
+            'roll_no': student.roll_no,
+            'name': student.name,
+            'email': student.email,
+            'password': password or '',
+        }
+        for student, password in created
+    ]
     return render_template('import_result.html', credentials=credentials)
 
 
@@ -422,8 +446,12 @@ def edit(id):
     log_activity('student_updated', description, 'student', student.id, student.department_id)
     db.session.commit()
     if temporary_password:
-        return _one_time_password_page(student, temporary_password, 'Login created',
-                                       f"Updated {student.name} and created a login with a temporary password.")
+        return _one_time_password_page(
+            student,
+            temporary_password,
+            'Login created',
+            f"Updated {student.name} and created a login with a temporary password.",
+        )
     if login_moved:
         flash(f"Updated {student.name}. They now sign in with {student.email} (same password); tell them.", "success")
     else:
@@ -450,11 +478,16 @@ def delete(id):
     if present:
         note = normalize_text(request.form.get('note'))
         if not note or len(note) > MAX_DELETE_REASON_LENGTH:
-            flash(f"{student.name} has {present} attendance record(s), which are erased with them. To delete them, "
-                  f"use Delete here and give a reason (at most {MAX_DELETE_REASON_LENGTH} characters).", 'warning')
+            flash(
+                f"{student.name} has {present} attendance record(s), which are erased with them. To delete them, "
+                f"use Delete here and give a reason (at most {MAX_DELETE_REASON_LENGTH} characters).",
+                'warning',
+            )
             return redirect(url_for('students.view', id=student.id))
         description += f" with {present} attendance record(s). Reason: {note}"
-    log_activity('student_deleted', description + ('' if present else '.'), 'student', student.id, student.department_id)
+    log_activity(
+        'student_deleted', description + ('' if present else '.'), 'student', student.id, student.department_id
+    )
     User.query.filter_by(student_id=student.id).delete()
     name = student.name
     db.session.delete(student)
@@ -491,11 +524,17 @@ def reset_password(id):
     log_activity(
         'student_password_reset',
         f"Reset student password for '{student.name}' to a new temporary password.",
-        'student', student.id, student.department_id,
+        'student',
+        student.id,
+        student.department_id,
     )
     db.session.commit()
-    return _one_time_password_page(student, temporary_password, 'Password reset',
-                                   f"The password for {student.name} was reset, and every device they used is signed out.")
+    return _one_time_password_page(
+        student,
+        temporary_password,
+        'Password reset',
+        f"The password for {student.name} was reset, and every device they used is signed out.",
+    )
 
 
 @bp.route('/students/<int:id>/reset-device', methods=['POST'])
@@ -510,7 +549,9 @@ def reset_device(id):
     log_activity(
         'student_device_reset',
         f"Reset registered device for student '{student.name}' ({student.roll_no}).",
-        'student', student.id, student.department_id,
+        'student',
+        student.id,
+        student.department_id,
     )
     db.session.commit()
     flash(f"Device lock reset successfully for {student.name}.", "success")
@@ -518,6 +559,7 @@ def reset_device(id):
 
 
 # ── Leaving the college ──────────────────────────────────────
+
 
 @bp.route('/students/<int:id>/left', methods=['POST'])
 @login_required
@@ -532,12 +574,20 @@ def mark_left(id):
         return redirect(url_for('students.view', id=student.id))
     reason = normalize_text(request.form.get('note'))
     if not reason or len(reason) > MAX_DELETE_REASON_LENGTH:
-        flash(f"Say why {student.name} left, in at most {MAX_DELETE_REASON_LENGTH} characters "
-              "(for example \"Completed the course\").", 'danger')
+        flash(
+            f"Say why {student.name} left, in at most {MAX_DELETE_REASON_LENGTH} characters "
+            "(for example \"Completed the course\").",
+            'danger',
+        )
         return redirect(url_for('students.view', id=student.id))
     enrollment.mark_left(student, reason)
-    log_activity('student_left', f"Marked {student.name} ({student.roll_no}) as having left the college. "
-                 f"Reason: {reason}", 'student', student.id, student.department_id)
+    log_activity(
+        'student_left',
+        f"Marked {student.name} ({student.roll_no}) as having left the college. Reason: {reason}",
+        'student',
+        student.id,
+        student.department_id,
+    )
     db.session.commit()
     flash(f"{student.name} is marked as left. Their records stay, and their login is turned off.", 'success')
     return redirect(url_for('students.view', id=student.id))
@@ -561,12 +611,21 @@ def restore(id):
     enrollment.restore(student)
     # Their old login is turned on again; one who never had a login (or left before one was made) gets one now.
     temporary_password = ensure_student_account(student)
-    log_activity('student_restored', f"{student.name} ({student.roll_no}) is a student again, from now on.",
-                 'student', student.id, student.department_id)
+    log_activity(
+        'student_restored',
+        f"{student.name} ({student.roll_no}) is a student again, from now on.",
+        'student',
+        student.id,
+        student.department_id,
+    )
     db.session.commit()
     if temporary_password:
-        return _one_time_password_page(student, temporary_password, 'Student restored',
-                                       f"{student.name} is a student again, and their new login has a temporary "
-                                       "password. Classes held while they were away are not theirs.")
+        return _one_time_password_page(
+            student,
+            temporary_password,
+            'Student restored',
+            f"{student.name} is a student again, and their new login has a temporary "
+            "password. Classes held while they were away are not theirs.",
+        )
     flash(f"{student.name} is a student again. Classes held while they were away are not theirs.", 'success')
     return redirect(url_for('students.view', id=student.id))

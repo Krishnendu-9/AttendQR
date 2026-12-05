@@ -11,6 +11,7 @@ that is stored with the attendance it produced (unique in the database), and
 the device cookie of the phone that scanned; the campus network is checked
 again when attendance is confirmed.
 """
+
 import base64
 import io
 import re
@@ -42,6 +43,7 @@ DEVICE_TAKEN_MESSAGE = (
 
 
 # ── Tokens and URLs ──────────────────────────────────────────
+
 
 def _serializer():
     return URLSafeTimedSerializer(current_app.config['SECRET_KEY'], salt=QR_TOKEN_SALT)
@@ -95,6 +97,7 @@ def qr_data_uri(text):
 
 # ── Scan grants ──────────────────────────────────────────────
 
+
 def grant_scan(class_session_id, device_id, scan_ip=None):
     """Store a scan grant for the phone whose device cookie is `device_id`."""
     grant = {
@@ -123,10 +126,13 @@ def current_scan_grant():
     device = grant.get('device')
     expires = grant.get('expires')
     valid = (
-        isinstance(grant_id, str) and _GRANT_ID_PATTERN.fullmatch(grant_id)
+        isinstance(grant_id, str)
+        and _GRANT_ID_PATTERN.fullmatch(grant_id)
         and isinstance(grant.get('session_id'), int)
-        and isinstance(device, str) and _DEVICE_ID_PATTERN.fullmatch(device)
-        and isinstance(expires, int) and expires >= time.time()
+        and isinstance(device, str)
+        and _DEVICE_ID_PATTERN.fullmatch(device)
+        and isinstance(expires, int)
+        and expires >= time.time()
     )
     if not valid:
         session.pop(SCAN_GRANT_KEY, None)
@@ -139,6 +145,7 @@ def clear_scan_grant():
 
 
 # ── Devices ──────────────────────────────────────────────────
+
 
 def read_device_cookie():
     value = request.cookies.get(DEVICE_COOKIE, '')

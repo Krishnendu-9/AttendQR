@@ -1,4 +1,5 @@
 """Students moved to another class stay in the old class's reports for the sessions they were in it for."""
+
 import io
 
 import openpyxl

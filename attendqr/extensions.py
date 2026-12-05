@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 class Base(DeclarativeBase):
     """The base of every model: typed SQLAlchemy 2.0 declarative mapping (Mapped[...] columns)."""
+
     if TYPE_CHECKING:
         query: ClassVar[Query]  # added by Flask-SQLAlchemy
 

@@ -5,6 +5,7 @@ Revises: 0012_spot_check
 Create Date: 2026-11-14
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -33,8 +34,9 @@ def upgrade():
         batch.add_column(sa.Column('attendance_locked_at', sa.DateTime(), nullable=True))
         batch.add_column(sa.Column('attendance_locked_by_user_id', sa.Integer(), nullable=True))
     with op.batch_alter_table('semester') as batch:
-        batch.create_foreign_key('fk_semester_locked_by_user', 'user_account', ['attendance_locked_by_user_id'],
-                                 ['id'], ondelete='SET NULL')
+        batch.create_foreign_key(
+            'fk_semester_locked_by_user', 'user_account', ['attendance_locked_by_user_id'], ['id'], ondelete='SET NULL'
+        )
 
 
 def downgrade():

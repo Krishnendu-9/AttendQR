@@ -11,6 +11,7 @@ They need the browser test tools, which a plain `pytest` run leaves out (marker 
     python -m playwright install chromium
     python -m pytest -m browser tests/browser
 """
+
 import re
 import threading
 
@@ -44,18 +45,20 @@ DEMO_DATES = {}
 def live_server(tmp_path_factory):
     """The app served by Werkzeug in a thread, on a free local port, with the demo college."""
     folder = tmp_path_factory.mktemp('browser')
-    app = create_app({
-        'SECRET_KEY': 'browser-tests-secret-key-not-for-real-use',
-        'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(folder / 'demo.db').as_posix()}",
-        'DEFAULT_PRINCIPAL_EMAIL': PRINCIPAL,
-        'DEFAULT_PRINCIPAL_PASSWORD': 'Initial123',
-        'INITIAL_PRINCIPAL_PASSWORD_FILE': str(folder / 'initial_principal_password'),
-        'ALLOWED_STAFF_DOMAINS': ['@college.example'],
-        # The browser connects from 127.0.0.1, which the default (private ranges) leaves out.
-        'SCAN_ALLOWED_NETWORKS': '127.0.0.0/8',
-        'TOTP_REQUIRED_ROLES': (),
-        'ACCESS_LOG': False,
-    })
+    app = create_app(
+        {
+            'SECRET_KEY': 'browser-tests-secret-key-not-for-real-use',
+            'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(folder / 'demo.db').as_posix()}",
+            'DEFAULT_PRINCIPAL_EMAIL': PRINCIPAL,
+            'DEFAULT_PRINCIPAL_PASSWORD': 'Initial123',
+            'INITIAL_PRINCIPAL_PASSWORD_FILE': str(folder / 'initial_principal_password'),
+            'ALLOWED_STAFF_DOMAINS': ['@college.example'],
+            # The browser connects from 127.0.0.1, which the default (private ranges) leaves out.
+            'SCAN_ALLOWED_NETWORKS': '127.0.0.0/8',
+            'TOTP_REQUIRED_ROLES': (),
+            'ACCESS_LOG': False,
+        }
+    )
     with app.app_context():
         seed_demo(DEFAULT_DEMO_PASSWORD, weeks=1)
         # The demo cancels a class on its next date, 1 to 7 days ahead: this week or the next.
@@ -147,6 +150,7 @@ def test_a_scan_link_with_a_bad_code_shows_a_clear_page(live_server, browser):
 
 # ── Accessibility ────────────────────────────────────────────
 
+
 def serious_violations(page: Page):
     """axe-core's findings on the page that are serious or critical, as readable lines."""
     results = Axe().run(page)
@@ -183,7 +187,9 @@ PAGES = [
 
 
 @pytest.mark.parametrize('theme', ['light', 'dark'])
-@pytest.mark.parametrize(('username', 'path'), PAGES, ids=[f"{u.split('@')[0] if u else 'anyone'}{p}" for u, p in PAGES])
+@pytest.mark.parametrize(
+    ('username', 'path'), PAGES, ids=[f"{u.split('@')[0] if u else 'anyone'}{p}" for u, p in PAGES]
+)
 def test_pages_have_no_serious_accessibility_problems(live_server, browser, username, path, theme):
     context = browser.new_context(color_scheme=theme)
     page = context.new_page()

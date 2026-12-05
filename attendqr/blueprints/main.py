@@ -36,8 +36,12 @@ def render_student_dashboard():
         abort(403)
     summary = build_student_attendance_summary(current_user.student)
     today = local_now().date()
-    return render_template('student_dashboard.html', student=current_user.student, summary=summary,
-                           today_classes=occurrences(today, today, student=current_user.student))
+    return render_template(
+        'student_dashboard.html',
+        student=current_user.student,
+        summary=summary,
+        today_classes=occurrences(today, today, student=current_user.student),
+    )
 
 
 def routine_overview():
@@ -57,7 +61,8 @@ def routine_overview():
     return {
         'show_today_classes': teacher is not None,
         'today_classes': [o for o in week if o.day == today and any(t.id == teacher.id for t in o.teachers)]
-        if teacher is not None else [],
+        if teacher is not None
+        else [],
         'not_recorded_today': [o for o in week if o.day == today and o.status == NOT_RECORDED],
         'not_recorded_week': [o for o in week if o.status == NOT_RECORDED],
         'routine_week_from': week_from,
@@ -94,17 +99,20 @@ def dashboard():
         .all()
     )
     counts = attendance_counts([s.id for s in recent_sessions])
-    recent_rows = [{
-        'id': s.id,
-        'name': session_display_name(s),
-        'department': s.subject.department.display_name if s.subject and s.subject.department else '',
-        'semester': s.subject.semester.name if s.subject and s.subject.semester else '',
-        'teacher': s.teacher.name if s.teacher else 'Unassigned',
-        'created_at': s.created_at,
-        'expires_at': s.expires_at,
-        'is_active': s.is_live(now),
-        'attendance_count': counts.get(s.id, 0),
-    } for s in recent_sessions]
+    recent_rows = [
+        {
+            'id': s.id,
+            'name': session_display_name(s),
+            'department': s.subject.department.display_name if s.subject and s.subject.department else '',
+            'semester': s.subject.semester.name if s.subject and s.subject.semester else '',
+            'teacher': s.teacher.name if s.teacher else 'Unassigned',
+            'created_at': s.created_at,
+            'expires_at': s.expires_at,
+            'is_active': s.is_live(now),
+            'attendance_count': counts.get(s.id, 0),
+        }
+        for s in recent_sessions
+    ]
 
     if is_principal():
         principals = User.query.filter_by(role='principal').count()
@@ -127,7 +135,9 @@ def dashboard():
         recent_sessions=recent_rows,
         recent_account_logs=visible_activity_logs_query().order_by(ActivityLog.created_at.desc()).limit(3).all(),
         accounts=accounts,
-        allowed_kinds=allowed_kinds, can_undo=can_undo, may_run=may_run,
+        allowed_kinds=allowed_kinds,
+        can_undo=can_undo,
+        may_run=may_run,
         **routine_overview(),
     )
 

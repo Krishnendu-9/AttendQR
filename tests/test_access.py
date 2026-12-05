@@ -1,4 +1,5 @@
 """Role-based access (ported from the old smoke test) and account management rules."""
+
 import html
 import io
 
@@ -18,22 +19,71 @@ def test_protected_page_redirects_to_login_with_next(app):
 
 def test_login_redirects_to_requested_page(app, data):
     client = app.test_client()
-    response = post(client, '/login?next=%2Faccounts', {'username': data.principal, 'password': PASSWORD, 'next': '/accounts'})
+    response = post(
+        client, '/login?next=%2Faccounts', {'username': data.principal, 'password': PASSWORD, 'next': '/accounts'}
+    )
     assert response.status_code == 302
     assert response.headers['Location'].endswith('/accounts')
 
 
-@pytest.mark.parametrize('who, pages', [
-    ('principal', {'/': 200, '/account': 200, '/students': 200, '/students/import-template': 200,
-                   '/accounts': 200, '/sessions': 200, '/reports': 200, '/departments': 200,
-                   '/semesters': 200, '/subjects': 200, '/teachers': 200}),
-    ('hod', {'/': 200, '/students': 200, '/accounts': 200, '/sessions': 200, '/reports': 200,
-             '/departments': 200, '/teachers': 200}),
-    ('teacher', {'/': 200, '/students': 200, '/sessions': 200, '/reports': 200, '/subjects': 200,
-                 '/accounts': 403, '/departments': 403, '/teachers': 403}),
-    ('student', {'/': 200, '/student/attendance': 200, '/account': 200, '/students': 403,
-                 '/sessions': 403, '/reports': 403, '/subjects': 403}),
-])
+@pytest.mark.parametrize(
+    'who, pages',
+    [
+        (
+            'principal',
+            {
+                '/': 200,
+                '/account': 200,
+                '/students': 200,
+                '/students/import-template': 200,
+                '/accounts': 200,
+                '/sessions': 200,
+                '/reports': 200,
+                '/departments': 200,
+                '/semesters': 200,
+                '/subjects': 200,
+                '/teachers': 200,
+            },
+        ),
+        (
+            'hod',
+            {
+                '/': 200,
+                '/students': 200,
+                '/accounts': 200,
+                '/sessions': 200,
+                '/reports': 200,
+                '/departments': 200,
+                '/teachers': 200,
+            },
+        ),
+        (
+            'teacher',
+            {
+                '/': 200,
+                '/students': 200,
+                '/sessions': 200,
+                '/reports': 200,
+                '/subjects': 200,
+                '/accounts': 403,
+                '/departments': 403,
+                '/teachers': 403,
+            },
+        ),
+        (
+            'student',
+            {
+                '/': 200,
+                '/student/attendance': 200,
+                '/account': 200,
+                '/students': 403,
+                '/sessions': 403,
+                '/reports': 403,
+                '/subjects': 403,
+            },
+        ),
+    ],
+)
 def test_page_access_by_role(data, client_for, who, pages):
     client = client_for(getattr(data, who))
     for path, expected in pages.items():
@@ -60,10 +110,17 @@ def test_unknown_role_fails_closed(data, client_for):
 
 def test_student_accounts_cannot_be_created_or_deleted_from_accounts(data, client_for):
     client = client_for(data.principal)
-    response = post(client, '/accounts', {
-        'username': 'blocked@gmail.com', 'role': 'student',
-        'password': 'Bright7Lamp', 'confirm_password': 'Bright7Lamp',
-    }, follow_redirects=True)
+    response = post(
+        client,
+        '/accounts',
+        {
+            'username': 'blocked@gmail.com',
+            'role': 'student',
+            'password': 'Bright7Lamp',
+            'confirm_password': 'Bright7Lamp',
+        },
+        follow_redirects=True,
+    )
     assert 'Invalid role selected' in response.get_data(as_text=True)
 
     student_account = User.query.filter_by(username=data.student).one()
@@ -79,10 +136,17 @@ def test_hod_only_offers_teacher_accounts(data, client_for):
 
 def test_principal_account_rules(data, client_for):
     client = client_for(data.principal)
-    response = post(client, '/accounts', {
-        'username': 'second.principal@gmail.com', 'role': 'principal',
-        'password': 'Bright7Lamp', 'confirm_password': 'Bright7Lamp',
-    }, follow_redirects=True)
+    response = post(
+        client,
+        '/accounts',
+        {
+            'username': 'second.principal@gmail.com',
+            'role': 'principal',
+            'password': 'Bright7Lamp',
+            'confirm_password': 'Bright7Lamp',
+        },
+        follow_redirects=True,
+    )
     assert "Principal account 'second.principal@gmail.com' added" in html.unescape(response.get_data(as_text=True))
 
     me = User.query.filter_by(username=data.principal).one()
@@ -95,10 +159,19 @@ def test_principal_account_rules(data, client_for):
 
 def test_creating_teacher_account_creates_linked_profile(data, client_for):
     client = client_for(data.principal)
-    response = post(client, '/accounts', {
-        'username': 'new.teacher@gmail.com', 'role': 'teacher', 'teacher_name': 'New Teacher',
-        'department_id': data.mca_id, 'password': 'Bright7Lamp', 'confirm_password': 'Bright7Lamp',
-    }, follow_redirects=True)
+    response = post(
+        client,
+        '/accounts',
+        {
+            'username': 'new.teacher@gmail.com',
+            'role': 'teacher',
+            'teacher_name': 'New Teacher',
+            'department_id': data.mca_id,
+            'password': 'Bright7Lamp',
+            'confirm_password': 'Bright7Lamp',
+        },
+        follow_redirects=True,
+    )
     assert 'Teacher account' in response.get_data(as_text=True)
     profile = Teacher.query.filter_by(email='new.teacher@gmail.com').one()
     account = User.query.filter_by(username='new.teacher@gmail.com').one()
@@ -108,10 +181,17 @@ def test_creating_teacher_account_creates_linked_profile(data, client_for):
 
 def test_account_creation_enforces_password_policy(data, client_for):
     client = client_for(data.principal)
-    response = post(client, '/accounts', {
-        'username': 'weak@gmail.com', 'role': 'principal',
-        'password': 'abcdefgh', 'confirm_password': 'abcdefgh',
-    }, follow_redirects=True)
+    response = post(
+        client,
+        '/accounts',
+        {
+            'username': 'weak@gmail.com',
+            'role': 'principal',
+            'password': 'abcdefgh',
+            'confirm_password': 'abcdefgh',
+        },
+        follow_redirects=True,
+    )
     assert 'at least one letter and one number' in response.get_data(as_text=True)
     assert not User.query.filter_by(username='weak@gmail.com').first()
 
@@ -130,9 +210,15 @@ def test_teachers_page_has_no_creation_controls(data, client_for):
 def test_teacher_import_is_scoped_to_own_department(data, client_for):
     client = client_for(data.teacher)
     csv_data = "name,roll_no,email,semester\nSmoke Student,MCA900,smoke@example.com,Semester 1\n"
-    response = post(client, '/students/import', {
-        'student_file': (io.BytesIO(csv_data.encode()), 'students.csv'),
-    }, content_type='multipart/form-data', follow_redirects=True)
+    response = post(
+        client,
+        '/students/import',
+        {
+            'student_file': (io.BytesIO(csv_data.encode()), 'students.csv'),
+        },
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
     assert 'Imported 1 student profile' in response.get_data(as_text=True)
     student = Student.query.filter_by(email='smoke@example.com').one()
     assert student.department_id == data.mca_id
@@ -149,8 +235,13 @@ def test_students_list_is_paginated_and_filtered(app, data, client_for):
 
 
 def test_hod_cannot_see_other_department_students(data, client_for):
-    other_student = Student(name='Outsider', roll_no='X1', email='x1@example.com',
-                            department_id=data.other_id, semester_id=data.other_sem_id)
+    other_student = Student(
+        name='Outsider',
+        roll_no='X1',
+        email='x1@example.com',
+        department_id=data.other_id,
+        semester_id=data.other_sem_id,
+    )
     db.session.add(other_student)
     db.session.commit()
     client = client_for(data.hod)
@@ -163,10 +254,19 @@ def test_without_staff_domains_no_staff_account_can_be_created(app, data, client
     client = client_for(data.principal)
     page = client.get('/accounts').get_data(as_text=True)
     assert 'cannot be created until the server administrator sets' in page
-    response = post(client, '/accounts', {
-        'username': 'new.teacher@college.example', 'role': 'teacher', 'teacher_name': 'New Teacher',
-        'department_id': data.mca_id, 'password': 'Passw0rd!x', 'confirm_password': 'Passw0rd!x',
-    }, follow_redirects=True)
+    response = post(
+        client,
+        '/accounts',
+        {
+            'username': 'new.teacher@college.example',
+            'role': 'teacher',
+            'teacher_name': 'New Teacher',
+            'department_id': data.mca_id,
+            'password': 'Passw0rd!x',
+            'confirm_password': 'Passw0rd!x',
+        },
+        follow_redirects=True,
+    )
     assert 'must set ALLOWED_STAFF_DOMAINS' in response.get_data(as_text=True)
     assert not User.query.filter_by(username='new.teacher@college.example').first()
 
@@ -188,7 +288,9 @@ def test_malformed_staff_domain_stops_the_app_and_public_ones_warn(tmp_path, cap
     from attendqr import create_app
 
     settings = {
-        'TESTING': True, 'SECRET_KEY': 'x' * 32, 'AUTO_MIGRATE': False,
+        'TESTING': True,
+        'SECRET_KEY': 'x' * 32,
+        'AUTO_MIGRATE': False,
         'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'domains.db').as_posix()}",
     }
     with pytest.raises(ValueError, match='ALLOWED_STAFF_DOMAINS has an invalid entry'):
@@ -200,14 +302,21 @@ def test_malformed_staff_domain_stops_the_app_and_public_ones_warn(tmp_path, cap
 
 # ── Accounts that lost their scope ───────────────────────────
 
+
 def test_teacher_account_without_a_profile_sees_nothing(app, data, client_for):
     # A special class in another department with no teacher: `teacher_id IS NULL`.
     special = Subject(name='Special class', is_special=True, department_id=data.other_id, semester_id=data.other_sem_id)
     db.session.add(special)
     db.session.flush()
     now = utc_now()
-    orphan = ClassSession(subject_id=special.id, teacher_id=None, special_title='Hidden Workshop',
-                          created_at=now, expires_at=now, is_active=True)
+    orphan = ClassSession(
+        subject_id=special.id,
+        teacher_id=None,
+        special_title='Hidden Workshop',
+        created_at=now,
+        expires_at=now,
+        is_active=True,
+    )
     db.session.add(orphan)
     make_account('ghost@college.example', 'teacher', department_id=data.mca_id)
     db.session.commit()
@@ -218,10 +327,17 @@ def test_teacher_account_without_a_profile_sees_nothing(app, data, client_for):
     assert client.get(f'/sessions?session_id={orphan.id}').status_code == 403
     assert client.get(f'/api/sessions/{orphan.id}/attendance').status_code == 403
     assert client.get(f'/api/departments/{data.mca_id}/teachers').status_code == 403
-    response = post(client, '/sessions', {
-        'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
-        'subject_id': data.subject_id, 'duration': 30,
-    })
+    response = post(
+        client,
+        '/sessions',
+        {
+            'class_mode': 'regular',
+            'department_id': data.mca_id,
+            'semester_id': data.sem1_id,
+            'subject_id': data.subject_id,
+            'duration': 30,
+        },
+    )
     assert response.status_code == 403
     assert ClassSession.query.count() == 1
 

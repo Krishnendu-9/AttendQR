@@ -74,6 +74,9 @@ jobs:
     - name: Lint
       run: ruff check --output-format=github .
 
+    - name: Check formatting
+      run: ruff format --check .
+
     - name: Type check
       env:
         PYRIGHT_PYTHON_IGNORE_WARNINGS: "1"

@@ -5,6 +5,7 @@ Revises: 0013_audit_chain_and_lock
 Create Date: 2026-11-14
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

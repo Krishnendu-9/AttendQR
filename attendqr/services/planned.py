@@ -7,6 +7,7 @@ the held share: held / (held + not recorded). Cancelled classes are planned but 
 Nothing here touches attendance percentages: a class that was never recorded counts for
 nobody (services/occurrences.py).
 """
+
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -60,6 +61,7 @@ def summarise(found):
 
     def order(tally):
         return (tally.held_rate if tally.held_rate is not None else 101, tally.label.lower())
+
     return overall, sorted(subjects.values(), key=order), sorted(teachers.values(), key=order)
 
 
@@ -72,12 +74,21 @@ def export_rows(found):
             note = f"{o.change.kind_label}: {o.change.reason}"
         elif o.holiday is not None:
             note = f"Holiday: {o.holiday.title}"
-        data.append([
-            o.day.strftime('%d-%m-%Y'), o.day.strftime('%a'), clock(o.start_time), clock(o.end_time),
-            f"{o.semester.department.display_name} {o.semester.name}", subject_label(o),
-            o.group.name if o.group else 'Whole class', ', '.join(t.name for t in o.teachers),
-            o.room or '', o.status_label, note,
-        ])
+        data.append(
+            [
+                o.day.strftime('%d-%m-%Y'),
+                o.day.strftime('%a'),
+                clock(o.start_time),
+                clock(o.end_time),
+                f"{o.semester.department.display_name} {o.semester.name}",
+                subject_label(o),
+                o.group.name if o.group else 'Whole class',
+                ', '.join(t.name for t in o.teachers),
+                o.room or '',
+                o.status_label,
+                note,
+            ]
+        )
     return headers, data
 
 
@@ -86,4 +97,3 @@ def by_day(found):
     for occurrence in found:
         days[occurrence.day].append(occurrence)
     return sorted(days.items())
-

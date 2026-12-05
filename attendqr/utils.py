@@ -5,6 +5,7 @@ and naive values compare the same way on every database). Only display and
 calendar dates use the college's time zone: the Settings page's choice, which starts
 from the TIMEZONE environment variable.
 """
+
 import re
 from datetime import UTC, datetime, time
 from functools import lru_cache
@@ -32,6 +33,7 @@ def local_zone():
         return _zone(DEFAULT_TIMEZONE)
     # Imported here: services.settings imports the models, which import this module.
     from .services.settings import get_setting
+
     return _zone(get_setting('timezone') or DEFAULT_TIMEZONE)
 
 
@@ -110,7 +112,7 @@ def parse_int_value(value):
 
 
 # Counts from a million up are shortened: (size, suffix), largest first.
-_COMPACT_UNITS = ((10 ** 12, 'T'), (10 ** 9, 'B'), (10 ** 6, 'M'))
+_COMPACT_UNITS = ((10**12, 'T'), (10**9, 'B'), (10**6, 'M'))
 
 
 def full_number(value):
@@ -128,7 +130,7 @@ def compact_number(value):
     if not isinstance(value, int) or isinstance(value, bool):
         return value
     size = abs(value)
-    if size < 10 ** 6:
+    if size < 10**6:
         return f"{value:,}"
     sign = '-' if value < 0 else ''
     unit, suffix = next((u, s) for u, s in _COMPACT_UNITS if size >= u)

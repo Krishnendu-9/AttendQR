@@ -1,4 +1,5 @@
 """Deleting a QR session, which erases its attendance records."""
+
 from attendqr.extensions import db
 from attendqr.models import ActivityLog, Attendance, ClassSession
 from conftest import add_session, post

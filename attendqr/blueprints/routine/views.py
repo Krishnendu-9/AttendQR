@@ -1,4 +1,5 @@
 """Dated classes to look at: a teacher's own routine and a class's week."""
+
 from datetime import timedelta
 
 from flask import abort, render_template, request
@@ -37,6 +38,7 @@ from .common import (
 
 # ── Dated classes: my routine, a class's week, starting sessions, changes ──
 
+
 def _week(value):
     """The first day of the week holding ?week=YYYY-MM-DD, or this week."""
     try:
@@ -70,11 +72,20 @@ def mine():
             abort(403)
         found = occurrences(start, end, teacher_id=teacher.id)
         department_id = teacher.department_id
-    return render_template('routine_mine.html', found=found, start=start, end=end, today=local_now().date(),
-                           grid=week_grid(found, department_id, _week_days(found)),
-                           previous_week=start - timedelta(days=7), next_week=start + timedelta(days=7),
-                           allowed_kinds=allowed_kinds, can_undo=can_undo, may_run=may_run,
-                           show_class=user_role() in ('teacher', 'hod'))
+    return render_template(
+        'routine_mine.html',
+        found=found,
+        start=start,
+        end=end,
+        today=local_now().date(),
+        grid=week_grid(found, department_id, _week_days(found)),
+        previous_week=start - timedelta(days=7),
+        next_week=start + timedelta(days=7),
+        allowed_kinds=allowed_kinds,
+        can_undo=can_undo,
+        may_run=may_run,
+        show_class=user_role() in ('teacher', 'hod'),
+    )
 
 
 @bp.route('/routine/class/<int:semester_id>/week')
@@ -87,10 +98,19 @@ def class_week(semester_id):
     end = start + timedelta(days=6)
     found = occurrences(start, end, semester_ids=[semester.id])
     return render_template(
-        'routine_week.html', semester=semester, class_label=class_name(semester), found=found,
-        start=start, end=end, today=local_now().date(),
-        previous_week=start - timedelta(days=7), next_week=start + timedelta(days=7),
-        allowed_kinds=allowed_kinds, can_undo=can_undo, may_run=may_run, is_manager=is_manager_of(semester),
+        'routine_week.html',
+        semester=semester,
+        class_label=class_name(semester),
+        found=found,
+        start=start,
+        end=end,
+        today=local_now().date(),
+        previous_week=start - timedelta(days=7),
+        next_week=start + timedelta(days=7),
+        allowed_kinds=allowed_kinds,
+        can_undo=can_undo,
+        may_run=may_run,
+        is_manager=is_manager_of(semester),
         subjects=[s for s in Subject.query.filter_by(semester_id=semester.id) if not s.is_special],
         groups=class_groups(semester.id),
         teachers=Teacher.query.filter_by(department_id=semester.department_id).order_by(Teacher.name).all(),

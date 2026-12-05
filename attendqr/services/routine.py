@@ -10,6 +10,7 @@
   weeks begin on the "First day of the week" setting.
 - **Clash checks** run when an entry is saved and again when a draft is published.
 """
+
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -53,7 +54,7 @@ def minutes(value):
 
 
 def clock(value):
-    """"10:50" for a time (24-hour, as the time inputs use)."""
+    """ "10:50" for a time (24-hour, as the time inputs use)."""
     return value.strftime('%H:%M') if value else ''
 
 
@@ -80,10 +81,12 @@ def parse_day(value):
 
 # ── Bell schedules ───────────────────────────────────────────
 
+
 def visible_schedules(department_id):
     """The institution's schedules, then the department's own (or every department's for None and all=True)."""
-    query = BellSchedule.query.filter(or_(BellSchedule.department_id.is_(None),
-                                          BellSchedule.department_id == department_id))
+    query = BellSchedule.query.filter(
+        or_(BellSchedule.department_id.is_(None), BellSchedule.department_id == department_id)
+    )
     return sorted(query.all(), key=lambda s: (s.department_id is not None, s.name.lower()))
 
 
@@ -92,8 +95,10 @@ def schedule_for_day(department_id, weekday):
     rows = (
         db.session.query(BellSchedule)
         .join(BellScheduleDay, BellScheduleDay.schedule_id == BellSchedule.id)
-        .filter(BellScheduleDay.weekday == weekday,
-                or_(BellSchedule.department_id.is_(None), BellSchedule.department_id == department_id))
+        .filter(
+            BellScheduleDay.weekday == weekday,
+            or_(BellSchedule.department_id.is_(None), BellSchedule.department_id == department_id),
+        )
         .all()
     )
     own = [s for s in rows if s.department_id is not None]
@@ -132,8 +137,10 @@ def parse_periods(labels, starts, ends, breaks):
     periods.sort(key=lambda p: p[1])
     for before, after in pairwise(periods):
         if after[1] < before[2]:
-            raise RoutineError(f"{before[0]} ({clock(before[1])}-{clock(before[2])}) overlaps {after[0]} "
-                               f"({clock(after[1])}-{clock(after[2])}).")
+            raise RoutineError(
+                f"{before[0]} ({clock(before[1])}-{clock(before[2])}) overlaps {after[0]} "
+                f"({clock(after[1])}-{clock(after[2])})."
+            )
     return periods
 
 
@@ -143,16 +150,20 @@ def save_schedule(schedule, name, periods, weekdays):
     if not name:
         raise RoutineError("Give the schedule a name, such as Weekday or Saturday half-day.")
     schedule.name = name[:60]
-    schedule.periods = [BellPeriod(position=i + 1, label=label, start_time=start, end_time=end, is_break=is_break)
-                        for i, (label, start, end, is_break) in enumerate(periods)]
+    schedule.periods = [
+        BellPeriod(position=i + 1, label=label, start_time=start, end_time=end, is_break=is_break)
+        for i, (label, start, end, is_break) in enumerate(periods)
+    ]
     db.session.flush()
     same_scope = BellSchedule.query.filter(
         BellSchedule.id != schedule.id,
-        BellSchedule.department_id.is_(None) if schedule.department_id is None
+        BellSchedule.department_id.is_(None)
+        if schedule.department_id is None
         else BellSchedule.department_id == schedule.department_id,
     ).with_entities(BellSchedule.id)
-    BellScheduleDay.query.filter(BellScheduleDay.schedule_id.in_(same_scope),
-                                 BellScheduleDay.weekday.in_(sorted(weekdays))).delete(synchronize_session=False)
+    BellScheduleDay.query.filter(
+        BellScheduleDay.schedule_id.in_(same_scope), BellScheduleDay.weekday.in_(sorted(weekdays))
+    ).delete(synchronize_session=False)
     schedule.days = [BellScheduleDay(weekday=day) for day in sorted(weekdays)]
 
 
@@ -177,10 +188,15 @@ def new_holiday(title, start_text, end_text, department_id):
 
 def holidays_between(department_id, start, end):
     """Holidays for everyone and for the department that touch start..end."""
-    return Holiday.query.filter(
-        or_(Holiday.department_id.is_(None), Holiday.department_id == department_id),
-        Holiday.start_date <= end, Holiday.end_date >= start,
-    ).order_by(Holiday.start_date).all()
+    return (
+        Holiday.query.filter(
+            or_(Holiday.department_id.is_(None), Holiday.department_id == department_id),
+            Holiday.start_date <= end,
+            Holiday.end_date >= start,
+        )
+        .order_by(Holiday.start_date)
+        .all()
+    )
 
 
 def holiday_on(holidays, day):
@@ -188,6 +204,7 @@ def holiday_on(holidays, day):
 
 
 # ── Week numbers ─────────────────────────────────────────────
+
 
 def week_start(day):
     return day - timedelta(days=(day.weekday() - get_setting('week_starts_on')) % 7)
@@ -204,14 +221,18 @@ def runs_in_week(pattern, number):
 
 # ── Versions ─────────────────────────────────────────────────
 
+
 def class_name(semester):
     return f"{semester.department.display_name} - {semester.name}"
 
 
 def published_versions(semester_id):
     """Newest first."""
-    return (Timetable.query.filter_by(semester_id=semester_id, status=Timetable.PUBLISHED)
-            .order_by(Timetable.effective_from.desc()).all())
+    return (
+        Timetable.query.filter_by(semester_id=semester_id, status=Timetable.PUBLISHED)
+        .order_by(Timetable.effective_from.desc())
+        .all()
+    )
 
 
 def draft_for(semester_id):
@@ -221,20 +242,34 @@ def draft_for(semester_id):
 def version_on(semester_id, day):
     """The published version in force on `day`, if any."""
     return Timetable.query.filter(
-        Timetable.semester_id == semester_id, Timetable.status == Timetable.PUBLISHED,
+        Timetable.semester_id == semester_id,
+        Timetable.status == Timetable.PUBLISHED,
         Timetable.effective_from <= day,
         or_(Timetable.effective_to.is_(None), Timetable.effective_to >= day),
     ).first()
 
 
-def copy_entry(entry, timetable, subject: Subject | EllipsisType | None = ...,
-               group: ClassGroup | EllipsisType | None = ..., teachers=None):
+def copy_entry(
+    entry,
+    timetable,
+    subject: Subject | EllipsisType | None = ...,
+    group: ClassGroup | EllipsisType | None = ...,
+    teachers=None,
+):
     """A copy of `entry` in `timetable`; subject, group and teachers can be replaced (None clears them)."""
     copied = TimetableEntry(
-        timetable=timetable, weekday=entry.weekday, start_time=entry.start_time, end_time=entry.end_time,
-        subject=entry.subject if subject is ... else subject, title=entry.title,
-        group=entry.group if group is ... else group, room=entry.room, week_pattern=entry.week_pattern,
-        valid_from=entry.valid_from, valid_to=entry.valid_to, note=entry.note,
+        timetable=timetable,
+        weekday=entry.weekday,
+        start_time=entry.start_time,
+        end_time=entry.end_time,
+        subject=entry.subject if subject is ... else subject,
+        title=entry.title,
+        group=entry.group if group is ... else group,
+        room=entry.room,
+        week_pattern=entry.week_pattern,
+        valid_from=entry.valid_from,
+        valid_to=entry.valid_to,
+        note=entry.note,
     )
     db.session.add(copied)  # before loading the teachers, which flushes
     copied.teachers = list(entry.teachers if teachers is None else teachers)
@@ -246,8 +281,13 @@ def start_draft(semester, user):
     draft = draft_for(semester.id)
     if draft:
         return draft, False
-    draft = Timetable(department_id=semester.department_id, semester_id=semester.id, status=Timetable.DRAFT,
-                      created_by_user_id=user.id, created_at=utc_now())
+    draft = Timetable(
+        department_id=semester.department_id,
+        semester_id=semester.id,
+        status=Timetable.DRAFT,
+        created_by_user_id=user.id,
+        created_at=utc_now(),
+    )
     db.session.add(draft)
     latest = (published_versions(semester.id) or [None])[0]
     if latest:
@@ -267,8 +307,10 @@ def publish(draft, effective_from, user):
         problems.append("The draft has no classes yet.")
     unassigned = [e for e in draft.entries if e.is_unassigned]
     if unassigned:
-        problems.append(f"{len(unassigned)} class(es) have no subject or title yet (copied from another class). "
-                        "Assign or delete them first.")
+        problems.append(
+            f"{len(unassigned)} class(es) have no subject or title yet (copied from another class). "
+            "Assign or delete them first."
+        )
     previous = (published_versions(draft.semester_id) or [None])[0]
     if previous and effective_from <= previous.effective_from:
         problems.append(f"The new routine must start after the current one ({previous.effective_from:%d %b %Y}).")
@@ -276,8 +318,10 @@ def publish(draft, effective_from, user):
         # It would end the current version in the past and rewrite weeks that already happened:
         # classes held under the old routine would show as not recorded. The first routine may
         # start in the past, since no earlier routine is replaced.
-        problems.append("A new version of a published routine cannot start in the past: weeks already "
-                        "taught keep the routine they had. Choose today or a later date.")
+        problems.append(
+            "A new version of a published routine cannot start in the past: weeks already "
+            "taught keep the routine they had. Choose today or a later date."
+        )
     # Checked with its real first week, so odd and even weeks line up with other classes' routines.
     # On failure the caller rolls back, so this never sticks.
     draft.effective_from = effective_from
@@ -299,6 +343,7 @@ def publish(draft, effective_from, user):
 
 # ── Entries ──────────────────────────────────────────────────
 
+
 @dataclass
 class EntryValues:
     weekday: int
@@ -316,9 +361,20 @@ class EntryValues:
 
 
 def entry_values_of(entry):
-    return EntryValues(entry.weekday, entry.start_time, entry.end_time, entry.subject, entry.title, entry.group,
-                       list(entry.teachers), entry.room, entry.week_pattern, entry.valid_from, entry.valid_to,
-                       entry.note)
+    return EntryValues(
+        entry.weekday,
+        entry.start_time,
+        entry.end_time,
+        entry.subject,
+        entry.title,
+        entry.group,
+        list(entry.teachers),
+        entry.room,
+        entry.week_pattern,
+        entry.valid_from,
+        entry.valid_to,
+        entry.note,
+    )
 
 
 def entry_label(subject, title, group):
@@ -327,15 +383,17 @@ def entry_label(subject, title, group):
 
 
 def describe_entry(entry, with_class=False):
-    text = (f"{WEEKDAYS[entry.weekday][:3]} {clock(entry.start_time)}-{clock(entry.end_time)} "
-            f"{entry_label(entry.subject, entry.title, entry.group)}")
+    text = (
+        f"{WEEKDAYS[entry.weekday][:3]} {clock(entry.start_time)}-{clock(entry.end_time)} "
+        f"{entry_label(entry.subject, entry.title, entry.group)}"
+    )
     if with_class:
         text += f" in {class_name(entry.timetable.semester)}"
     return text
 
 
 def entry_teachers_label(entry):
-    """"MG+SC" for the grid."""
+    """ "MG+SC" for the grid."""
     return '+'.join(teacher_short_name(t) for t in entry.teachers)
 
 
@@ -354,8 +412,7 @@ def parse_entry_form(form, timetable):
     subject_id = form.get('subject_id', type=int)
     if subject_id:
         subject = db.session.get(Subject, subject_id)
-        if (not subject or subject.semester_id != timetable.semester_id
-                or subject.is_special):
+        if not subject or subject.semester_id != timetable.semester_id or subject.is_special:
             raise RoutineError("Choose a subject of this class.")
     title = normalize_text(form.get('title')) or None
     if not subject and not title:
@@ -389,8 +446,20 @@ def parse_entry_form(form, timetable):
     note = normalize_text(form.get('note')) or None
     if note and len(note) > MAX_NOTE_LENGTH:
         raise RoutineError(f"Keep the note under {MAX_NOTE_LENGTH} characters.")
-    return EntryValues(weekday, start, end, subject, title if not subject else None, group, teachers, room, pattern,
-                       valid_from, valid_to, note)
+    return EntryValues(
+        weekday,
+        start,
+        end,
+        subject,
+        title if not subject else None,
+        group,
+        teachers,
+        room,
+        pattern,
+        valid_from,
+        valid_to,
+        note,
+    )
 
 
 def apply_entry(entry, values):
@@ -402,6 +471,7 @@ def apply_entry(entry, values):
 
 
 # ── Clash checks ─────────────────────────────────────────────
+
 
 def _times_overlap(a_start, a_end, b_start, b_end):
     return a_start < b_end and b_start < a_end
@@ -427,14 +497,14 @@ def _weeks_meet(pattern_a, first_a, pattern_b, first_b):
 def _active_versions_of_other_classes(timetable, today):
     """Published versions of other classes that run on or after today."""
     return Timetable.query.filter(
-        Timetable.status == Timetable.PUBLISHED, Timetable.semester_id != timetable.semester_id,
+        Timetable.status == Timetable.PUBLISHED,
+        Timetable.semester_id != timetable.semester_id,
         or_(Timetable.effective_to.is_(None), Timetable.effective_to >= today),
     ).all()
 
 
 def _shared_members(group_a, group_b):
-    members = db.session.query(ClassGroupMember.student_id).filter(
-        ClassGroupMember.left_at.is_(None))
+    members = db.session.query(ClassGroupMember.student_id).filter(ClassGroupMember.left_at.is_(None))
     a = {s for (s,) in members.filter(ClassGroupMember.group_id == group_a.id)}
     b = {s for (s,) in members.filter(ClassGroupMember.group_id == group_b.id)}
     return len(a & b)
@@ -456,8 +526,9 @@ def clashes(timetable, values, exclude_id=None, today=None):
         candidates += [(e, version.effective_from) for e in version.entries]
 
     for other, other_first in candidates:
-        if other.weekday != values.weekday or not _times_overlap(values.start, values.end, other.start_time,
-                                                                 other.end_time):
+        if other.weekday != values.weekday or not _times_overlap(
+            values.start, values.end, other.start_time, other.end_time
+        ):
             continue
         if not _dates_overlap(values.valid_from, values.valid_to, other.valid_from, other.valid_to):
             continue
@@ -479,12 +550,14 @@ def clashes(timetable, values, exclude_id=None, today=None):
         else:
             shared = _shared_members(values.group, other.group)
             if shared:
-                warnings.append(f"{shared} student(s) are in both {values.group.name} and {other.group.name}, "
-                                f"who has {where}.")
+                warnings.append(
+                    f"{shared} student(s) are in both {values.group.name} and {other.group.name}, who has {where}."
+                )
     return list(dict.fromkeys(errors)), list(dict.fromkeys(warnings))
 
 
 # ── Copying ──────────────────────────────────────────────────
+
 
 def copy_day(draft, from_day, to_day):
     """Copy one day's classes to another day. Returns (copied, skipped because they clash there)."""
@@ -514,8 +587,9 @@ def copy_from(draft, source):
         draft.entries.remove(entry)
     db.session.flush()
     same_class = source.semester_id == draft.semester_id
-    subjects = {(s.paper_code or '').upper(): s for s in Subject.query.filter_by(semester_id=draft.semester_id)
-                if s.paper_code}
+    subjects = {
+        (s.paper_code or '').upper(): s for s in Subject.query.filter_by(semester_id=draft.semester_id) if s.paper_code
+    }
     groups = {g.name.lower(): g for g in ClassGroup.query.filter_by(semester_id=draft.semester_id)}
     unassigned = 0
     for entry in source.entries:
@@ -536,6 +610,7 @@ def copy_from(draft, source):
 
 
 # ── The week grid ────────────────────────────────────────────
+
 
 def _lanes(items):
     """Side-by-side lanes for overlapping items (start, end, payload): [(payload, lane, lanes)]."""
@@ -595,18 +670,34 @@ def week_grid(entries, department_id, days=None, keep_empty_days=False):
     for entry in entries:
         by_day[entry.weekday].append(entry)
     for day in days:
-        bands = [{'period': p, 'start': pct(p.start_time), 'length': round(pct(p.end_time) - pct(p.start_time), 3)}
-                 for p in periods[day]]
+        bands = [
+            {'period': p, 'start': pct(p.start_time), 'length': round(pct(p.end_time) - pct(p.start_time), 3)}
+            for p in periods[day]
+        ]
         placed = _lanes([(minutes(e.start_time), minutes(e.end_time), e) for e in by_day[day]])
-        blocks = [{'entry': entry, 'start': pct(entry.start_time),
-                   'length': round(pct(entry.end_time) - pct(entry.start_time), 3),
-                   'lane_start': round(lane / lanes * 100, 3), 'lane_size': round(100 / lanes, 3)}
-                  for entry, lane, lanes in placed]
-        rows.append({'weekday': day, 'name': WEEKDAYS[day], 'bands': bands,
-                     'lanes': max((lanes for _, _, lanes in placed), default=1),
-                     'blocks': sorted(blocks, key=lambda b: (b['start'], b['lane_start']))})
-    hours = [{'label': f"{(m // 60) % 12 or 12}{'am' if m < 720 else 'pm'}", 'at': round((m - first) / span * 100, 3)}
-             for m in range(-(-first // 60) * 60, last + 1, 60)]
+        blocks = [
+            {
+                'entry': entry,
+                'start': pct(entry.start_time),
+                'length': round(pct(entry.end_time) - pct(entry.start_time), 3),
+                'lane_start': round(lane / lanes * 100, 3),
+                'lane_size': round(100 / lanes, 3),
+            }
+            for entry, lane, lanes in placed
+        ]
+        rows.append(
+            {
+                'weekday': day,
+                'name': WEEKDAYS[day],
+                'bands': bands,
+                'lanes': max((lanes for _, _, lanes in placed), default=1),
+                'blocks': sorted(blocks, key=lambda b: (b['start'], b['lane_start'])),
+            }
+        )
+    hours = [
+        {'label': f"{(m // 60) % 12 or 12}{'am' if m < 720 else 'pm'}", 'at': round((m - first) / span * 100, 3)}
+        for m in range(-(-first // 60) * 60, last + 1, 60)
+    ]
     # Minutes covered, so the page can give a long day more width.
     return {'rows': rows, 'hours': hours, 'span': span}
 
@@ -641,8 +732,12 @@ def print_table(entries, department_id, days):
             if starting and not covering:
                 last_end = max(e.end_time for e in starting)
                 span = sum(1 for p in columns[index:] if p.start_time < last_end) or 1
-                inside = [e for e in todays if e not in starting
-                          and any(p.start_time <= e.start_time < p.end_time for p in columns[index + 1:index + span])]
+                inside = [
+                    e
+                    for e in todays
+                    if e not in starting
+                    and any(p.start_time <= e.start_time < p.end_time for p in columns[index + 1 : index + span])
+                ]
                 if inside:
                     span = 1
             cells.append({'entries': starting or covering, 'span': span, 'period': period})

@@ -5,6 +5,7 @@ the rules for what a session may be are here, so both ways of starting one follo
 Starting a session commits it: telling a double click from a class started at the same moment
 by someone else needs the database's unique indexes, which only a commit consults.
 """
+
 import re
 from dataclasses import dataclass
 from datetime import timedelta
@@ -48,8 +49,13 @@ def get_or_create_special_subject(department_id, semester_id):
     subject = Subject.query.filter_by(department_id=department_id, semester_id=semester_id, is_special=True).first()
     if subject:
         return subject
-    subject = Subject(name=SPECIAL_SUBJECT_NAME, paper_code=None, is_special=True,
-                      department_id=department_id, semester_id=semester_id)
+    subject = Subject(
+        name=SPECIAL_SUBJECT_NAME,
+        paper_code=None,
+        is_special=True,
+        department_id=department_id,
+        semester_id=semester_id,
+    )
     db.session.add(subject)
     db.session.flush()
     return subject
@@ -63,6 +69,7 @@ _CREATE_TOKEN = re.compile(r'^[0-9a-f]{32}$')
 @dataclass
 class SessionRequest:
     """What the Generate form asks for."""
+
     class_mode: str
     department_id: int | None
     semester_id: int | None
@@ -170,11 +177,17 @@ def start_session(req):
     semester, subject, group, teacher_id, special_title = _validated(req)
     group_id = group.id if group else None
     occurrence = None if req.special else matching_occurrence(semester.id, subject.id, group_id)
-    for link in ((True, False) if occurrence else (False,)):
+    for link in (True, False) if occurrence else (False,):
         now = utc_now()
-        class_session = ClassSession(subject_id=subject.id, special_title=special_title, teacher_id=teacher_id,
-                                     created_at=now, expires_at=now + timedelta(minutes=req.duration),
-                                     group_id=group_id, create_token=token)
+        class_session = ClassSession(
+            subject_id=subject.id,
+            special_title=special_title,
+            teacher_id=teacher_id,
+            created_at=now,
+            expires_at=now + timedelta(minutes=req.duration),
+            group_id=group_id,
+            create_token=token,
+        )
         db.session.add(class_session)
         db.session.flush()
         if link and not link_session(class_session, occurrence):
@@ -185,7 +198,9 @@ def start_session(req):
             f"Generated QR session for '{special_title or subject_display_name(subject)}'"
             + (f" for {group.name}" if group else "")
             + (" (the routine class)." if link else "."),
-            'class_session', class_session.id, semester.department_id,
+            'class_session',
+            class_session.id,
+            semester.department_id,
         )
         try:
             db.session.commit()
@@ -203,6 +218,7 @@ def start_session(req):
 
 # ── From the routine ─────────────────────────────────────────
 
+
 def routine_session_teacher_id(occurrence):
     """The session's teacher: whoever starts it, if they teach this class (a teacher, or an HOD who
     also teaches); for an HOD starting someone else's class, its first teacher."""
@@ -217,8 +233,9 @@ def routine_session_teacher_id(occurrence):
 def _session_holding(occurrence):
     """The session that holds the occurrence now, as committed (after a lost race)."""
     if occurrence.entry is not None:
-        return ClassSession.query.filter_by(timetable_entry_id=occurrence.entry.id,
-                                            occurrence_date=occurrence.original_day).first()
+        return ClassSession.query.filter_by(
+            timetable_entry_id=occurrence.entry.id, occurrence_date=occurrence.original_day
+        ).first()
     change = db.session.get(RoutineChange, occurrence.change.id)
     return change.session if change is not None else None
 
@@ -241,17 +258,26 @@ def start_routine_session(occurrence):
         subject = get_or_create_special_subject(occurrence.semester.department_id, occurrence.semester.id)
         special_title = occurrence.title
     started = utc_now()
-    class_session = ClassSession(subject_id=subject.id, special_title=special_title,
-                                 teacher_id=routine_session_teacher_id(occurrence),
-                                 group_id=occurrence.group.id if occurrence.group else None,
-                                 created_at=started, expires_at=started + timedelta(minutes=duration))
+    class_session = ClassSession(
+        subject_id=subject.id,
+        special_title=special_title,
+        teacher_id=routine_session_teacher_id(occurrence),
+        group_id=occurrence.group.id if occurrence.group else None,
+        created_at=started,
+        expires_at=started + timedelta(minutes=duration),
+    )
     db.session.add(class_session)
     db.session.flush()
     claimed = link_session(class_session, occurrence)
     if claimed:
-        log_activity('qr_session_created', f"Generated QR session for '{session_display_name(class_session)}' from "
-                     f"the routine ({occurrence.day:%d %b} {occurrence.start_time:%H:%M}).",
-                     'class_session', class_session.id, occurrence.semester.department_id)
+        log_activity(
+            'qr_session_created',
+            f"Generated QR session for '{session_display_name(class_session)}' from "
+            f"the routine ({occurrence.day:%d %b} {occurrence.start_time:%H:%M}).",
+            'class_session',
+            class_session.id,
+            occurrence.semester.department_id,
+        )
         try:
             db.session.commit()
             return class_session
@@ -261,12 +287,14 @@ def start_routine_session(occurrence):
     db.session.rollback()
     existing = _session_holding(occurrence)
     if existing is None:
-        raise SessionError("This class was started from another screen at the same moment. "
-                           "Open it from Today's classes.")
+        raise SessionError(
+            "This class was started from another screen at the same moment. Open it from Today's classes."
+        )
     return existing
 
 
 # ── Who is absent ────────────────────────────────────────────
+
 
 def absent_students(class_session):
     """Students who were in the session's class (and group) when it was held and have no attendance entry for it.
@@ -277,19 +305,24 @@ def absent_students(class_session):
     """
     subject = class_session.subject
     marked = {
-        student_id for (student_id,) in
-        db.session.query(Attendance.student_id).filter(Attendance.session_id == class_session.id)
+        student_id
+        for (student_id,) in db.session.query(Attendance.student_id).filter(Attendance.session_id == class_session.id)
     }
     group_id = class_session.group_id
     rosters = GroupRosters([group_id])
     members_now = {student.id for student in current_members(group_id)} if group_id is not None else set()
 
     def in_group(student):
-        return (group_id is None or student.id in members_now
-                or rosters.is_member(student.id, group_id, class_session.created_at))
+        return (
+            group_id is None
+            or student.id in members_now
+            or rosters.is_member(student.id, group_id, class_session.created_at)
+        )
 
     return [
-        member.student for member in class_roster(subject.department_id, subject.semester_id)
-        if member.student.id not in marked and (member.is_current or member.in_class(class_session.created_at))
+        member.student
+        for member in class_roster(subject.department_id, subject.semester_id)
+        if member.student.id not in marked
+        and (member.is_current or member.in_class(class_session.created_at))
         and in_group(member.student)
     ]

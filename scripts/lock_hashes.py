@@ -14,6 +14,7 @@ Python. Lines keep their environment markers. Existing hashes are replaced.
 
 Run it after changing a pin (see the header of requirements.lock).
 """
+
 import argparse
 import json
 import re
@@ -61,8 +62,10 @@ def render(items, lookup):
         name, version, marker = item
         lines.append(f"{name}=={version}" + (f"; {marker}" if marker else '') + ' \\')
         digests = lookup(name, version)
-        lines += [f"    --hash=sha256:{digest}" + (' \\' if index < len(digests) - 1 else '')
-                  for index, digest in enumerate(digests)]
+        lines += [
+            f"    --hash=sha256:{digest}" + (' \\' if index < len(digests) - 1 else '')
+            for index, digest in enumerate(digests)
+        ]
     return '\n'.join(lines) + '\n'
 
 

@@ -1,4 +1,5 @@
 """Subject colours in the routine: automatic by default, chosen by the HOD, shown in every routine view."""
+
 from datetime import time, timedelta
 
 from attendqr.extensions import db
@@ -9,8 +10,13 @@ from conftest import post
 
 
 def subject_form(data, subject, **values):
-    form = {'paper_code': subject.paper_code, 'name': subject.name, 'department_id': data.mca_id,
-            'semester_id': data.sem1_id, 'teacher_id': data.teacher_id}
+    form = {
+        'paper_code': subject.paper_code,
+        'name': subject.name,
+        'department_id': data.mca_id,
+        'semester_id': data.sem1_id,
+        'teacher_id': data.teacher_id,
+    }
     form.update(values)
     return form
 
@@ -42,8 +48,12 @@ def test_the_hod_chooses_a_colour_and_the_list_shows_it(data, client_for):
 
 def test_an_unknown_colour_is_refused(data, client_for):
     subject = db.session.get(Subject, data.subject_id)
-    response = post(client_for(data.hod), f'/subjects/{subject.id}/edit',
-                    subject_form(data, subject, color='#ff0000'), follow_redirects=True)
+    response = post(
+        client_for(data.hod),
+        f'/subjects/{subject.id}/edit',
+        subject_form(data, subject, color='#ff0000'),
+        follow_redirects=True,
+    )
     assert 'Choose a colour from the list.' in response.get_data(as_text=True)
     db.session.refresh(subject)
     assert subject.color is None
@@ -53,12 +63,17 @@ def test_an_unknown_colour_is_refused(data, client_for):
 def test_the_routine_shows_each_subject_in_its_colour(data, client_for):
     subject = db.session.get(Subject, data.subject_id)
     subject.color = 'orange'
-    version = Timetable(department_id=data.mca_id, semester_id=data.sem1_id, status='published',
-                        effective_from=local_now().date() - timedelta(days=7))
+    version = Timetable(
+        department_id=data.mca_id,
+        semester_id=data.sem1_id,
+        status='published',
+        effective_from=local_now().date() - timedelta(days=7),
+    )
     db.session.add(version)
     entry = TimetableEntry(timetable=version, weekday=0, start_time=time(10), end_time=time(11), subject=subject)
-    title_only = TimetableEntry(timetable=version, weekday=1, start_time=time(10), end_time=time(11),
-                                title='Special Tutorial Class')
+    title_only = TimetableEntry(
+        timetable=version, weekday=1, start_time=time(10), end_time=time(11), title='Special Tutorial Class'
+    )
     db.session.add_all([entry, title_only])
     entry.teachers = [db.session.get(Teacher, data.teacher_id)]
     db.session.commit()

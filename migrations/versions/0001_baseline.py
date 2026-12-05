@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-10-12
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -102,6 +103,15 @@ def upgrade():
 
 
 def downgrade():
-    for table in ('activity_log', 'admin', 'attendance', 'class_session', 'student',
-                  'subject', 'teacher', 'semester', 'department'):
+    for table in (
+        'activity_log',
+        'admin',
+        'attendance',
+        'class_session',
+        'student',
+        'subject',
+        'teacher',
+        'semester',
+        'department',
+    ):
         op.drop_table(table)

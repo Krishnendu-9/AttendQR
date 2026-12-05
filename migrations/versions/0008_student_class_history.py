@@ -5,6 +5,7 @@ Revises: 0007_new_device
 Create Date: 2026-11-10
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

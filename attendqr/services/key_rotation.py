@@ -13,6 +13,7 @@ Everything signed or encrypted with SECRET_KEY reacts differently to a new key:
 The rotation itself is logged and sealed with the new key. The old key is written down first,
 so a failure at any later step leaves it usable.
 """
+
 import os
 import secrets
 
@@ -68,11 +69,15 @@ def rotate_secret_key():
     config['SECRET_KEY'], config['OLD_SECRET_KEYS'] = new_key, old_keys
 
     done, unreadable = reencrypt_two_step_secrets()
-    db.session.add(ActivityLog(
-        actor_username='System', action='secret_key_rotated', created_at=utc_now(),
-        description=f"Replaced the secret key (now {len(old_keys)} old key(s) kept to read older records); "
-                    f"re-encrypted {done} two-step secret(s). Everyone was signed out.",
-    ))
+    db.session.add(
+        ActivityLog(
+            actor_username='System',
+            action='secret_key_rotated',
+            created_at=utc_now(),
+            description=f"Replaced the secret key (now {len(old_keys)} old key(s) kept to read older records); "
+            f"re-encrypted {done} two-step secret(s). Everyone was signed out.",
+        )
+    )
     db.session.commit()
     seal_pending()  # outside a request nothing seals on its own; this entry is the first under the new key
     return done, unreadable

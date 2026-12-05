@@ -1,4 +1,5 @@
 """Request ids, the access log, and Prometheus metrics."""
+
 import json
 import logging
 
@@ -25,6 +26,7 @@ def scrape(app, token=TOKEN):
 
 # ── Request ids ──────────────────────────────────────────────
 
+
 def test_every_response_has_a_request_id(app):
     first = app.test_client().get('/healthz').headers['X-Request-ID']
     second = app.test_client().get('/healthz').headers['X-Request-ID']
@@ -33,7 +35,9 @@ def test_every_response_has_a_request_id(app):
 
 def test_a_valid_incoming_request_id_is_kept_and_a_bad_one_replaced(app):
     client = app.test_client()
-    assert client.get('/healthz', headers={'X-Request-ID': 'proxy-abc-12345'}).headers['X-Request-ID'] == 'proxy-abc-12345'
+    assert (
+        client.get('/healthz', headers={'X-Request-ID': 'proxy-abc-12345'}).headers['X-Request-ID'] == 'proxy-abc-12345'
+    )
     replaced = client.get('/healthz', headers={'X-Request-ID': 'bad id <script>'}).headers['X-Request-ID']
     assert replaced != 'bad id <script>' and len(replaced) == 32
 
@@ -41,6 +45,7 @@ def test_a_valid_incoming_request_id_is_kept_and_a_bad_one_replaced(app):
 def test_json_log_lines_carry_the_request_id(app):
     with app.test_request_context('/'):
         from flask import g
+
         g.request_id = 'req-12345678'
         record = logging.LogRecord('attendqr', logging.INFO, __file__, 1, 'hello %s', ('world',), None)
         RequestIdFilter().filter(record)
@@ -60,6 +65,7 @@ def test_access_log_has_the_route_pattern_not_the_token(app, data, caplog):
 
 
 # ── /metrics ─────────────────────────────────────────────────
+
 
 def test_metrics_are_off_without_a_token(app):
     app.config['METRICS_TOKEN'] = ''

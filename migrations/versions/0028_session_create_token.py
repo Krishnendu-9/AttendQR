@@ -10,6 +10,7 @@ Revises: 0027_data_constraints
 Create Date: 2026-11-21
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

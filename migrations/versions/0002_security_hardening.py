@@ -5,6 +5,7 @@ Revises: 0001_baseline
 Create Date: 2026-10-12
 
 """
+
 import secrets
 
 import sqlalchemy as sa
@@ -50,17 +51,20 @@ def upgrade():
 
     # A device may be registered to one student only. Devices currently shared by
     # several students are cleared so each student re-registers their own phone.
-    bind.execute(sa.text(
-        "UPDATE student SET device_id = NULL WHERE device_id IN ("
-        "SELECT device_id FROM student WHERE device_id IS NOT NULL "
-        "GROUP BY device_id HAVING COUNT(*) > 1)"
-    ))
+    bind.execute(
+        sa.text(
+            "UPDATE student SET device_id = NULL WHERE device_id IN ("
+            "SELECT device_id FROM student WHERE device_id IS NOT NULL "
+            "GROUP BY device_id HAVING COUNT(*) > 1)"
+        )
+    )
     op.create_index('uq_student_device_id', 'student', ['device_id'], unique=True)
 
     # Attendance: keep exactly one unique (student_id, session_id) rule. Databases
     # created by older code could have both a table constraint and this index.
     duplicate_constraints = [
-        constraint['name'] for constraint in inspector.get_unique_constraints('attendance')
+        constraint['name']
+        for constraint in inspector.get_unique_constraints('attendance')
         if set(constraint['column_names']) == {'student_id', 'session_id'} and constraint['name']
     ]
     if duplicate_constraints:

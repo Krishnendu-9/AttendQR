@@ -15,6 +15,7 @@ sees changes made through the ORM. Bulk statements (query.update(), table.delete
 foreign key cascades bypass it; the app uses those only where a lock does not apply
 (clearing old scan IP addresses, deleting a student's login, the demo reset).
 """
+
 from urllib.parse import urlsplit
 
 from flask import flash, redirect, request, url_for
@@ -43,8 +44,10 @@ def semester_lock_error(semester):
     """Why nothing in this semester may change, or None if it is open."""
     if semester is None or not semester.attendance_locked:
         return None
-    return (f"Attendance for {semester.department.display_name} {semester.name} is locked. "
-            "Ask the Principal to unlock it first.")
+    return (
+        f"Attendance for {semester.department.display_name} {semester.name} is locked. "
+        "Ask the Principal to unlock it first."
+    )
 
 
 def session_lock_error(class_session):
@@ -128,9 +131,8 @@ def _leave_error(leave, new, deleted):
         counts = leave.status == LeaveRequest.APPROVED
     else:
         changed = _changed(leave)
-        counts = (
-            ('status' in changed and LeaveRequest.APPROVED in (leave.status, _old_value(leave, 'status')))
-            or (leave.status == LeaveRequest.APPROVED and changed & {'start_date', 'end_date', 'student_id'})
+        counts = ('status' in changed and LeaveRequest.APPROVED in (leave.status, _old_value(leave, 'status'))) or (
+            leave.status == LeaveRequest.APPROVED and changed & {'start_date', 'end_date', 'student_id'}
         )
     if not counts:
         return None
@@ -205,6 +207,7 @@ def init_app(app):
     def semester_locked(error):
         """A change that only the guard caught: undo it and say why, like the routes' own checks."""
         from ..security import is_safe_redirect_target, wants_json_response
+
         db.session.rollback()
         message = str(error)
         if wants_json_response():

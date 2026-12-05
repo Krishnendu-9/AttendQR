@@ -6,6 +6,7 @@ they differ without anyone setting them. A class that is not a subject ("Special
 Class") is grey. The colours are CSS classes (assets/tailwind.css, .subject-<key>), so pages
 need no inline styles under the CSP.
 """
+
 from flask import g
 
 from ..extensions import db
@@ -13,8 +14,16 @@ from ..models import Subject
 
 # key: name shown on the Subjects page. Automatic colours are handed out in this order.
 SUBJECT_COLORS = {
-    'blue': 'Blue', 'violet': 'Violet', 'magenta': 'Magenta', 'rose': 'Rose', 'orange': 'Orange',
-    'amber': 'Amber', 'lime': 'Lime', 'green': 'Green', 'teal': 'Teal', 'grey': 'Grey',
+    'blue': 'Blue',
+    'violet': 'Violet',
+    'magenta': 'Magenta',
+    'rose': 'Rose',
+    'orange': 'Orange',
+    'amber': 'Amber',
+    'lime': 'Lime',
+    'green': 'Green',
+    'teal': 'Teal',
+    'grey': 'Grey',
 }
 NO_SUBJECT = 'grey'
 _AUTOMATIC = [key for key in SUBJECT_COLORS if key != NO_SUBJECT]
@@ -34,8 +43,12 @@ def _class_order(semester_id):
     """The ids of a class's subjects in the order they were added (special classes left out), once per request."""
     cache = g.setdefault('subject_color_order', {})
     if semester_id not in cache:
-        cache[semester_id] = [subject_id for (subject_id,) in db.session.query(Subject.id).filter(
-            Subject.semester_id == semester_id, Subject.is_special.is_(False)).order_by(Subject.id)]
+        cache[semester_id] = [
+            subject_id
+            for (subject_id,) in db.session.query(Subject.id)
+            .filter(Subject.semester_id == semester_id, Subject.is_special.is_(False))
+            .order_by(Subject.id)
+        ]
     return cache[semester_id]
 
 

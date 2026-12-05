@@ -1,4 +1,5 @@
 """Student accounts and bulk student import."""
+
 import csv
 import io
 import itertools
@@ -41,15 +42,17 @@ def ensure_student_account(student):
     # Random rather than the roll number: roll numbers and student emails are easy
     # to guess, so anyone could otherwise claim an account before its owner.
     temporary_password = generate_temporary_password()
-    db.session.add(User(
-        username=student.email,
-        password=hash_temporary_password(temporary_password),
-        role='student',
-        department_id=student.department_id,
-        student_id=student.id,
-        is_active=True,
-        must_change_password=True,
-    ))
+    db.session.add(
+        User(
+            username=student.email,
+            password=hash_temporary_password(temporary_password),
+            role='student',
+            department_id=student.department_id,
+            student_id=student.id,
+            is_active=True,
+            must_change_password=True,
+        )
+    )
     return temporary_password
 
 
@@ -80,7 +83,9 @@ def _limited(rows, limit):
     """At most `limit` rows; a ValueError for the user if there are more (read lazily, so a huge file stops early)."""
     result = list(itertools.islice(rows, limit + 1))
     if len(result) > limit:
-        raise ValueError(f"The file has more than {limit} student rows. Split it into smaller files and upload each one.")
+        raise ValueError(
+            f"The file has more than {limit} student rows. Split it into smaller files and upload each one."
+        )
     return result
 
 
@@ -101,10 +106,10 @@ def parse_student_import(file_storage):
         if header_row is None:
             return []
         headers = [normalize_header(value) for value in header_row]
-        return _limited((
-            {headers[index]: value for index, value in enumerate(values) if index < len(headers)}
-            for values in rows
-        ), limit)
+        return _limited(
+            ({headers[index]: value for index, value in enumerate(values) if index < len(headers)} for values in rows),
+            limit,
+        )
 
     raise ValueError("Upload a .csv or .xlsx file")
 
@@ -224,8 +229,14 @@ def import_students_from_rows(rows):
             continue
 
         # Sessions the class held before the import are not the student's (services/counting.py).
-        student = Student(name=name, roll_no=roll_no, email=email,
-                          department_id=department.id, semester_id=semester.id, class_joined_at=utc_now())
+        student = Student(
+            name=name,
+            roll_no=roll_no,
+            email=email,
+            department_id=department.id,
+            semester_id=semester.id,
+            class_joined_at=utc_now(),
+        )
         db.session.add(student)
         db.session.flush()
         created.append((student, ensure_student_account(student)))

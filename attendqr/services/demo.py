@@ -10,6 +10,7 @@ needs no password change, so anyone trying the demo can sign in at once.
 
 Never run this on a database with real records: `--reset` deletes everything.
 """
+
 import random
 import secrets
 from dataclasses import dataclass, field
@@ -69,18 +70,30 @@ MANUAL_REASONS = (
 # meet on alternating weekdays in one of PERIODS; they have no routine.
 COLLEGE = (
     (
-        'Computer Science and Engineering (CSE)', 'B.TECH', 'Partha Sarkar',
+        'Computer Science and Engineering (CSE)',
+        'B.TECH',
+        'Partha Sarkar',
         ('Debashis Roy', 'Moumita Paul', 'Rupam Saha'),
         (
-            ('Semester 5', 'CSE21', 18, (
-                ('CS501', 'Operating Systems', 0),
-                ('CS502', 'Computer Networks', 1),
-                ('CS503', 'Database Management Systems', 2),
-            )),
-            ('Semester 3', 'CSE22', 10, (
-                ('CS301', 'Data Structures and Algorithms', 0),
-                ('CS303', 'Discrete Mathematics', 1),
-            )),
+            (
+                'Semester 5',
+                'CSE21',
+                18,
+                (
+                    ('CS501', 'Operating Systems', 0),
+                    ('CS502', 'Computer Networks', 1),
+                    ('CS503', 'Database Management Systems', 2),
+                ),
+            ),
+            (
+                'Semester 3',
+                'CSE22',
+                10,
+                (
+                    ('CS301', 'Data Structures and Algorithms', 0),
+                    ('CS303', 'Discrete Mathematics', 1),
+                ),
+            ),
         ),
     ),
 )
@@ -107,10 +120,14 @@ LAB_CODES = ('MCA C191', 'MCA C192')
 TUTORIAL = 'Special Tutorial Class'  # a slot in the routine that is not a subject
 # The bell schedule, as on the printed routine: (label, start, end, is a break).
 BELL_PERIODS = (
-    ('1', time(10, 0), time(10, 50), False), ('2', time(10, 50), time(11, 40), False),
-    ('3', time(11, 40), time(12, 30), False), ('4', time(12, 30), time(13, 20), False),
-    ('Break', time(13, 20), time(14, 10), True), ('5', time(14, 10), time(15, 0), False),
-    ('6', time(15, 0), time(15, 50), False), ('7', time(15, 50), time(16, 40), False),
+    ('1', time(10, 0), time(10, 50), False),
+    ('2', time(10, 50), time(11, 40), False),
+    ('3', time(11, 40), time(12, 30), False),
+    ('4', time(12, 30), time(13, 20), False),
+    ('Break', time(13, 20), time(14, 10), True),
+    ('5', time(14, 10), time(15, 0), False),
+    ('6', time(15, 0), time(15, 50), False),
+    ('7', time(15, 50), time(16, 40), False),
     ('8', time(16, 40), time(17, 30), False),
 )
 # The week: (weekday, start, end, paper code or a title, group, room). The two lab batches run side
@@ -138,14 +155,68 @@ MCA_ROUTINE = (
 )
 
 FIRST_NAMES = (
-    'Aarav', 'Aditi', 'Akash', 'Ankita', 'Arjun', 'Ayesha', 'Debjani', 'Dev', 'Diya', 'Farhan',
-    'Gargi', 'Ishaan', 'Kabir', 'Kavya', 'Meera', 'Mihir', 'Nandini', 'Neel', 'Nikita', 'Pooja',
-    'Rahul', 'Riya', 'Rohan', 'Sagnik', 'Sana', 'Shreya', 'Soham', 'Sneha', 'Tanvir', 'Trisha',
-    'Ujjwal', 'Vikram', 'Yash', 'Zoya', 'Anirban', 'Payel', 'Rupam', 'Sayani', 'Tuhin', 'Madhurima',
+    'Aarav',
+    'Aditi',
+    'Akash',
+    'Ankita',
+    'Arjun',
+    'Ayesha',
+    'Debjani',
+    'Dev',
+    'Diya',
+    'Farhan',
+    'Gargi',
+    'Ishaan',
+    'Kabir',
+    'Kavya',
+    'Meera',
+    'Mihir',
+    'Nandini',
+    'Neel',
+    'Nikita',
+    'Pooja',
+    'Rahul',
+    'Riya',
+    'Rohan',
+    'Sagnik',
+    'Sana',
+    'Shreya',
+    'Soham',
+    'Sneha',
+    'Tanvir',
+    'Trisha',
+    'Ujjwal',
+    'Vikram',
+    'Yash',
+    'Zoya',
+    'Anirban',
+    'Payel',
+    'Rupam',
+    'Sayani',
+    'Tuhin',
+    'Madhurima',
 )
 LAST_NAMES = (
-    'Das', 'Sen', 'Roy', 'Paul', 'Dutta', 'Ghosh', 'Saha', 'Kundu', 'Mondal', 'Basu',
-    'Chatterjee', 'Bhattacharya', 'Khan', 'Gupta', 'Singh', 'Nandi', 'Pal', 'Biswas', 'Halder', 'Sarkar',
+    'Das',
+    'Sen',
+    'Roy',
+    'Paul',
+    'Dutta',
+    'Ghosh',
+    'Saha',
+    'Kundu',
+    'Mondal',
+    'Basu',
+    'Chatterjee',
+    'Bhattacharya',
+    'Khan',
+    'Gupta',
+    'Singh',
+    'Nandi',
+    'Pal',
+    'Biswas',
+    'Halder',
+    'Sarkar',
 )
 
 
@@ -175,9 +246,12 @@ _NULLABLE_BACK_REFERENCES = {'fk_semester_locked_by_user'}
 
 def clear_all_data():
     """Delete every row of every table (the schema and migration history stay)."""
-    # skip_fn is given each ForeignKey, though SQLAlchemy types it as taking the constraint.
-    tables = sort_tables(db.metadata.tables.values(),
-                         skip_fn=lambda fk: fk.constraint.name in _NULLABLE_BACK_REFERENCES)  # pyright: ignore[reportAttributeAccessIssue]
+
+    def skip(fk):
+        # sort_tables passes each ForeignKey, though SQLAlchemy types the argument as the constraint.
+        return fk.constraint.name in _NULLABLE_BACK_REFERENCES  # pyright: ignore[reportAttributeAccessIssue]
+
+    tables = sort_tables(db.metadata.tables.values(), skip_fn=skip)
     for table in reversed(tables):
         db.session.execute(table.delete())
     # The audit chain's head row went too, and only migration 0013 creates it: without it nothing new
@@ -220,8 +294,14 @@ def seed_demo(password=DEFAULT_DEMO_PASSWORD, weeks=6, seed=2026, reset=False):
             teacher = Teacher(name=f'Dr. {name}', email=_staff_email(name), department_id=department.id)
             db.session.add(teacher)
             db.session.flush()
-            teachers.append((teacher, _staff_account(teacher.email, 'teacher', password_hash,
-                                                     department_id=department.id, teacher_id=teacher.id)))
+            teachers.append(
+                (
+                    teacher,
+                    _staff_account(
+                        teacher.email, 'teacher', password_hash, department_id=department.id, teacher_id=teacher.id
+                    ),
+                )
+            )
 
         for semester_name, roll_prefix, size, subject_specs in classes:
             semester = Semester(name=semester_name, department_id=department.id)
@@ -230,8 +310,13 @@ def seed_demo(password=DEFAULT_DEMO_PASSWORD, weeks=6, seed=2026, reset=False):
             subjects = []
             for code, name, teacher_index in subject_specs:
                 teacher, account = teachers[teacher_index]
-                subject = Subject(name=name, paper_code=code, department_id=department.id,
-                                  semester_id=semester.id, teacher_id=teacher.id)
+                subject = Subject(
+                    name=name,
+                    paper_code=code,
+                    department_id=department.id,
+                    semester_id=semester.id,
+                    teacher_id=teacher.id,
+                )
                 db.session.add(subject)
                 subjects.append((subject, teacher, account))
             db.session.flush()
@@ -241,9 +326,11 @@ def seed_demo(password=DEFAULT_DEMO_PASSWORD, weeks=6, seed=2026, reset=False):
                 name = _student_name(names_used)
                 names_used += 1
                 student = Student(
-                    name=name, roll_no=f'{roll_prefix}{roll:03d}',
+                    name=name,
+                    roll_no=f'{roll_prefix}{roll:03d}',
                     email=f"{name.lower().replace(' ', '.')}@{STUDENT_DOMAIN}",
-                    department_id=department.id, semester_id=semester.id,
+                    department_id=department.id,
+                    semester_id=semester.id,
                 )
                 db.session.add(student)
                 students.append((student, _attendance_habit(rng)))
@@ -253,10 +340,14 @@ def seed_demo(password=DEFAULT_DEMO_PASSWORD, weeks=6, seed=2026, reset=False):
             student_number += size
             _add_sessions(rng, subjects, students, first_day, today, totals)
 
-    db.session.add(ActivityLog(
-        actor_username='System', action='demo_data_loaded', created_at=utc_now(),
-        description=f"Loaded demo data: {student_number} students and {totals['sessions']} sessions.",
-    ))
+    db.session.add(
+        ActivityLog(
+            actor_username='System',
+            action='demo_data_loaded',
+            created_at=utc_now(),
+            description=f"Loaded demo data: {student_number} students and {totals['sessions']} sessions.",
+        )
+    )
     db.session.commit()
     seal_pending()
     discard_used_initial_password()
@@ -277,6 +368,7 @@ def seed_demo(password=DEFAULT_DEMO_PASSWORD, weeks=6, seed=2026, reset=False):
 
 # ── Accounts ─────────────────────────────────────────────────
 
+
 def _principal_account(password_hash):
     email = normalize_email(current_app.config['DEFAULT_PRINCIPAL_EMAIL'])
     principal = User.query.filter_by(username=email).first()
@@ -296,17 +388,24 @@ def _staff_email(name, prefix=None):
 
 
 def _staff_account(username, role, password_hash, **fields):
-    account = User(username=username, password=password_hash, role=role,
-                    is_active=True, must_change_password=False, **fields)
+    account = User(
+        username=username, password=password_hash, role=role, is_active=True, must_change_password=False, **fields
+    )
     db.session.add(account)
     db.session.flush()
     return account
 
 
 def _student_account(student, password_hash):
-    return User(username=student.email, password=password_hash, role='student',
-                 department_id=student.department_id, student_id=student.id,
-                 is_active=True, must_change_password=False)
+    return User(
+        username=student.email,
+        password=password_hash,
+        role='student',
+        department_id=student.department_id,
+        student_id=student.id,
+        is_active=True,
+        must_change_password=False,
+    )
 
 
 def _student_name(number):
@@ -316,6 +415,7 @@ def _student_name(number):
 
 
 # ── Attendance history ───────────────────────────────────────
+
 
 def _attendance_habit(rng):
     """How likely a student is to attend a class: most are regular, some are borderline, a few are short."""
@@ -345,13 +445,28 @@ def _add_sessions(rng, subjects, students, first_day, today, totals):
             _add_session(rng, subject, teacher, account, start, students, totals)
 
 
-def _add_session(rng, subject, teacher, account, start, students, totals,
-                 special_title=None, turnout=None, active=True, group_id=None):
+def _add_session(
+    rng,
+    subject,
+    teacher,
+    account,
+    start,
+    students,
+    totals,
+    special_title=None,
+    turnout=None,
+    active=True,
+    group_id=None,
+):
     start = local_to_utc(start)  # the timetable is in local time; timestamps are stored in UTC
     session = ClassSession(
-        subject_id=subject.id, teacher_id=teacher.id if teacher else None, special_title=special_title,
+        subject_id=subject.id,
+        teacher_id=teacher.id if teacher else None,
+        special_title=special_title,
         created_at=start,
-        expires_at=start + timedelta(minutes=SESSION_MINUTES), is_active=active, group_id=group_id,
+        expires_at=start + timedelta(minutes=SESSION_MINUTES),
+        is_active=active,
+        group_id=group_id,
     )
     db.session.add(session)
     db.session.flush()
@@ -365,25 +480,42 @@ def _add_session(rng, subject, teacher, account, start, students, totals,
         marked_at = start + timedelta(seconds=rng.randint(20, 8 * 60))
         if account is not None and rng.random() < 0.015:
             note = rng.choice(MANUAL_REASONS)
-            db.session.add(Attendance(
-                student_id=student.id, session_id=session.id, timestamp=start + timedelta(minutes=SESSION_MINUTES + 2),
-                source=Attendance.SOURCE_MANUAL, marked_by_user_id=account.id, note=note,
-            ))
-            db.session.add(ActivityLog(
-                actor_user_id=account.id, actor_username=account.username, department_id=subject.department_id,
-                action='attendance_marked_manually', target_type='class_session', target_id=session.id,
-                description=f"Marked {student.name} ({student.roll_no}) present in '{subject.name}' manually. "
-                            f"Reason: {note}",
-                created_at=start + timedelta(minutes=SESSION_MINUTES + 2),
-            ))
+            db.session.add(
+                Attendance(
+                    student_id=student.id,
+                    session_id=session.id,
+                    timestamp=start + timedelta(minutes=SESSION_MINUTES + 2),
+                    source=Attendance.SOURCE_MANUAL,
+                    marked_by_user_id=account.id,
+                    note=note,
+                )
+            )
+            db.session.add(
+                ActivityLog(
+                    actor_user_id=account.id,
+                    actor_username=account.username,
+                    department_id=subject.department_id,
+                    action='attendance_marked_manually',
+                    target_type='class_session',
+                    target_id=session.id,
+                    description=f"Marked {student.name} ({student.roll_no}) present in '{subject.name}' manually. "
+                    f"Reason: {note}",
+                    created_at=start + timedelta(minutes=SESSION_MINUTES + 2),
+                )
+            )
             totals['manual'] += 1
         else:
-            db.session.add(Attendance(
-                student_id=student.id, session_id=session.id, timestamp=marked_at,
-                source=Attendance.SOURCE_SCAN, scan_grant=secrets.token_hex(16),
-                # Addresses are kept for SCAN_IP_RETENTION_DAYS (30), so only recent scans have one.
-                scan_ip=f'10.20.{student.department_id}.{10 + student.id}' if start >= utc_now() - RECENT else None,
-            ))
+            db.session.add(
+                Attendance(
+                    student_id=student.id,
+                    session_id=session.id,
+                    timestamp=marked_at,
+                    source=Attendance.SOURCE_SCAN,
+                    scan_grant=secrets.token_hex(16),
+                    # Addresses are kept for SCAN_IP_RETENTION_DAYS (30), so only recent scans have one.
+                    scan_ip=f'10.20.{student.department_id}.{10 + student.id}' if start >= utc_now() - RECENT else None,
+                )
+            )
         totals['attendance'] += 1
     return session
 
@@ -394,16 +526,34 @@ def _add_leave_requests(students, hod, today):
     weakest, waiting, rejected = by_habit[0][0], by_habit[-1][0], by_habit[len(by_habit) // 2][0]
     ten_days_ago = today - timedelta(days=10)
     requests = [
-        LeaveRequest(student_id=weakest.id, kind='medical', start_date=ten_days_ago,
-                     end_date=ten_days_ago + timedelta(days=2), reason="Viral fever; doctor's certificate emailed",
-                     decided_by_user_id=hod.id,
-                     decided_at=utc_now() - timedelta(days=8), decision_note='Certificate received'),
-        LeaveRequest(student_id=waiting.id, kind='duty', start_date=today + timedelta(days=2),
-                     end_date=today + timedelta(days=3), reason='Representing the college at the inter-college hackathon'),
-        LeaveRequest(student_id=rejected.id, kind='personal', start_date=today - timedelta(days=20),
-                     end_date=today - timedelta(days=20), reason='Family function',
-                     status=LeaveRequest.REJECTED, decided_by_user_id=hod.id,
-                     decided_at=utc_now() - timedelta(days=21), decision_note='Not covered by the leave policy'),
+        LeaveRequest(
+            student_id=weakest.id,
+            kind='medical',
+            start_date=ten_days_ago,
+            end_date=ten_days_ago + timedelta(days=2),
+            reason="Viral fever; doctor's certificate emailed",
+            decided_by_user_id=hod.id,
+            decided_at=utc_now() - timedelta(days=8),
+            decision_note='Certificate received',
+        ),
+        LeaveRequest(
+            student_id=waiting.id,
+            kind='duty',
+            start_date=today + timedelta(days=2),
+            end_date=today + timedelta(days=3),
+            reason='Representing the college at the inter-college hackathon',
+        ),
+        LeaveRequest(
+            student_id=rejected.id,
+            kind='personal',
+            start_date=today - timedelta(days=20),
+            end_date=today - timedelta(days=20),
+            reason='Family function',
+            status=LeaveRequest.REJECTED,
+            decided_by_user_id=hod.id,
+            decided_at=utc_now() - timedelta(days=21),
+            decision_note='Not covered by the leave policy',
+        ),
     ]
     approve_leave(requests[0])
     for leave in requests:
@@ -425,16 +575,23 @@ def _add_integrity_story(rng, subjects, students, today):
     first, second = regular[2][0], regular[3][0]
     teacher_account = subjects[0][2]
     sessions = (
-        ClassSession.query.filter(ClassSession.subject_id.in_([s.id for s, _, _ in subjects]),
-                                  ClassSession.created_at >= utc_now() - RECENT)
-        .order_by(ClassSession.created_at).all()
+        ClassSession.query.filter(
+            ClassSession.subject_id.in_([s.id for s, _, _ in subjects]), ClassSession.created_at >= utc_now() - RECENT
+        )
+        .order_by(ClassSession.created_at)
+        .all()
     )
     shared_address = f'10.20.{first.department_id}.{10 + first.id}'
     both = []
     for session in sessions:
-        entries = {a.student_id: a for a in Attendance.query.filter(
-            Attendance.session_id == session.id, Attendance.student_id.in_([first.id, second.id]),
-            Attendance.source == Attendance.SOURCE_SCAN)}
+        entries = {
+            a.student_id: a
+            for a in Attendance.query.filter(
+                Attendance.session_id == session.id,
+                Attendance.student_id.in_([first.id, second.id]),
+                Attendance.source == Attendance.SOURCE_SCAN,
+            )
+        }
         if len(entries) == 2:
             entries[second.id].timestamp = entries[first.id].timestamp + timedelta(seconds=rng.randint(4, 12))
             entries[second.id].scan_ip = entries[first.id].scan_ip = shared_address
@@ -442,18 +599,35 @@ def _add_integrity_story(rng, subjects, students, today):
 
     checks = 0
     for session in sessions[-6:]:
-        present = [a.student_id for a in Attendance.query.filter_by(session_id=session.id, source=Attendance.SOURCE_SCAN)
-                   if a.student_id not in (first.id, second.id)]
+        present = [
+            a.student_id
+            for a in Attendance.query.filter_by(session_id=session.id, source=Attendance.SOURCE_SCAN)
+            if a.student_id not in (first.id, second.id)
+        ]
         for student_id in rng.sample(present, min(3, len(present))):
-            db.session.add(SpotCheck(session_id=session.id, student_id=student_id, result=SpotCheck.PRESENT,
-                                     checked_by_user_id=teacher_account.id, created_at=session.expires_at,
-                                     resolved_at=session.expires_at))
+            db.session.add(
+                SpotCheck(
+                    session_id=session.id,
+                    student_id=student_id,
+                    result=SpotCheck.PRESENT,
+                    checked_by_user_id=teacher_account.id,
+                    created_at=session.expires_at,
+                    resolved_at=session.expires_at,
+                )
+            )
             checks += 1
     if both:
         caught = both[-1]
-        db.session.add(SpotCheck(session_id=caught.id, student_id=second.id, result=SpotCheck.ABSENT,
-                                 checked_by_user_id=teacher_account.id, created_at=caught.expires_at,
-                                 resolved_at=caught.expires_at))
+        db.session.add(
+            SpotCheck(
+                session_id=caught.id,
+                student_id=second.id,
+                result=SpotCheck.ABSENT,
+                checked_by_user_id=teacher_account.id,
+                created_at=caught.expires_at,
+                resolved_at=caught.expires_at,
+            )
+        )
         Attendance.query.filter_by(session_id=caught.id, student_id=second.id).delete()
         checks += 1
     db.session.flush()
@@ -464,16 +638,35 @@ def _add_special_and_void_sessions(rng, department, semester, subjects, students
     """A special class (not counted in percentages) and a session ended before anyone scanned (void)."""
     special = _special_subject(department, semester)
     last_friday = today - timedelta(days=(today.weekday() - 4) % 7 or 7)
-    _add_session(rng, special, None, None, datetime.combine(last_friday, time(16, 0)), students, totals,
-                 special_title='Placement aptitude workshop', turnout=0.7)
+    _add_session(
+        rng,
+        special,
+        None,
+        None,
+        datetime.combine(last_friday, time(16, 0)),
+        students,
+        totals,
+        special_title='Placement aptitude workshop',
+        turnout=0.7,
+    )
 
     subject, teacher, account = subjects[0]
     void_day = today - timedelta(days=(today.weekday() - 1) % 7 or 7)  # last Tuesday
-    _add_session(rng, subject, teacher, account, datetime.combine(void_day, time(16, 0)), students, totals,
-                 turnout=0.0, active=False)
+    _add_session(
+        rng,
+        subject,
+        teacher,
+        account,
+        datetime.combine(void_day, time(16, 0)),
+        students,
+        totals,
+        turnout=0.0,
+        active=False,
+    )
 
 
 # ── The MCA department ───────────────────────────────────────
+
 
 def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
     """The department the demo shows: its HOD (who also teaches), teachers, the MCA class with its
@@ -485,22 +678,25 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
     hod_teacher = Teacher(name=f'Dr. {MCA_HOD}', email=_staff_email(MCA_HOD), department_id=department.id)
     db.session.add(hod_teacher)
     db.session.flush()
-    hod = _staff_account(hod_teacher.email, 'hod', password_hash, department_id=department.id,
-                         teacher_id=hod_teacher.id)
+    hod = _staff_account(
+        hod_teacher.email, 'hod', password_hash, department_id=department.id, teacher_id=hod_teacher.id
+    )
     summary.logins.append(('HOD', hod.username, 'MCA, and teaches RDBMS: integrity, eligibility, analytics, leave'))
     staff = []
     for index, name in enumerate(MCA_TEACHERS):
         teacher = Teacher(name=f'Dr. {name}', email=_staff_email(name), department_id=department.id)
         db.session.add(teacher)
         db.session.flush()
-        account = _staff_account(teacher.email, 'teacher', password_hash, department_id=department.id,
-                                 teacher_id=teacher.id)
+        account = _staff_account(
+            teacher.email, 'teacher', password_hash, department_id=department.id, teacher_id=teacher.id
+        )
         staff.append((teacher, account))
         if index == 0:
             summary.logins.append(('Teacher', account.username, "start today's class from the routine, view reports"))
 
     def who(ref):
         return (hod_teacher, hod) if ref == 'hod' else staff[ref]
+
     accounts = {teacher.id: account for teacher, account in [who('hod'), *staff]}
 
     semester = Semester(name=MCA_SEMESTER, department_id=department.id)
@@ -508,8 +704,14 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
     db.session.flush()
     subjects = {}
     for code, name, ref, co_ref, counts in MCA_SUBJECTS:
-        subject = Subject(name=name, paper_code=code, department_id=department.id, semester_id=semester.id,
-                          teacher_id=who(ref)[0].id, counts_towards_attendance=counts)
+        subject = Subject(
+            name=name,
+            paper_code=code,
+            department_id=department.id,
+            semester_id=semester.id,
+            teacher_id=who(ref)[0].id,
+            counts_towards_attendance=counts,
+        )
         if co_ref is not None:
             subject.co_teachers = [who(co_ref)[0]]
         db.session.add(subject)
@@ -523,8 +725,13 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
             name, habit = EXAMPLE_NAME, 0.94  # a steady attender, so the student dashboard looks typical
         else:
             name, habit = _student_name(roll), _attendance_habit(rng)
-        student = Student(name=name, roll_no=roll_no, email=f'{roll_no.lower()}@{STAFF_DOMAIN}',
-                          department_id=department.id, semester_id=semester.id)
+        student = Student(
+            name=name,
+            roll_no=roll_no,
+            email=f'{roll_no.lower()}@{STAFF_DOMAIN}',
+            department_id=department.id,
+            semester_id=semester.id,
+        )
         db.session.add(student)
         students.append((student, habit))
     db.session.flush()
@@ -550,8 +757,11 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
     totals['routine classes'] = len(entries)
     _add_routine_history(rng, department, semester, entries, students, members, accounts, first_day, today, totals)
 
-    theory = [(subjects[code], who(ref)[0], who(ref)[1]) for code, _, ref, _, counts in MCA_SUBJECTS
-              if counts and code not in LAB_CODES]
+    theory = [
+        (subjects[code], who(ref)[0], who(ref)[1])
+        for code, _, ref, _, counts in MCA_SUBJECTS
+        if counts and code not in LAB_CODES
+    ]
     _add_special_and_void_sessions(rng, department, semester, theory, students, today, totals)
     others = [item for item in students if item[0] is not example]  # Chocolate stays out of the stories
     totals['leave'] = _add_leave_requests(others, hod, today)
@@ -567,19 +777,35 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
 def _add_mca_routine(department, semester, subjects, groups, hod, first_day):
     """The bell schedule and the class's published routine (MCA_ROUTINE). Returns its entries."""
     schedule = BellSchedule(name='Weekday')
-    schedule.periods = [BellPeriod(position=i + 1, label=label, start_time=start, end_time=end, is_break=is_break)
-                        for i, (label, start, end, is_break) in enumerate(BELL_PERIODS)]
+    schedule.periods = [
+        BellPeriod(position=i + 1, label=label, start_time=start, end_time=end, is_break=is_break)
+        for i, (label, start, end, is_break) in enumerate(BELL_PERIODS)
+    ]
     schedule.days = [BellScheduleDay(weekday=day) for day in range(5)]
     db.session.add(schedule)
-    routine = Timetable(department_id=department.id, semester_id=semester.id, status=Timetable.PUBLISHED,
-                        effective_from=first_day, published_at=utc_now(), created_by_user_id=hod.id,
-                        published_by_user_id=hod.id)
+    routine = Timetable(
+        department_id=department.id,
+        semester_id=semester.id,
+        status=Timetable.PUBLISHED,
+        effective_from=first_day,
+        published_at=utc_now(),
+        created_by_user_id=hod.id,
+        published_by_user_id=hod.id,
+    )
     db.session.add(routine)
     entries = []
     for weekday, start, end, what, group, room in MCA_ROUTINE:
         subject = subjects.get(what)
-        entry = TimetableEntry(timetable=routine, weekday=weekday, start_time=start, end_time=end, subject=subject,
-                               title=None if subject else what, group=groups.get(group), room=room)
+        entry = TimetableEntry(
+            timetable=routine,
+            weekday=weekday,
+            start_time=start,
+            end_time=end,
+            subject=subject,
+            title=None if subject else what,
+            group=groups.get(group),
+            room=room,
+        )
         db.session.add(entry)
         entry.teachers = [t for t in [subject.teacher, *list(subject.co_teachers)] if t] if subject else []
         entries.append(entry)
@@ -597,33 +823,73 @@ def _add_routine_history(rng, department, semester, entries, students, members, 
             if entry.subject is None:
                 if day < last_week:
                     continue
-                session = _add_session(rng, _special_subject(department, semester), None, None, start, [], totals,
-                                       special_title=entry.title, turnout=0)
+                session = _add_session(
+                    rng,
+                    _special_subject(department, semester),
+                    None,
+                    None,
+                    start,
+                    [],
+                    totals,
+                    special_title=entry.title,
+                    turnout=0,
+                )
             else:
                 teacher = entry.teachers[0]
                 batch = members[entry.group.name] if entry.group else students
                 turnout = None if entry.subject.counts_towards_attendance else 0.6
-                session = _add_session(rng, entry.subject, teacher, accounts.get(teacher.id), start, batch, totals,
-                                       turnout=turnout, group_id=entry.group_id)
+                session = _add_session(
+                    rng,
+                    entry.subject,
+                    teacher,
+                    accounts.get(teacher.id),
+                    start,
+                    batch,
+                    totals,
+                    turnout=turnout,
+                    group_id=entry.group_id,
+                )
             session.timetable_entry_id, session.occurrence_date = entry.id, day
 
 
 def _add_routine_changes(department, semester, entries, subjects, staff, hod, today):
     """Coming changes for one date: a class cancelled, one taken by a substitute; and a holiday."""
+
     def next_day(weekday, after=1):
         return today + timedelta(days=(weekday - today.weekday()) % 7 or 7) + timedelta(days=7 * (after - 1))
+
     cancelled = next(e for e in entries if e.subject is subjects['MCA C101'])
     substituted = next(e for e in entries if e.subject is subjects['MCA C103'])
-    db.session.add_all([
-        RoutineChange(kind=RoutineChange.CANCEL, timetable_entry_id=cancelled.id, date=next_day(cancelled.weekday),
-                      department_id=department.id, semester_id=semester.id, subject_id=cancelled.subject_id,
-                      reason='Teacher at a university meeting', created_by_user_id=hod.id),
-        RoutineChange(kind=RoutineChange.SUBSTITUTE, timetable_entry_id=substituted.id,
-                      date=next_day(substituted.weekday, 2), substitute_teacher_id=staff[2][0].id,
-                      department_id=department.id, semester_id=semester.id, subject_id=substituted.subject_id,
-                      reason='Teacher on leave', created_by_user_id=hod.id),
-        Holiday(start_date=today + timedelta(days=17), end_date=today + timedelta(days=18), title='College foundation day'),
-    ])
+    db.session.add_all(
+        [
+            RoutineChange(
+                kind=RoutineChange.CANCEL,
+                timetable_entry_id=cancelled.id,
+                date=next_day(cancelled.weekday),
+                department_id=department.id,
+                semester_id=semester.id,
+                subject_id=cancelled.subject_id,
+                reason='Teacher at a university meeting',
+                created_by_user_id=hod.id,
+            ),
+            RoutineChange(
+                kind=RoutineChange.SUBSTITUTE,
+                timetable_entry_id=substituted.id,
+                date=next_day(substituted.weekday, 2),
+                substitute_teacher_id=staff[2][0].id,
+                department_id=department.id,
+                semester_id=semester.id,
+                subject_id=substituted.subject_id,
+                reason='Teacher on leave',
+                created_by_user_id=hod.id,
+            ),
+            Holiday(
+                start_date=today + timedelta(days=17),
+                end_date=today + timedelta(days=18),
+                title='College foundation day',
+            ),
+        ]
+    )
 
 
 def _special_subject(department, semester):

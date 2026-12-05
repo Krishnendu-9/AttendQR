@@ -1,4 +1,5 @@
 """Groups within a class: a lab batch's session counts only for its members."""
+
 import html
 import io
 from datetime import timedelta
@@ -37,8 +38,16 @@ def page(response):
 
 def class_filters(data):
     """Whole-class filters. The report functions read the current user, so call them in a request context."""
-    return ReportFilters(department_id=data.mca_id, semester_id=data.sem1_id, subject_id=None, parsed_from=None,
-                         parsed_to=None, date_from='', date_to='', error=None)
+    return ReportFilters(
+        department_id=data.mca_id,
+        semester_id=data.sem1_id,
+        subject_id=None,
+        parsed_from=None,
+        parsed_to=None,
+        date_from='',
+        date_to='',
+        error=None,
+    )
 
 
 def make_group(data, name, *student_ids, joined_days_ago=30):
@@ -46,8 +55,11 @@ def make_group(data, name, *student_ids, joined_days_ago=30):
     db.session.add(group)
     db.session.flush()
     for student_id in student_ids:
-        db.session.add(ClassGroupMember(group_id=group.id, student_id=student_id,
-                                        joined_at=utc_now() - timedelta(days=joined_days_ago)))
+        db.session.add(
+            ClassGroupMember(
+                group_id=group.id, student_id=student_id, joined_at=utc_now() - timedelta(days=joined_days_ago)
+            )
+        )
     db.session.commit()
     return group
 
@@ -63,6 +75,7 @@ def labs(data):
 
 
 # ── The counting rule ────────────────────────────────────────
+
 
 def test_another_groups_lab_never_counts_against_a_student(app, data, labs):
     *_, lab = labs
@@ -117,11 +130,12 @@ def test_membership_history_decides_who_a_session_counted_for(app, data):
     with app.test_request_context():
         rows = build_attendance_matrix(class_filters(data))[1]
     marks = {r['student'].id: r['attendance'][lab.id] for r in rows}
-    assert marks[data.student_id] is None            # was a member then: absent
-    assert marks[data.student2_id] == NOT_IN_GROUP   # joined later: not theirs
+    assert marks[data.student_id] is None  # was a member then: absent
+    assert marks[data.student2_id] == NOT_IN_GROUP  # joined later: not theirs
 
 
 # ── Who may scan or be marked ────────────────────────────────
+
 
 def test_only_members_can_scan_into_a_groups_session(data, client_for, labs):
     from attendqr.services.qr import make_qr_token
@@ -146,8 +160,9 @@ def test_staff_can_mark_only_members_present(data, client_for, labs):
     shown = page(teacher.get(f'/sessions?session_id={live.id}'))
     assert 'Rahul Das' in shown and 'Priya Sen' not in shown.split('manual_student')[1].split('</select>')[0]
 
-    response = post(teacher, f'/sessions/{live.id}/attendance', {'student_id': data.student2_id, 'note': 'x'},
-                    follow_redirects=True)
+    response = post(
+        teacher, f'/sessions/{live.id}/attendance', {'student_id': data.student2_id, 'note': 'x'}, follow_redirects=True
+    )
     assert "this session's group (Gr-1)" in page(response)
     assert Attendance.query.filter_by(session_id=live.id).count() == 0
 
@@ -159,7 +174,11 @@ def test_a_student_added_to_the_group_late_can_be_marked(app, data, client_for, 
     gr1, _, lab = labs
     db.session.add(ClassGroupMember(group_id=gr1.id, student_id=data.student2_id, joined_at=utc_now()))
     db.session.commit()
-    post(client_for(data.hod), f'/sessions/{lab.id}/attendance', {'student_id': data.student2_id, 'note': 'Left off the list'})
+    post(
+        client_for(data.hod),
+        f'/sessions/{lab.id}/attendance',
+        {'student_id': data.student2_id, 'note': 'Left off the list'},
+    )
     assert Attendance.query.filter_by(session_id=lab.id, student_id=data.student2_id).count() == 1
     with app.test_request_context():
         rows = build_attendance_matrix(class_filters(data))[1]
@@ -169,11 +188,18 @@ def test_a_student_added_to_the_group_late_can_be_marked(app, data, client_for, 
 
 # ── Starting a group's session ───────────────────────────────
 
+
 def test_a_session_can_be_started_for_a_group(data, client_for, labs):
     gr1, _, _ = labs
     teacher = client_for(data.teacher)
-    form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
-            'subject_id': data.subject2_id, 'duration': 30, 'group_id': gr1.id}
+    form = {
+        'class_mode': 'regular',
+        'department_id': data.mca_id,
+        'semester_id': data.sem1_id,
+        'subject_id': data.subject2_id,
+        'duration': 30,
+        'group_id': gr1.id,
+    }
     assert post(teacher, '/sessions', form).status_code == 302
     created = ClassSession.query.order_by(ClassSession.id.desc()).first()
     assert created.group_id == gr1.id
@@ -188,8 +214,14 @@ def test_a_group_from_another_class_is_refused(data, client_for):
     other = ClassGroup(department_id=data.mca_id, semester_id=data.sem2_id, name='Gr-1')
     db.session.add(other)
     db.session.commit()
-    form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
-            'subject_id': data.subject_id, 'duration': 30, 'group_id': other.id}
+    form = {
+        'class_mode': 'regular',
+        'department_id': data.mca_id,
+        'semester_id': data.sem1_id,
+        'subject_id': data.subject_id,
+        'duration': 30,
+        'group_id': other.id,
+    }
     response = post(client_for(data.teacher), '/sessions', form, follow_redirects=True)
     assert 'does not belong to the selected semester' in page(response)
     assert ClassSession.query.count() == 0
@@ -197,23 +229,34 @@ def test_a_group_from_another_class_is_refused(data, client_for):
 
 # ── Managing groups ──────────────────────────────────────────
 
+
 def test_hod_creates_a_group_and_sets_its_members(data, client_for):
     hod = client_for(data.hod)
     response = post(hod, f'/semesters/{data.sem1_id}/groups', {'name': ' Gr-1 '})
     group = ClassGroup.query.one()
     assert group.name == 'Gr-1' and response.headers['Location'].endswith(f'/groups/{group.id}/members')
-    assert 'already has a group called Gr-1' in page(post(hod, f'/semesters/{data.sem1_id}/groups', {'name': 'gr-1'},
-                                                          follow_redirects=True))
+    assert 'already has a group called Gr-1' in page(
+        post(hod, f'/semesters/{data.sem1_id}/groups', {'name': 'gr-1'}, follow_redirects=True)
+    )
 
-    other_class_student = db.session.get(Student, db.session.query(Student.id).filter_by(email=data.sem2_student).scalar())
-    post(hod, f'/groups/{group.id}/members', {'student_id': [data.student_id, data.student2_id, other_class_student.id]})
+    other_class_student = db.session.get(
+        Student, db.session.query(Student.id).filter_by(email=data.sem2_student).scalar()
+    )
+    post(
+        hod, f'/groups/{group.id}/members', {'student_id': [data.student_id, data.student2_id, other_class_student.id]}
+    )
     assert {m.student_id for m in ClassGroupMember.query.filter_by(left_at=None)} == {data.student_id, data.student2_id}
 
     post(hod, f'/groups/{group.id}/members', {'student_id': [data.student_id]})
     priya = ClassGroupMember.query.filter_by(student_id=data.student2_id).one()
     assert priya.left_at is not None  # the row stays, with when she left
-    assert 'added 0, removed 1' in ActivityLog.query.filter_by(action='group_members_changed').order_by(
-        ActivityLog.id.desc()).first().description
+    assert (
+        'added 0, removed 1'
+        in ActivityLog.query.filter_by(action='group_members_changed')
+        .order_by(ActivityLog.id.desc())
+        .first()
+        .description
+    )
 
     shown = page(hod.get(f'/semesters/{data.sem1_id}/groups'))
     assert 'Gr-1' in shown and 'Rahul Das' in shown and '1 member ' in shown
@@ -249,13 +292,17 @@ def test_splitting_a_class_by_roll_number(data, client_for):
     sizes = {g.name: ClassGroupMember.query.filter_by(group_id=g.id).count() for g in ClassGroup.query}
     assert (sizes['Batch 1'], sizes['Batch 2'], sizes['Batch 3']) == (4, 3, 3)
 
-    response = post(hod, f'/semesters/{data.sem1_id}/groups/split', {'mode': 'ranges', 'ranges': 'nonsense'},
-                    follow_redirects=True)
+    response = post(
+        hod, f'/semesters/{data.sem1_id}/groups/split', {'mode': 'ranges', 'ranges': 'nonsense'}, follow_redirects=True
+    )
     assert 'should look like' in page(response)
 
 
 def test_range_parsing_and_matching():
-    assert parse_ranges('Gr-1: 1-37\n\nGr-2: MCA038 \u2013 MCA075') == [('Gr-1', '1', '37'), ('Gr-2', 'MCA038', 'MCA075')]
+    assert parse_ranges('Gr-1: 1-37\n\nGr-2: MCA038 \u2013 MCA075') == [
+        ('Gr-1', '1', '37'),
+        ('Gr-2', 'MCA038', 'MCA075'),
+    ]
     assert roll_in_range('MCA037', '1', '37') and not roll_in_range('MCA038', '1', '37')
     assert roll_in_range('MCA9', 'MCA1', 'MCA10')  # natural order, not text order
     assert not roll_in_range('ABC', '1', '37')
@@ -265,9 +312,16 @@ def test_range_parsing_and_matching():
 
 def test_moving_a_student_ends_their_groups_in_the_old_class(data, client_for, labs):
     hod = client_for(data.hod)
-    post(hod, f'/students/{data.student_id}/edit', {
-        'name': 'Rahul Das', 'roll_no': 'MCA001', 'email': 'rahul@example.com', 'semester_id': data.sem2_id,
-    })
+    post(
+        hod,
+        f'/students/{data.student_id}/edit',
+        {
+            'name': 'Rahul Das',
+            'roll_no': 'MCA001',
+            'email': 'rahul@example.com',
+            'semester_id': data.sem2_id,
+        },
+    )
     assert ClassGroupMember.query.filter_by(student_id=data.student_id).one().left_at is not None
     rahul = db.session.get(Student, data.student_id)
     assert 'Groups' in page(hod.get(f'/students/{rahul.id}'))
@@ -310,5 +364,7 @@ def test_exports_mark_other_groups_sessions_with_a_legend(data, client_for, labs
     notes = [row[0] for row in sheet.iter_rows(min_col=1, max_col=1, values_only=True) if row[0]]
     assert any('for a group the student was not in' in note for note in notes)
 
-    matrix = page(client_for(data.teacher).get(f'/reports/detailed?department_id={data.mca_id}&semester_id={data.sem1_id}'))
+    matrix = page(
+        client_for(data.teacher).get(f'/reports/detailed?department_id={data.mca_id}&semester_id={data.sem1_id}')
+    )
     assert 'Held for a group the student was not in' in matrix

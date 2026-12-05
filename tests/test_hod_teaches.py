@@ -1,5 +1,6 @@
 """An HOD who also teaches: a teacher profile linked to the HOD account gives them their own classes
 (Today's classes, My routine) on top of their HOD rights."""
+
 from datetime import timedelta
 
 import pytest
@@ -28,7 +29,11 @@ def test_the_principal_links_a_teacher_profile_to_an_hod(data, client_for):
     db.session.refresh(account)
     assert account.teacher is not None
     assert (account.teacher.name, account.teacher.email, account.teacher.department_id, account.teacher.short_name) == (
-        'Dr. Manas Ghosh', data.hod, data.mca_id, 'MG')
+        'Dr. Manas Ghosh',
+        data.hod,
+        data.mca_id,
+        'MG',
+    )
 
     # Leaving the name empty unlinks it; the profile stays, with whatever it taught.
     profile_id = account.teacher_id
@@ -42,9 +47,18 @@ def test_an_hod_created_with_a_teacher_name_teaches(data, client_for):
     old = hod_account(data)
     old.is_active = False  # one active HOD per department
     db.session.commit()
-    post(principal, '/accounts', {'username': 'manas.ghosh@college.example', 'role': 'hod', 'department_id': data.mca_id,
-                                  'teacher_name': 'Dr. Manas Ghosh', 'password': 'Mca-hod-2026x',
-                                  'confirm_password': 'Mca-hod-2026x'})
+    post(
+        principal,
+        '/accounts',
+        {
+            'username': 'manas.ghosh@college.example',
+            'role': 'hod',
+            'department_id': data.mca_id,
+            'teacher_name': 'Dr. Manas Ghosh',
+            'password': 'Mca-hod-2026x',
+            'confirm_password': 'Mca-hod-2026x',
+        },
+    )
     account = User.query.filter_by(username='manas.ghosh@college.example').one()
     assert account.role == 'hod' and account.teacher.name == 'Dr. Manas Ghosh'
 
@@ -69,8 +83,12 @@ def test_a_teaching_hod_sees_and_starts_their_own_class(app, data, client_for):
     subject = db.session.get(Subject, data.subject_id)
     subject.teacher_id = teacher.id
     app.config['WORKING_DAYS'] = (0, 1, 2, 3, 4, 5, 6)
-    version = Timetable(department_id=data.mca_id, semester_id=data.sem1_id, status='published',
-                        effective_from=now.date() - timedelta(days=7))
+    version = Timetable(
+        department_id=data.mca_id,
+        semester_id=data.sem1_id,
+        status='published',
+        effective_from=now.date() - timedelta(days=7),
+    )
     db.session.add(version)
     start = (now - timedelta(minutes=10)).time().replace(second=0, microsecond=0)
     end = (now + timedelta(minutes=40)).time().replace(second=0, microsecond=0)
@@ -103,4 +121,3 @@ def test_a_teaching_hod_keeps_department_wide_rights(data, client_for):
     html = client.get('/subjects').get_data(as_text=True)
     assert 'DBMS' in html and 'Networks' in html
     assert client.get('/accounts').status_code == 200
-

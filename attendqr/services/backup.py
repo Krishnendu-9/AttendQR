@@ -4,6 +4,7 @@ Copying attendance.db with the file manager while the app runs can produce a
 broken copy (and misses changes still in the -wal file). SQLite's backup API
 copies a consistent snapshot instead. `flask backup-db` runs it.
 """
+
 import os
 import re
 import sqlite3

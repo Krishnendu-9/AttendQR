@@ -5,6 +5,7 @@ postgresql+psycopg://postgres:test@localhost:5432/attendqr_test) to run the suit
 PostgreSQL instead: each test then starts from an emptied `public` schema. Tests marked
 `sqlite_only` cover SQLite features (WAL, file backups) and are skipped.
 """
+
 import os
 import shutil
 from datetime import timedelta
@@ -53,12 +54,14 @@ def migrated_sqlite_template(tmp_path_factory):
     Running all the migrations takes most of a second or more; each test copies this file instead.
     """
     path = tmp_path_factory.mktemp('template') / 'migrated.db'
-    template_app = create_app({
-        'TESTING': True,
-        'SECRET_KEY': 'test-secret-key-for-the-suite-only',
-        'SQLALCHEMY_DATABASE_URI': f"sqlite:///{path.as_posix()}",
-        'AUTO_MIGRATE': False,
-    })
+    template_app = create_app(
+        {
+            'TESTING': True,
+            'SECRET_KEY': 'test-secret-key-for-the-suite-only',
+            'SQLALCHEMY_DATABASE_URI': f"sqlite:///{path.as_posix()}",
+            'AUTO_MIGRATE': False,
+        }
+    )
     with template_app.app_context():
         upgrade()
         db.session.remove()
@@ -109,19 +112,21 @@ def initial_password_file(tmp_path, monkeypatch):
 def app(tmp_path, request):
     # Only SQLite copies the template; on PostgreSQL every test still migrates an emptied schema.
     template = None if TEST_DATABASE_URL else request.getfixturevalue('migrated_sqlite_template')
-    app = create_app({
-        'TESTING': True,
-        'SECRET_KEY': 'test-secret-key-for-the-suite-only',
-        'SQLALCHEMY_DATABASE_URI': fresh_database_uri(tmp_path, template),
-        'DEFAULT_PRINCIPAL_EMAIL': 'principal@example.com',
-        'DEFAULT_PRINCIPAL_PASSWORD': 'Initial123',
-        'ALLOWED_STAFF_DOMAINS': ['@college.example', '@gmail.com'],
-        'APP_BASE_URL': 'http://attendqr.test',
-        # The test client connects from 127.0.0.1, which the default (private ranges) excludes.
-        'SCAN_ALLOWED_NETWORKS': '127.0.0.0/8',
-        # Two-step sign-in has its own tests (test_two_factor.py); elsewhere staff sign in with a password.
-        'TOTP_REQUIRED_ROLES': (),
-    })
+    app = create_app(
+        {
+            'TESTING': True,
+            'SECRET_KEY': 'test-secret-key-for-the-suite-only',
+            'SQLALCHEMY_DATABASE_URI': fresh_database_uri(tmp_path, template),
+            'DEFAULT_PRINCIPAL_EMAIL': 'principal@example.com',
+            'DEFAULT_PRINCIPAL_PASSWORD': 'Initial123',
+            'ALLOWED_STAFF_DOMAINS': ['@college.example', '@gmail.com'],
+            'APP_BASE_URL': 'http://attendqr.test',
+            # The test client connects from 127.0.0.1, which the default (private ranges) excludes.
+            'SCAN_ALLOWED_NETWORKS': '127.0.0.0/8',
+            # Two-step sign-in has its own tests (test_two_factor.py); elsewhere staff sign in with a password.
+            'TOTP_REQUIRED_ROLES': (),
+        }
+    )
     app.test_client_class = IsolatedClient
     with app.app_context():
         yield app
@@ -144,8 +149,7 @@ def make_account(username, role, password=PASSWORD, **fields):
 
 
 def make_student(name, roll_no, email, department, semester, password=PASSWORD, must_change=False):
-    student = Student(name=name, roll_no=roll_no, email=email,
-                      department_id=department.id, semester_id=semester.id)
+    student = Student(name=name, roll_no=roll_no, email=email, department_id=department.id, semester_id=semester.id)
     db.session.add(student)
     db.session.flush()
     account = User(
@@ -185,14 +189,20 @@ def data(app):
     db.session.add_all([teacher, other_teacher])
     db.session.flush()
 
-    subject = Subject(name='DBMS', paper_code='MCA101', department_id=mca.id, semester_id=sem1.id, teacher_id=teacher.id)
-    subject2 = Subject(name='Networks', paper_code='MCA102', department_id=mca.id, semester_id=sem1.id, teacher_id=teacher.id)
+    subject = Subject(
+        name='DBMS', paper_code='MCA101', department_id=mca.id, semester_id=sem1.id, teacher_id=teacher.id
+    )
+    subject2 = Subject(
+        name='Networks', paper_code='MCA102', department_id=mca.id, semester_id=sem1.id, teacher_id=teacher.id
+    )
     db.session.add_all([subject, subject2])
     db.session.flush()
 
     teacher_account = make_account('asha@college.example', 'teacher', department_id=mca.id, teacher_id=teacher.id)
     hod_account = make_account('hod@college.example', 'hod', department_id=mca.id)
-    other_teacher_account = make_account('ravi@college.example', 'teacher', department_id=other.id, teacher_id=other_teacher.id)
+    other_teacher_account = make_account(
+        'ravi@college.example', 'teacher', department_id=other.id, teacher_id=other_teacher.id
+    )
 
     student = make_student('Rahul Das', 'MCA001', 'rahul@example.com', mca, sem1)
     student2 = make_student('Priya Sen', 'MCA002', 'priya@example.com', mca, sem1)
@@ -223,9 +233,13 @@ def data(app):
 def add_session(data, subject_id=None, active=True, present=(), special_title=None, days_ago=0, group_id=None):
     now = utc_now() - timedelta(days=days_ago)
     class_session = ClassSession(
-        subject_id=subject_id or data.subject_id, teacher_id=data.teacher_id, special_title=special_title,
+        subject_id=subject_id or data.subject_id,
+        teacher_id=data.teacher_id,
+        special_title=special_title,
         created_at=now,
-        expires_at=now + timedelta(minutes=30), is_active=active, group_id=group_id,
+        expires_at=now + timedelta(minutes=30),
+        is_active=active,
+        group_id=group_id,
     )
     db.session.add(class_session)
     db.session.flush()
@@ -236,6 +250,7 @@ def add_session(data, subject_id=None, active=True, present=(), special_title=No
 
 
 # ── Client helpers ───────────────────────────────────────────
+
 
 def csrf_token(client):
     with client.session_transaction() as sess:
@@ -265,8 +280,10 @@ def login(client, username, password=PASSWORD, expect_success=True, **kwargs):
 @pytest.fixture
 def client_for(app):
     """Factory: a test client logged in as the given user."""
+
     def make(username, password=PASSWORD):
         client = app.test_client()
         login(client, username, password)
         return client
+
     return make

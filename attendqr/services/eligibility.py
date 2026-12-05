@@ -14,6 +14,7 @@ Both percentages are settings (services/settings.py): the Principal sets them in
 app, starting from ELIGIBILITY_PERCENT and CONDONATION_PERCENT. A locked semester uses
 the percentages saved when it was locked.
 """
+
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -29,8 +30,11 @@ NEEDS_CONDONATION = 'needs_condonation'
 DETAINED = 'detained'
 NO_CLASSES = 'no_classes'
 LABELS = {
-    ELIGIBLE: 'Eligible', CONDONED: 'Eligible (condoned)', NEEDS_CONDONATION: 'Needs condonation',
-    DETAINED: 'Detained', NO_CLASSES: 'No classes yet',
+    ELIGIBLE: 'Eligible',
+    CONDONED: 'Eligible (condoned)',
+    NEEDS_CONDONATION: 'Needs condonation',
+    DETAINED: 'Detained',
+    NO_CLASSES: 'No classes yet',
 }
 
 
@@ -56,8 +60,12 @@ def status_for(percentage, held, condoned, eligible_at, condonable_at):
 def eligibility_limits(semester):
     """(eligible_at, condonable_at, from_lock): the percentages saved when the semester was
     locked, else the current settings."""
-    if (semester is not None and semester.attendance_locked and semester.locked_eligibility_percent is not None
-            and semester.locked_condonation_percent is not None):
+    if (
+        semester is not None
+        and semester.attendance_locked
+        and semester.locked_eligibility_percent is not None
+        and semester.locked_condonation_percent is not None
+    ):
         return semester.locked_eligibility_percent, semester.locked_condonation_percent, True
     return get_setting('eligibility_percent'), get_setting('condonation_percent'), False
 
@@ -66,8 +74,16 @@ def build_eligibility(department_id, semester_id):
     semester = db.session.get(Semester, semester_id)
     eligible_at, condonable_at, from_lock = eligibility_limits(semester)
     report = EligibilityReport(eligible_at=eligible_at, condonable_at=condonable_at, limits_from_lock=from_lock)
-    filters = ReportFilters(department_id=department_id, semester_id=semester_id, subject_id=None, parsed_from=None,
-                            parsed_to=None, date_from='', date_to='', error=None)
+    filters = ReportFilters(
+        department_id=department_id,
+        semester_id=semester_id,
+        subject_id=None,
+        parsed_from=None,
+        parsed_to=None,
+        date_from='',
+        date_to='',
+        error=None,
+    )
     _, rows = build_attendance_matrix(filters)
     condonations = {c.student_id: c for c in Condonation.query.filter_by(semester_id=semester_id)}
     for row in rows:
@@ -78,8 +94,16 @@ def build_eligibility(department_id, semester_id):
         percentage = round(attended / held * 100, 2) if held else 0
         condonation = condonations.get(student.id)
         status = status_for(percentage, held, condonation is not None, report.eligible_at, report.condonable_at)
-        report.rows.append({'student': student, 'attended': attended, 'held': held, 'percentage': percentage,
-                            'status': status, 'condonation': condonation})
+        report.rows.append(
+            {
+                'student': student,
+                'attended': attended,
+                'held': held,
+                'percentage': percentage,
+                'status': status,
+                'condonation': condonation,
+            }
+        )
         report.counts[status] += 1
     order = {DETAINED: 0, NEEDS_CONDONATION: 1, CONDONED: 2, ELIGIBLE: 3, NO_CLASSES: 4}
     report.rows.sort(key=lambda r: (order[r['status']], r['percentage'], r['student'].roll_no))
@@ -91,10 +115,19 @@ def export_rows(report):
     data = []
     for row in report.rows:
         condonation = row['condonation'] if row['status'] == CONDONED else None
-        data.append([
-            row['student'].roll_no, row['student'].name, row['student'].email, row['attended'], row['held'],
-            row['percentage'], LABELS[row['status']],
-            (condonation.granted_by.username if condonation.granted_by else 'Deleted account') if condonation else '',
-            condonation.reason if condonation else '',
-        ])
+        data.append(
+            [
+                row['student'].roll_no,
+                row['student'].name,
+                row['student'].email,
+                row['attended'],
+                row['held'],
+                row['percentage'],
+                LABELS[row['status']],
+                (condonation.granted_by.username if condonation.granted_by else 'Deleted account')
+                if condonation
+                else '',
+                condonation.reason if condonation else '',
+            ]
+        )
     return headers, data

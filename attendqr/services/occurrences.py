@@ -10,6 +10,7 @@ they teach that day (including as a substitute).
 The rule that never changes: a class in the routine that nobody recorded a session for never
 enters any student's percentage. Only sessions count (services/reports.py).
 """
+
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
@@ -38,16 +39,17 @@ STATUS_TONES = {UPCOMING: 'neutral', NOW: 'info', HELD: 'success', NOT_RECORDED:
 @dataclass
 class Occurrence:
     """One class on one date. It reads like a TimetableEntry, so the week grid can draw it."""
-    entry: TimetableEntry | None   # None for an extra class
-    day: date                      # when it happens (a moved class: its new date)
+
+    entry: TimetableEntry | None  # None for an extra class
+    day: date  # when it happens (a moved class: its new date)
     start_time: time
     end_time: time
-    original_day: date             # its date in the routine; sessions and changes are keyed by it
+    original_day: date  # its date in the routine; sessions and changes are keyed by it
     teachers: list = field(default_factory=list)
     room: str | None = None
     status: str = UPCOMING
     session: ClassSession | None = None
-    change: Any = None             # the RoutineChange for this date, if any
+    change: Any = None  # the RoutineChange for this date, if any
     holiday: Holiday | None = None
 
     week_pattern = 'every'
@@ -122,8 +124,7 @@ class Occurrence:
 
     def can_start(self, now=None):
         now = now or local_now()
-        return (self.session is None and self.status != CANCELLED
-                and self.starts_at - START_EARLY <= now < self.ends_at)
+        return self.session is None and self.status != CANCELLED and self.starts_at - START_EARLY <= now < self.ends_at
 
 
 def _days(start, end):
@@ -152,8 +153,15 @@ def _routine_occurrences(versions, first_day, last_day, holidays, working):
                     continue
                 if not runs_in_week(entry.week_pattern, number):
                     continue
-                occurrence = Occurrence(entry=entry, day=day, start_time=entry.start_time, end_time=entry.end_time,
-                                        original_day=day, teachers=list(entry.teachers), room=entry.room)
+                occurrence = Occurrence(
+                    entry=entry,
+                    day=day,
+                    start_time=entry.start_time,
+                    end_time=entry.end_time,
+                    original_day=day,
+                    teachers=list(entry.teachers),
+                    room=entry.room,
+                )
                 if holiday is not None:
                     occurrence.status, occurrence.holiday = CANCELLED, holiday
                 found.append(occurrence)
@@ -161,8 +169,9 @@ def _routine_occurrences(versions, first_day, last_day, holidays, working):
 
 
 def _holiday_for(holidays, day, department_id):
-    return next((h for h in holidays if h.start_date <= day <= h.end_date
-                 and h.department_id in (None, department_id)), None)
+    return next(
+        (h for h in holidays if h.start_date <= day <= h.end_date and h.department_id in (None, department_id)), None
+    )
 
 
 def _apply_changes(found, first_day, last_day, semester_ids, holidays):
@@ -171,7 +180,8 @@ def _apply_changes(found, first_day, last_day, semester_ids, holidays):
     A class moved to another date takes that date's holiday, if one was declared after the move.
     """
     query = RoutineChange.query.filter(
-        or_(RoutineChange.date.between(first_day, last_day), RoutineChange.new_date.between(first_day, last_day)))
+        or_(RoutineChange.date.between(first_day, last_day), RoutineChange.new_date.between(first_day, last_day))
+    )
     if semester_ids is not None:
         query = query.filter(RoutineChange.semester_id.in_(sorted(semester_ids)))
     changes = query.all()
@@ -198,16 +208,29 @@ def _apply_changes(found, first_day, last_day, semester_ids, holidays):
     for change in changes:
         if change.kind != RoutineChange.EXTRA:
             continue
-        teachers = [change.substitute] if change.substitute else (
-            [t for t in [change.subject.teacher, *list(change.subject.co_teachers)] if t] if change.subject else [])
-        found.append(Occurrence(entry=None, day=change.date, start_time=change.new_start_time,
-                                end_time=change.new_end_time, original_day=change.date, teachers=teachers,
-                                room=change.room, change=change))
+        teachers = (
+            [change.substitute]
+            if change.substitute
+            else (
+                [t for t in [change.subject.teacher, *list(change.subject.co_teachers)] if t] if change.subject else []
+            )
+        )
+        found.append(
+            Occurrence(
+                entry=None,
+                day=change.date,
+                start_time=change.new_start_time,
+                end_time=change.new_end_time,
+                original_day=change.date,
+                teachers=teachers,
+                room=change.room,
+                change=change,
+            )
+        )
     return found
 
 
-def occurrences(date_from, date_to, semester_ids=None, teacher_id=None, student=None, now=None,
-                include_cancelled=True):
+def occurrences(date_from, date_to, semester_ids=None, teacher_id=None, student=None, now=None, include_cancelled=True):
     """The routine's classes between date_from and date_to (both included), by date and start time.
 
     Narrow it with semester_ids (classes), teacher_id (classes they teach that day, as a
@@ -219,7 +242,8 @@ def occurrences(date_from, date_to, semester_ids=None, teacher_id=None, student=
         semester_ids = [student.semester_id]
     first_day, last_day = date_from - MOVE_REACH, date_to + MOVE_REACH
     query = Timetable.query.filter(
-        Timetable.status == Timetable.PUBLISHED, Timetable.effective_from <= last_day,
+        Timetable.status == Timetable.PUBLISHED,
+        Timetable.effective_from <= last_day,
         or_(Timetable.effective_to.is_(None), Timetable.effective_to >= first_day),
     )
     if semester_ids is not None:
@@ -247,8 +271,9 @@ def _attach_sessions(found, now):
     days = sorted({o.original_day for o in found if o.entry is not None})
     sessions = {}
     if entry_ids:
-        for session in ClassSession.query.filter(ClassSession.timetable_entry_id.in_(entry_ids),
-                                                 ClassSession.occurrence_date.in_(days)):
+        for session in ClassSession.query.filter(
+            ClassSession.timetable_entry_id.in_(entry_ids), ClassSession.occurrence_date.in_(days)
+        ):
             sessions[(session.timetable_entry_id, session.occurrence_date)] = session
     for occurrence in found:
         if occurrence.entry is not None:
@@ -285,8 +310,9 @@ def find(key, now=None):
             if entry is None:
                 return None
             original = date.fromisoformat(day_text)
-            matches = occurrences(original - MOVE_REACH, original + MOVE_REACH,
-                                  semester_ids=[entry.timetable.semester_id], now=now)
+            matches = occurrences(
+                original - MOVE_REACH, original + MOVE_REACH, semester_ids=[entry.timetable.semester_id], now=now
+            )
         else:
             return None
     except (ValueError, AttributeError):
@@ -299,9 +325,13 @@ def matching_occurrence(semester_id, subject_id, group_id, now=None):
     under way (from START_EARLY before it until its end), not cancelled and not yet held."""
     now = now or local_now()
     for occurrence in occurrences(now.date(), now.date(), semester_ids=[semester_id], now=now):
-        if (occurrence.subject is not None and occurrence.subject.id == subject_id
-                and (occurrence.group.id if occurrence.group else None) == group_id
-                and occurrence.session is None and occurrence.can_start(now)):
+        if (
+            occurrence.subject is not None
+            and occurrence.subject.id == subject_id
+            and (occurrence.group.id if occurrence.group else None) == group_id
+            and occurrence.session is None
+            and occurrence.can_start(now)
+        ):
             return occurrence
     return None
 
@@ -317,12 +347,15 @@ def link_session(class_session, occurrence):
         class_session.timetable_entry_id = occurrence.entry.id
         class_session.occurrence_date = occurrence.original_day
         return True
-    claimed = cast(CursorResult, db.session.execute(
-        update(RoutineChange)
-        .where(RoutineChange.id == occurrence.change.id, RoutineChange.session_id.is_(None))
-        .values(session_id=class_session.id)
-        .execution_options(synchronize_session=False)
-    )).rowcount
+    claimed = cast(
+        CursorResult,
+        db.session.execute(
+            update(RoutineChange)
+            .where(RoutineChange.id == occurrence.change.id, RoutineChange.session_id.is_(None))
+            .values(session_id=class_session.id)
+            .execution_options(synchronize_session=False)
+        ),
+    ).rowcount
     db.session.expire(occurrence.change, ['session_id'])
     return bool(claimed)
 
@@ -333,16 +366,26 @@ def unscheduled_ids(sessions):
     unlinked = [s for s in sessions if s.timetable_entry_id is None and s.subject is not None]
     if not unlinked:
         return set()
-    extra_held = {session_id for (session_id,) in db.session.query(RoutineChange.session_id).filter(
-        RoutineChange.session_id.in_([s.id for s in unlinked]))}
-    versions = Timetable.query.filter(Timetable.status == Timetable.PUBLISHED,
-                                      Timetable.semester_id.in_(sorted({s.subject.semester_id for s in unlinked}))).all()
+    extra_held = {
+        session_id
+        for (session_id,) in db.session.query(RoutineChange.session_id).filter(
+            RoutineChange.session_id.in_([s.id for s in unlinked])
+        )
+    }
+    versions = Timetable.query.filter(
+        Timetable.status == Timetable.PUBLISHED,
+        Timetable.semester_id.in_(sorted({s.subject.semester_id for s in unlinked})),
+    ).all()
     result = set()
     for session in unlinked:
         if session.id in extra_held:
             continue
         day = to_local(session.created_at).date()
-        if any(v.semester_id == session.subject.semester_id and v.effective_from <= day
-               and (v.effective_to is None or day <= v.effective_to) for v in versions):
+        if any(
+            v.semester_id == session.subject.semester_id
+            and v.effective_from <= day
+            and (v.effective_to is None or day <= v.effective_to)
+            for v in versions
+        ):
             result.add(session.id)
     return result

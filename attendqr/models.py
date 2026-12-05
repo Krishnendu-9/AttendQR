@@ -1,4 +1,5 @@
 """The database tables, as typed SQLAlchemy models. Migrations (migrations/versions) build the same schema."""
+
 from __future__ import annotations
 
 import re
@@ -44,11 +45,10 @@ ROLES = (*STAFF_ROLES, 'student')
 
 class User(UserMixin, Model):
     """Every login: Principal, HOD, Teacher and Student accounts (see `role`)."""
+
     # Not "user": that is a reserved word in PostgreSQL.
     __tablename__ = 'user_account'
-    __table_args__ = (
-        one_of('role', ROLES, 'ck_user_account_role'),
-    )
+    __table_args__ = (one_of('role', ROLES, 'ck_user_account_role'),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Always stored lower case (normalize_email), so lookups compare it directly and use the unique index.
@@ -113,7 +113,7 @@ class Department(Model):
 
     @property
     def display_name(self):
-        """"MCA" for "Master of Computer Application (MCA)", with the branch in front when set: "BTECH - CSE"."""
+        """ "MCA" for "Master of Computer Application (MCA)", with the branch in front when set: "BTECH - CSE"."""
         match = re.search(r'\((.*?)\)', self.course_name)
         if match:
             short_form = match.group(1).strip()
@@ -151,9 +151,7 @@ class Semester(Model):
 
 
 class Subject(Model):
-    __table_args__ = (
-        Index('ix_subject_department_semester', 'department_id', 'semester_id'),
-    )
+    __table_args__ = (Index('ix_subject_department_semester', 'department_id', 'semester_id'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     paper_code: Mapped[str | None] = mapped_column(String(50))
@@ -164,7 +162,9 @@ class Subject(Model):
     # listed in reports but, like special classes, count in nobody's percentage.
     counts_towards_attendance: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa.true())
     # The group the subject is for (an elective, or a lab one batch takes); new sessions default to it.
-    group_id: Mapped[int | None] = mapped_column(ForeignKey('class_group.id', ondelete='SET NULL', name='fk_subject_group'))
+    group_id: Mapped[int | None] = mapped_column(
+        ForeignKey('class_group.id', ondelete='SET NULL', name='fk_subject_group')
+    )
     # Its colour in the routine (a key of services/subject_colors.SUBJECT_COLORS). NULL: chosen
     # automatically, so a class's subjects differ without anyone setting them.
     color: Mapped[str | None] = mapped_column(String(12))
@@ -177,13 +177,15 @@ class Subject(Model):
     teacher: Mapped[Teacher | None] = relationship(back_populates='assigned_subjects', foreign_keys=[teacher_id])
     group: Mapped[ClassGroup | None] = relationship(foreign_keys=[group_id])
     # Teachers besides the main one (subject.teacher) who run and correct its sessions.
-    co_teachers: Mapped[list[Teacher]] = relationship(secondary='subject_teacher', order_by='Teacher.name',
-                                                      back_populates='co_taught_subjects')
+    co_teachers: Mapped[list[Teacher]] = relationship(
+        secondary='subject_teacher', order_by='Teacher.name', back_populates='co_taught_subjects'
+    )
     sessions: Mapped[list[ClassSession]] = relationship(back_populates='subject')
 
 
 class SubjectTeacher(Model):
     """A co-teacher of a subject, such as the second teacher of a lab (MG + SC)."""
+
     __table_args__ = (
         Index('uq_subject_teacher', 'subject_id', 'teacher_id', unique=True),
         Index('ix_subject_teacher_teacher_id', 'teacher_id'),
@@ -235,7 +237,8 @@ class Student(Model):
     department: Mapped[Department] = relationship(back_populates='students', foreign_keys=[department_id])
     semester: Mapped[Semester] = relationship(back_populates='students', foreign_keys=[semester_id])
     group_memberships: Mapped[list[ClassGroupMember]] = relationship(
-        back_populates='student', cascade='all, delete-orphan', passive_deletes=True)
+        back_populates='student', cascade='all, delete-orphan', passive_deletes=True
+    )
     attendances: Mapped[list[Attendance]] = relationship(back_populates='student', cascade='all, delete-orphan')
     leave_requests: Mapped[list[LeaveRequest]] = relationship(back_populates='student', cascade='all, delete-orphan')
     spot_checks: Mapped[list[SpotCheck]] = relationship(back_populates='student', cascade='all, delete-orphan')
@@ -248,9 +251,8 @@ class StudentClassHistory(Model):
     Reports select students by their current class, so without this a promoted
     student would vanish from their old semester's reports and shortage list.
     """
-    __table_args__ = (
-        Index('ix_student_class_history_class', 'department_id', 'semester_id'),
-    )
+
+    __table_args__ = (Index('ix_student_class_history_class', 'department_id', 'semester_id'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey('student.id', ondelete='CASCADE'), index=True)
     department_id: Mapped[int] = mapped_column(ForeignKey('department.id', ondelete='CASCADE'))
@@ -267,9 +269,8 @@ class ClassGroup(Model):
     A session can be for one group; it then counts only for the students who were members
     when it was held (services/groups.py). A student may be in several groups.
     """
-    __table_args__ = (
-        Index('ix_class_group_semester_id', 'semester_id'),
-    )
+
+    __table_args__ = (Index('ix_class_group_semester_id', 'semester_id'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     department_id: Mapped[int] = mapped_column(ForeignKey('department.id', ondelete='CASCADE'))
     semester_id: Mapped[int] = mapped_column(ForeignKey('semester.id', ondelete='CASCADE'))
@@ -279,7 +280,8 @@ class ClassGroup(Model):
     department: Mapped[Department] = relationship()
     semester: Mapped[Semester] = relationship()
     memberships: Mapped[list[ClassGroupMember]] = relationship(
-        back_populates='group', cascade='all, delete-orphan', passive_deletes=True)
+        back_populates='group', cascade='all, delete-orphan', passive_deletes=True
+    )
 
 
 # A group name is unique within its semester, ignoring case ("Gr-1" and "GR-1" are one group).
@@ -288,6 +290,7 @@ Index('uq_class_group_semester_name', ClassGroup.semester_id, sa.func.lower(Clas
 
 class ClassGroupMember(Model):
     """A student's time in a group. Leaving sets left_at; the row stays, so old sessions keep counting."""
+
     __table_args__ = (
         Index('ix_class_group_member_group_student', 'group_id', 'student_id'),
         Index('ix_class_group_member_student_id', 'student_id'),
@@ -412,6 +415,7 @@ class AuditChain(Model):
 
     Sealing locks this row first, so concurrent requests extend the chain one at a time.
     """
+
     id: Mapped[int] = mapped_column(primary_key=True)
     last_seq: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
     last_hash: Mapped[str] = mapped_column(String(64), default='', server_default='')
@@ -423,6 +427,7 @@ class LeaveRequest(Model):
     Once approved, classes held on those days do not count for the student either way:
     they are left out of both classes held and classes attended.
     """
+
     PENDING = 'pending'
     APPROVED = 'approved'
     REJECTED = 'rejected'
@@ -467,6 +472,7 @@ class LeaveRequest(Model):
 
 class SpotCheck(Model):
     """A teacher checking that a randomly chosen student marked present is really in the room."""
+
     PENDING = 'pending'
     PRESENT = 'present'
     ABSENT = 'absent'
@@ -494,16 +500,19 @@ class SpotCheck(Model):
 class BellSchedule(Model):
     """The periods of a day ("Weekday", "Saturday half-day"). department_id NULL: the institution's;
     set: that department's own version, used before the institution's on the days it is assigned."""
+
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(60))
     department_id: Mapped[int | None] = mapped_column(ForeignKey('department.id', ondelete='CASCADE'))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
     department: Mapped[Department | None] = relationship()
-    periods: Mapped[list[BellPeriod]] = relationship(order_by='BellPeriod.position', cascade='all, delete-orphan',
-                                                     passive_deletes=True, back_populates='schedule')
-    days: Mapped[list[BellScheduleDay]] = relationship(cascade='all, delete-orphan', passive_deletes=True,
-                                                       back_populates='schedule')
+    periods: Mapped[list[BellPeriod]] = relationship(
+        order_by='BellPeriod.position', cascade='all, delete-orphan', passive_deletes=True, back_populates='schedule'
+    )
+    days: Mapped[list[BellScheduleDay]] = relationship(
+        cascade='all, delete-orphan', passive_deletes=True, back_populates='schedule'
+    )
 
 
 class BellPeriod(Model):
@@ -524,6 +533,7 @@ class BellPeriod(Model):
 
 class BellScheduleDay(Model):
     """A weekday (0 = Monday ... 6 = Sunday) that uses the schedule. One per weekday within a scope (checked in code)."""
+
     __table_args__ = (
         CheckConstraint('weekday BETWEEN 0 AND 6', name='ck_bell_schedule_day_weekday'),
         Index('ix_bell_schedule_day_schedule_id', 'schedule_id'),
@@ -537,9 +547,8 @@ class BellScheduleDay(Model):
 
 class Holiday(Model):
     """Days without classes. department_id NULL: for everyone; set: that department only."""
-    __table_args__ = (
-        CheckConstraint('end_date >= start_date', name='ck_holiday_dates'),
-    )
+
+    __table_args__ = (CheckConstraint('end_date >= start_date', name='ck_holiday_dates'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date] = mapped_column(Date)
@@ -556,6 +565,7 @@ class Timetable(Model):
     Publishing a draft from date D ends the version before it on D - 1, so versions never overlap
     and every past week keeps the routine it really had.
     """
+
     DRAFT = 'draft'
     PUBLISHED = 'published'
 
@@ -568,7 +578,7 @@ class Timetable(Model):
     semester_id: Mapped[int] = mapped_column(ForeignKey('semester.id', ondelete='CASCADE'))
     status: Mapped[str] = mapped_column(String(10), default=DRAFT, server_default=DRAFT)
     effective_from: Mapped[date | None] = mapped_column(Date)  # set on publishing
-    effective_to: Mapped[date | None] = mapped_column(Date)    # set when a newer version is published
+    effective_to: Mapped[date | None] = mapped_column(Date)  # set when a newer version is published
     note: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     created_by_user_id: Mapped[int | None] = mapped_column(
@@ -584,8 +594,11 @@ class Timetable(Model):
     created_by: Mapped[User | None] = relationship(foreign_keys=[created_by_user_id])
     published_by: Mapped[User | None] = relationship(foreign_keys=[published_by_user_id])
     entries: Mapped[list[TimetableEntry]] = relationship(
-        cascade='all, delete-orphan', passive_deletes=True, back_populates='timetable',
-        order_by='[TimetableEntry.weekday, TimetableEntry.start_time]')
+        cascade='all, delete-orphan',
+        passive_deletes=True,
+        back_populates='timetable',
+        order_by='[TimetableEntry.weekday, TimetableEntry.start_time]',
+    )
 
     @property
     def is_draft(self):
@@ -594,6 +607,7 @@ class Timetable(Model):
 
 class TimetableEntry(Model):
     """One class in the week: a weekday, local start and end times, a subject (or a title), a group, teachers, a room."""
+
     EVERY = 'every'
     ODD = 'odd'
     EVEN = 'even'
@@ -646,11 +660,17 @@ class TimetableEntryTeacher(Model):
 class RoutineChange(Model):
     """A change to the routine for one date only: a class cancelled, moved or taken by a substitute,
     or an extra class. The routine itself stays as published."""
+
     CANCEL = 'cancel'
     MOVE = 'move'
     SUBSTITUTE = 'substitute'
     EXTRA = 'extra'
-    KINDS: ClassVar[dict[str, str]] = {CANCEL: 'Cancelled', MOVE: 'Moved', SUBSTITUTE: 'Substitute', EXTRA: 'Extra class'}
+    KINDS: ClassVar[dict[str, str]] = {
+        CANCEL: 'Cancelled',
+        MOVE: 'Moved',
+        SUBSTITUTE: 'Substitute',
+        EXTRA: 'Extra class',
+    }
 
     __table_args__ = (
         one_of('kind', (CANCEL, MOVE, SUBSTITUTE, EXTRA), 'ck_routine_change_kind'),
@@ -702,6 +722,7 @@ class InstitutionSetting(Model):
     One row per changed option; no row means the server's default, from the environment or
     config.py. Key/value rather than one wide row, so new options need no migration.
     """
+
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
     value: Mapped[str] = mapped_column(Text)  # JSON
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
@@ -714,9 +735,8 @@ class InstitutionSetting(Model):
 
 class Condonation(Model):
     """An HOD or the Principal allowing a student in the condonation band to sit the exams anyway."""
-    __table_args__ = (
-        Index('uq_condonation_student_semester', 'student_id', 'semester_id', unique=True),
-    )
+
+    __table_args__ = (Index('uq_condonation_student_semester', 'student_id', 'semester_id', unique=True),)
     id: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(ForeignKey('student.id', ondelete='CASCADE'))
     semester_id: Mapped[int] = mapped_column(ForeignKey('semester.id', ondelete='CASCADE'))
@@ -733,9 +753,8 @@ class Condonation(Model):
 class Notification(Model):
     """Something a person should hear about without going to look: a change someone else made to
     their leave, attendance or exam eligibility (services/notifications.py). Shown under the bell."""
-    __table_args__ = (
-        Index('ix_notification_user_read', 'user_id', 'read_at'),
-    )
+
+    __table_args__ = (Index('ix_notification_user_read', 'user_id', 'read_at'),)
     id: Mapped[int] = mapped_column(primary_key=True)
     # Goes with the account: deleting a login deletes its notices (the database cascades).
     user_id: Mapped[int] = mapped_column(ForeignKey('user_account.id', ondelete='CASCADE', name='fk_notification_user'))

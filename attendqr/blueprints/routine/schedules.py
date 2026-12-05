@@ -1,4 +1,5 @@
 """The Calendar page: bell schedules and holidays, for the institution or one department."""
+
 from datetime import timedelta
 
 from flask import abort, flash, redirect, render_template, request, url_for
@@ -29,6 +30,7 @@ from .common import (
 
 # ── Calendar: bell schedules and holidays ────────────────────
 
+
 def _scope_from_form():
     """None for the institution, else a department id the user may manage."""
     scope = request.form.get('scope') or ''
@@ -45,15 +47,24 @@ def _scope_from_form():
 @role_required(*MANAGERS)
 def calendar():
     department_id = None if is_principal() else current_department_id()
-    schedules = (sorted(BellSchedule.query.all(), key=lambda s: (s.department_id is not None, s.name.lower()))
-                 if is_principal() else visible_schedules(department_id))
+    schedules = (
+        sorted(BellSchedule.query.all(), key=lambda s: (s.department_id is not None, s.name.lower()))
+        if is_principal()
+        else visible_schedules(department_id)
+    )
     today = local_now().date()
     holidays = Holiday.query.filter(Holiday.end_date >= today - timedelta(days=60)).order_by(Holiday.start_date).all()
     if not is_principal():
         holidays = [h for h in holidays if h.department_id in (None, department_id)]
-    return render_template('calendar.html', schedules=schedules, holidays=holidays, weekdays=WEEKDAYS,
-                           departments=ordered_departments_query().all(), can_manage_scope=can_manage_scope,
-                           today=today)
+    return render_template(
+        'calendar.html',
+        schedules=schedules,
+        holidays=holidays,
+        weekdays=WEEKDAYS,
+        departments=ordered_departments_query().all(),
+        can_manage_scope=can_manage_scope,
+        today=today,
+    )
 
 
 @bp.route('/calendar/schedules', methods=['POST'])
@@ -68,9 +79,14 @@ def new_schedule():
     schedule = BellSchedule(name=name[:60], department_id=department_id)
     db.session.add(schedule)
     db.session.flush()
-    log_activity('bell_schedule_created', f"Created bell schedule '{schedule.name}'"
-                 + (f" for {schedule.department.display_name}." if schedule.department else " for the institution."),
-                 'bell_schedule', schedule.id, department_id)
+    log_activity(
+        'bell_schedule_created',
+        f"Created bell schedule '{schedule.name}'"
+        + (f" for {schedule.department.display_name}." if schedule.department else " for the institution."),
+        'bell_schedule',
+        schedule.id,
+        department_id,
+    )
     db.session.commit()
     return redirect(url_for('routine.edit_schedule', id=schedule.id))
 
@@ -85,8 +101,12 @@ def edit_schedule(id):
     error = None
     if request.method == 'POST':
         try:
-            periods = parse_periods(request.form.getlist('label'), request.form.getlist('start'),
-                                    request.form.getlist('end'), set(request.form.getlist('is_break')))
+            periods = parse_periods(
+                request.form.getlist('label'),
+                request.form.getlist('start'),
+                request.form.getlist('end'),
+                set(request.form.getlist('is_break')),
+            )
             weekdays = {day for day in request.form.getlist('weekday', type=int) if 0 <= day <= 6}
             save_schedule(schedule, request.form.get('name'), periods, weekdays)
         except RoutineError as exc:
@@ -94,21 +114,41 @@ def edit_schedule(id):
             error = str(exc)
         else:
             days = ', '.join(WEEKDAYS[d][:3] for d in sorted(weekdays)) or 'no days yet'
-            log_activity('bell_schedule_updated', f"Updated bell schedule '{schedule.name}': {len(periods)} periods, "
-                         f"used on {days}.", 'bell_schedule', schedule.id, schedule.department_id)
+            log_activity(
+                'bell_schedule_updated',
+                f"Updated bell schedule '{schedule.name}': {len(periods)} periods, used on {days}.",
+                'bell_schedule',
+                schedule.id,
+                schedule.department_id,
+            )
             db.session.commit()
             flash(f"Saved {schedule.name}.", 'success')
             return redirect(url_for('routine.calendar'))
-    rows = [{'label': p.label, 'start': clock(p.start_time), 'end': clock(p.end_time), 'is_break': p.is_break}
-            for p in list(schedule.periods)]
+    rows = [
+        {'label': p.label, 'start': clock(p.start_time), 'end': clock(p.end_time), 'is_break': p.is_break}
+        for p in list(schedule.periods)
+    ]
     if request.method == 'POST':
-        rows = [{'label': label, 'start': start, 'end': end, 'is_break': str(i) in request.form.getlist('is_break')}
-                for i, (label, start, end) in enumerate(zip(request.form.getlist('label'), request.form.getlist('start'),
-                                                            request.form.getlist('end'), strict=False))]
+        rows = [
+            {'label': label, 'start': start, 'end': end, 'is_break': str(i) in request.form.getlist('is_break')}
+            for i, (label, start, end) in enumerate(
+                zip(
+                    request.form.getlist('label'),
+                    request.form.getlist('start'),
+                    request.form.getlist('end'),
+                    strict=False,
+                )
+            )
+        ]
     rows += [{'label': '', 'start': '', 'end': '', 'is_break': False} for _ in range(4)]  # room to add periods
-    used = {d.weekday for d in list(schedule.days)} if request.method == 'GET' else set(request.form.getlist('weekday', type=int))
-    return render_template('bell_schedule.html', schedule=schedule, rows=rows[:16], used=used, weekdays=WEEKDAYS,
-                           error=error), 400 if error else 200
+    used = (
+        {d.weekday for d in list(schedule.days)}
+        if request.method == 'GET'
+        else set(request.form.getlist('weekday', type=int))
+    )
+    return render_template(
+        'bell_schedule.html', schedule=schedule, rows=rows[:16], used=used, weekdays=WEEKDAYS, error=error
+    ), 400 if error else 200
 
 
 @bp.route('/calendar/schedules/<int:id>/delete', methods=['POST'])
@@ -118,8 +158,13 @@ def delete_schedule(id):
     schedule = db.get_or_404(BellSchedule, id)
     if not can_manage_scope(schedule.department_id):
         abort(403)
-    log_activity('bell_schedule_deleted', f"Deleted bell schedule '{schedule.name}'.", 'bell_schedule', schedule.id,
-                 schedule.department_id)
+    log_activity(
+        'bell_schedule_deleted',
+        f"Deleted bell schedule '{schedule.name}'.",
+        'bell_schedule',
+        schedule.id,
+        schedule.department_id,
+    )
     db.session.delete(schedule)
     db.session.commit()
     flash("Schedule deleted. Classes in routines keep their times.", 'success')
@@ -132,8 +177,9 @@ def delete_schedule(id):
 def add_holiday():
     department_id = _scope_from_form()
     try:
-        holiday = new_holiday(request.form.get('title'), request.form.get('start_date'),
-                              request.form.get('end_date'), department_id)
+        holiday = new_holiday(
+            request.form.get('title'), request.form.get('start_date'), request.form.get('end_date'), department_id
+        )
     except RoutineError as exc:
         flash(str(exc), 'danger')
         return redirect(url_for('routine.calendar'))
@@ -141,9 +187,14 @@ def add_holiday():
     db.session.flush()
     start, end = holiday.start_date, holiday.end_date
     span = f"{start:%d %b %Y}" if start == end else f"{start:%d %b} to {end:%d %b %Y}"
-    log_activity('holiday_added', f"Added holiday '{holiday.title}' ({span})"
-                 + (f" for {holiday.department.display_name}." if holiday.department else "."),
-                 'holiday', holiday.id, department_id)
+    log_activity(
+        'holiday_added',
+        f"Added holiday '{holiday.title}' ({span})"
+        + (f" for {holiday.department.display_name}." if holiday.department else "."),
+        'holiday',
+        holiday.id,
+        department_id,
+    )
     db.session.commit()
     flash(f"Holiday added: {holiday.title}.", 'success')
     return redirect(url_for('routine.calendar'))
@@ -156,8 +207,13 @@ def delete_holiday(id):
     holiday = db.get_or_404(Holiday, id)
     if not can_manage_scope(holiday.department_id):
         abort(403)
-    log_activity('holiday_removed', f"Removed holiday '{holiday.title}' ({holiday.start_date:%d %b %Y}).",
-                 'holiday', holiday.id, holiday.department_id)
+    log_activity(
+        'holiday_removed',
+        f"Removed holiday '{holiday.title}' ({holiday.start_date:%d %b %Y}).",
+        'holiday',
+        holiday.id,
+        holiday.department_id,
+    )
     db.session.delete(holiday)
     db.session.commit()
     return redirect(url_for('routine.calendar'))

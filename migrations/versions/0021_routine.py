@@ -5,6 +5,7 @@ Revises: 0020_subject_options
 Create Date: 2026-11-15
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -72,10 +73,12 @@ def upgrade():
         sa.Column('published_by_user_id', sa.Integer(), nullable=True),
         sa.ForeignKeyConstraint(['department_id'], ['department.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['semester_id'], ['semester.id'], ondelete='CASCADE'),
-        sa.ForeignKeyConstraint(['created_by_user_id'], ['user_account.id'], ondelete='SET NULL',
-                                name='fk_timetable_created_by_user'),
-        sa.ForeignKeyConstraint(['published_by_user_id'], ['user_account.id'], ondelete='SET NULL',
-                                name='fk_timetable_published_by_user'),
+        sa.ForeignKeyConstraint(
+            ['created_by_user_id'], ['user_account.id'], ondelete='SET NULL', name='fk_timetable_created_by_user'
+        ),
+        sa.ForeignKeyConstraint(
+            ['published_by_user_id'], ['user_account.id'], ondelete='SET NULL', name='fk_timetable_published_by_user'
+        ),
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index('ix_timetable_semester_id', 'timetable', ['semester_id'])

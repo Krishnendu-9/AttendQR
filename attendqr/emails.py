@@ -1,4 +1,5 @@
 """Email address rules: a valid address, and the domains staff accounts may use (ALLOWED_STAFF_DOMAINS)."""
+
 import re
 
 from flask import current_app

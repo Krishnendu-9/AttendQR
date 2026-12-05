@@ -4,6 +4,7 @@ Rule: a class held during a student's approved leave does not count for that stu
 either way. It is left out of both classes held and classes attended, so leave
 neither lowers nor raises a percentage. Reports show such classes as "L".
 """
+
 from collections import defaultdict
 from datetime import timedelta
 
@@ -55,14 +56,15 @@ class LeaveWindows:
         if not ids:
             return
         rows = db.session.query(
-            LeaveRequest.student_id, LeaveRequest.start_date, LeaveRequest.end_date,
-            LeaveRequest.starts_at, LeaveRequest.ends_at,
+            LeaveRequest.student_id,
+            LeaveRequest.start_date,
+            LeaveRequest.end_date,
+            LeaveRequest.starts_at,
+            LeaveRequest.ends_at,
         ).filter(LeaveRequest.student_id.in_(ids), LeaveRequest.status == LeaveRequest.APPROVED)
         for student_id, start, end, starts_at, ends_at in rows:
             # The window fixed at approval; one approved before it was stored follows the zone now.
-            self._windows[student_id].append(
-                (starts_at, ends_at) if starts_at and ends_at else window_for(start, end)
-            )
+            self._windows[student_id].append((starts_at, ends_at) if starts_at and ends_at else window_for(start, end))
 
     def __bool__(self):
         return bool(self._windows)
@@ -76,6 +78,7 @@ class LeaveWindows:
 
 
 # ── Requests ─────────────────────────────────────────────────
+
 
 def parse_leave_form(form, student):
     """Validate a student's leave request. Returns (values, error)."""
@@ -123,8 +126,10 @@ def recent_requests_error(user_id):
         ActivityLog.created_at >= since,
     ).count()
     if sent >= MAX_REQUESTS_PER_PERIOD:
-        return (f"You have sent {sent} leave requests in the last {REQUEST_LIMIT_DAYS} days, the most allowed. "
-                "Wait a few days, or ask your HOD.")
+        return (
+            f"You have sent {sent} leave requests in the last {REQUEST_LIMIT_DAYS} days, the most allowed. "
+            "Wait a few days, or ask your HOD."
+        )
     return None
 
 

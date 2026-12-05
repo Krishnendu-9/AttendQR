@@ -1,4 +1,5 @@
 """`flask seed-demo`: sample data for demonstrations."""
+
 from attendqr.extensions import db
 from attendqr.models import Attendance, AuditChain, ClassSession, Department, Student, User
 from attendqr.services.audit import verify_chain
@@ -44,8 +45,7 @@ def test_demo_has_students_in_shortage_and_pages_render(app, client_for):
     client = client_for('principal@example.com', DEMO_PASSWORD)
 
     department = Department.query.order_by(Department.id).first()
-    shortage = client.get(f'/reports/shortage?department_id={department.id}&semester_id='
-                          f'{department.semesters[0].id}')
+    shortage = client.get(f'/reports/shortage?department_id={department.id}&semester_id={department.semesters[0].id}')
     assert shortage.status_code == 200
     assert b'MCA2024' in shortage.data  # roll numbers of the MCA class appear in the shortage table
     for url in ('/', '/reports', '/students', '/sessions'):
@@ -123,8 +123,16 @@ def test_demo_has_a_lab_split_into_two_batches(app):
     assert lab_sessions and {s.subject.paper_code for s in lab_sessions} == {'MCA C191', 'MCA C192'}
 
     semester = groups[0].semester
-    filters = ReportFilters(department_id=semester.department_id, semester_id=semester.id, subject_id=None,
-                            parsed_from=None, parsed_to=None, date_from='', date_to='', error=None)
+    filters = ReportFilters(
+        department_id=semester.department_id,
+        semester_id=semester.id,
+        subject_id=None,
+        parsed_from=None,
+        parsed_to=None,
+        date_from='',
+        date_to='',
+        error=None,
+    )
     with app.test_request_context():
         sessions, rows = build_attendance_matrix(filters)
     gr1_lab = next(s for s in sessions if s.group_id == groups[0].id)
@@ -195,8 +203,7 @@ def test_the_integrity_report_finds_the_demo_pair(app):
     from attendqr.services.integrity import build_integrity_report
 
     seed_demo(DEMO_PASSWORD)
-    semester = Semester.query.filter_by(name='Semester 1').join(Department).filter(
-        Department.name.like('%(MCA)')).one()
+    semester = Semester.query.filter_by(name='Semester 1').join(Department).filter(Department.name.like('%(MCA)')).one()
     with app.test_request_context():
         report = build_integrity_report(semester.department_id, semester.id)
     assert len(report.pairs) == 1 and report.pairs[0]['share'] >= 50

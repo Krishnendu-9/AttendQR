@@ -1,4 +1,5 @@
 """What templates can use: filters, globals, and the values injected into every page."""
+
 import os
 
 from flask import current_app, url_for
@@ -64,6 +65,7 @@ def register_template_helpers(app):
     app.jinja_env.globals['avatar_initials'] = avatar_initials
     # Subject colours in the routine: subject_color(subject) is a key for the .subject-<key> class.
     from .services.subject_colors import SUBJECT_COLORS, subject_color
+
     app.jinja_env.globals['subject_color'] = subject_color
     app.jinja_env.globals['subject_color_choices'] = list(SUBJECT_COLORS.items())
 

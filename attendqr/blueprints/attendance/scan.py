@@ -1,4 +1,5 @@
 """QR attendance, student side: the scan link in the QR, the confirmation page, and marking."""
+
 from dataclasses import dataclass
 
 from flask import (
@@ -40,6 +41,7 @@ from . import bp
 
 # ── Student side ─────────────────────────────────────────────
 
+
 def _session_info(class_session):
     return {
         'subject': session_display_name(class_session),
@@ -51,14 +53,17 @@ def _session_info(class_session):
 
 
 def _status_page(title, message, status=200, session_info=None, student=None):
-    response = make_response(render_template(
-        'scan_qr.html',
-        status_title=title,
-        status_message=message,
-        session_info=session_info,
-        can_mark_attendance=False,
-        student=student,
-    ), status)
+    response = make_response(
+        render_template(
+            'scan_qr.html',
+            status_title=title,
+            status_message=message,
+            session_info=session_info,
+            can_mark_attendance=False,
+            student=student,
+        ),
+        status,
+    )
     return ensure_device_cookie(response)
 
 
@@ -113,6 +118,7 @@ def _grant_refusal(grant):
 @dataclass(frozen=True)
 class Refusal:
     """Why a student cannot mark attendance with this scan, for the confirmation page and the JSON reply."""
+
     title: str
     message: str
     status: int
@@ -140,11 +146,16 @@ def _marking_refusal(student, class_session, grant):
         return Refusal(LEFT_COLLEGE_TITLE, LEFT_COLLEGE_MESSAGE, 403, metric='student_left', clear_grant=True)
     subject = class_session.subject
     if student.department_id != subject.department_id or student.semester_id != subject.semester_id:
-        return Refusal('Wrong Class', f'This QR code is only for {subject.department.display_name} - {subject.semester.name}.',
-                       403, metric='wrong_class')
+        return Refusal(
+            'Wrong Class',
+            f'This QR code is only for {subject.department.display_name} - {subject.semester.name}.',
+            403,
+            metric='wrong_class',
+        )
     if not may_attend(student, class_session):
-        return Refusal('Wrong Group', f'This QR code is only for {describe_group(class_session)}.', 403,
-                       metric='wrong_group')
+        return Refusal(
+            'Wrong Group', f'This QR code is only for {describe_group(class_session)}.', 403, metric='wrong_group'
+        )
     device_error = device_binding_error(student, read_device_cookie())
     if device_error:
         return Refusal('Device Verification Failed', device_error, 403, metric='device_rejected')
@@ -218,20 +229,24 @@ def attend():
     info = _session_info(class_session)
     student = _current_student()
     if student is None:
-        return _status_page('Student Login Required', 'Attendance marking is only available for student accounts.', 403, info)
+        return _status_page(
+            'Student Login Required', 'Attendance marking is only available for student accounts.', 403, info
+        )
 
     refusal = _marking_refusal(student, class_session, grant)
     if refusal:
         return _refusal_page(refusal, info, student)
 
-    response = make_response(render_template(
-        'scan_qr.html',
-        status_title='Mark Attendance',
-        status_message='Confirm your student account to register attendance for this session.',
-        session_info=info,
-        student=student,
-        can_mark_attendance=True,
-    ))
+    response = make_response(
+        render_template(
+            'scan_qr.html',
+            status_title='Mark Attendance',
+            status_message='Confirm your student account to register attendance for this session.',
+            session_info=info,
+            student=student,
+            can_mark_attendance=True,
+        )
+    )
     return ensure_device_cookie(response)
 
 
@@ -271,12 +286,16 @@ def mark_attendance():
     if registers_device:
         student.device_id = device_id
 
-    db.session.add(Attendance(
-        student_id=student.id, session_id=class_session.id, timestamp=utc_now(),
-        scan_ip=scan_grant_ip(grant) if scan_ip_recording_enabled() else None,
-        scan_grant=grant['id'],
-        new_device=registers_device,
-    ))
+    db.session.add(
+        Attendance(
+            student_id=student.id,
+            session_id=class_session.id,
+            timestamp=utc_now(),
+            scan_ip=scan_grant_ip(grant) if scan_ip_recording_enabled() else None,
+            scan_grant=grant['id'],
+            new_device=registers_device,
+        )
+    )
     try:
         db.session.commit()
     except IntegrityError:

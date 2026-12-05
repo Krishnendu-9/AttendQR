@@ -5,6 +5,7 @@ Revises: 0016_encrypt_totp_secrets
 Create Date: 2026-11-15
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -21,8 +22,12 @@ def upgrade():
         sa.Column('value', sa.Text(), nullable=False),
         sa.Column('updated_at', sa.DateTime(), nullable=False),
         sa.Column('updated_by_user_id', sa.Integer(), nullable=True),
-        sa.ForeignKeyConstraint(['updated_by_user_id'], ['user_account.id'], ondelete='SET NULL',
-                                name='fk_institution_setting_updated_by_user'),
+        sa.ForeignKeyConstraint(
+            ['updated_by_user_id'],
+            ['user_account.id'],
+            ondelete='SET NULL',
+            name='fk_institution_setting_updated_by_user',
+        ),
         sa.PrimaryKeyConstraint('key'),
     )
 

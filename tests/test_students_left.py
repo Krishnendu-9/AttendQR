@@ -1,4 +1,5 @@
 """Students who left the college: their time in the class ends, and every record stays."""
+
 import html
 import re
 
@@ -59,7 +60,9 @@ def test_reports_end_their_time_in_the_class_when_they_left(data, client_for, ap
         shortage = build_shortage_report(report_filters(data), 80)
         eligibility = build_eligibility(data.mca_id, data.sem1_id)
     rahul = next(row for row in rows if row['student'].id == data.student_id)
-    assert (rahul['total'], rahul['counted']) == (1, 1) and rahul['left_at'] is not None  # the later class is not theirs
+    assert (rahul['total'], rahul['counted']) == (1, 1) and rahul[
+        'left_at'
+    ] is not None  # the later class is not theirs
     assert data.student_id not in {row['student'].id for row in shortage['rows']}  # nobody to chase
     assert shortage['class_size'] == 1
     assert data.student_id not in {row['student'].id for row in eligibility.rows}
@@ -86,9 +89,20 @@ def test_a_student_who_left_can_be_restored_from_now_on(data, client_for, app):
 def test_a_student_who_left_is_not_moved_but_restored_first(data, client_for):
     hod = client_for(data.hod)
     mark_left(hod, data.student_id)
-    text = page(post(client_for(data.principal), f'/students/{data.student_id}/edit', {
-        'name': 'Rahul Das', 'roll_no': 'MCA001', 'email': data.student, 'department_id': data.mca_id,
-        'semester_id': data.sem2_id}, follow_redirects=True))
+    text = page(
+        post(
+            client_for(data.principal),
+            f'/students/{data.student_id}/edit',
+            {
+                'name': 'Rahul Das',
+                'roll_no': 'MCA001',
+                'email': data.student,
+                'department_id': data.mca_id,
+                'semester_id': data.sem2_id,
+            },
+            follow_redirects=True,
+        )
+    )
     assert 'Restore them before moving them' in text
     assert db.session.get(Student, data.student_id).semester_id == data.sem1_id
 
@@ -102,9 +116,17 @@ def test_a_student_who_left_gets_no_login_until_restored(data, client_for, app):
 
     text = page(post(hod, f'/students/{data.student_id}/reset-password', follow_redirects=True))
     assert 'Restore them first' in text
-    post(hod, f'/students/{data.student_id}/edit', {
-        'name': 'Rahul D', 'roll_no': 'MCA001', 'email': data.student, 'department_id': data.mca_id,
-        'semester_id': data.sem1_id})
+    post(
+        hod,
+        f'/students/{data.student_id}/edit',
+        {
+            'name': 'Rahul D',
+            'roll_no': 'MCA001',
+            'email': data.student,
+            'department_id': data.mca_id,
+            'semester_id': data.sem1_id,
+        },
+    )
     assert db.session.get(Student, data.student_id).name == 'Rahul D'
     assert User.query.filter_by(student_id=data.student_id).first() is None
 
@@ -141,9 +163,17 @@ def test_a_locked_semester_keeps_everyone_who_was_in_it_when_it_was_locked(data,
     assert before == {data.student_id, data.student2_id}
 
     mark_left(hod, data.student_id)  # allowed while locked: it changes nothing final
-    post(client_for(data.principal), f'/students/{data.student2_id}/edit', {
-        'name': 'Priya Sen', 'roll_no': 'MCA002', 'email': data.student2, 'department_id': data.mca_id,
-        'semester_id': data.sem2_id})
+    post(
+        client_for(data.principal),
+        f'/students/{data.student2_id}/edit',
+        {
+            'name': 'Priya Sen',
+            'roll_no': 'MCA002',
+            'email': data.student2,
+            'department_id': data.mca_id,
+            'semester_id': data.sem2_id,
+        },
+    )
     db.session.expire_all()
     assert db.session.get(Student, data.student_id).left_at is not None
     assert db.session.get(Student, data.student2_id).semester_id == data.sem2_id

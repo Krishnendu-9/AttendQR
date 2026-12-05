@@ -1,4 +1,5 @@
 """Recording the IP address of each QR scan, showing it to staff, and clearing it after the retention period."""
+
 from datetime import timedelta
 
 import pytest
@@ -19,8 +20,9 @@ def scan_and_mark(app, data, scan_ip=SCAN_IP, mark_ip='127.0.0.9'):
     phone = app.test_client()
     login(phone, data.student)
     phone.get(f'/scan/{make_qr_token(class_session.id)}', environ_base={'REMOTE_ADDR': scan_ip})
-    result = phone.post('/attend/mark', json={}, environ_base={'REMOTE_ADDR': mark_ip},
-                        headers={'X-CSRFToken': _csrf(phone)})
+    result = phone.post(
+        '/attend/mark', json={}, environ_base={'REMOTE_ADDR': mark_ip}, headers={'X-CSRFToken': _csrf(phone)}
+    )
     assert result.get_json()['success'] is True
     return class_session, Attendance.query.filter_by(session_id=class_session.id).one()
 
@@ -60,8 +62,11 @@ def test_address_is_not_shown_to_students_or_in_the_reports_api(app, data, clien
 
 def test_manual_entries_have_no_address(data, client_for):
     class_session = add_session(data)
-    post(client_for(data.teacher), f'/sessions/{class_session.id}/attendance',
-         {'student_id': data.student_id, 'note': 'Phone battery died'})
+    post(
+        client_for(data.teacher),
+        f'/sessions/{class_session.id}/attendance',
+        {'student_id': data.student_id, 'note': 'Phone battery died'},
+    )
     assert Attendance.query.filter_by(session_id=class_session.id).one().scan_ip is None
 
 
@@ -76,8 +81,12 @@ def test_zero_retention_records_nothing(app, data):
 
 def _entry_with_ip(data, days_ago, ip):
     class_session = add_session(data, days_ago=days_ago)
-    entry = Attendance(student_id=data.student_id, session_id=class_session.id,
-                       timestamp=utc_now() - timedelta(days=days_ago), scan_ip=ip)
+    entry = Attendance(
+        student_id=data.student_id,
+        session_id=class_session.id,
+        timestamp=utc_now() - timedelta(days=days_ago),
+        scan_ip=ip,
+    )
     db.session.add(entry)
     db.session.commit()
     return entry.id
@@ -111,10 +120,12 @@ def test_the_app_purges_on_its_own(app, data):
 @pytest.mark.parametrize('value', ['off', '-1', '2.5'])
 def test_invalid_retention_stops_the_app_starting(tmp_path, value):
     with pytest.raises(ValueError, match='SCAN_IP_RETENTION_DAYS'):
-        create_app({
-            'TESTING': True,
-            'SECRET_KEY': 'x' * 32,
-            'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'bad.db').as_posix()}",
-            'SCAN_IP_RETENTION_DAYS': value,
-            'AUTO_MIGRATE': False,
-        })
+        create_app(
+            {
+                'TESTING': True,
+                'SECRET_KEY': 'x' * 32,
+                'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'bad.db').as_posix()}",
+                'SCAN_IP_RETENTION_DAYS': value,
+                'AUTO_MIGRATE': False,
+            }
+        )

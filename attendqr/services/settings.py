@@ -13,6 +13,7 @@ Reads must be cheap: to_local() asks for the time zone for every timestamp a pag
 All rows are loaded with one query, once per app context (every request has its own),
 and kept in flask.g; saving clears that copy.
 """
+
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -43,6 +44,7 @@ class SettingError(ValueError):
 
 # ── Parsing: form text, stored JSON or config values to a clean value ──
 
+
 def _text(value):
     text = normalize_text(value)
     if len(text) > MAX_INSTITUTION_NAME_LENGTH:
@@ -67,6 +69,7 @@ def _percent(low, high):
         if not low <= number <= high:
             raise SettingError(f"Enter a percentage from {low} to {high}.")
         return number
+
     return parse
 
 
@@ -117,14 +120,15 @@ def _weekdays(value):
 
 # ── The registry ─────────────────────────────────────────────
 
+
 @dataclass(frozen=True)
 class SettingSpec:
     key: str
     label: str
     section: str
     help: str
-    kind: str          # how the page shows it: text, percent, timezone, weekdays, weekday, bool, word
-    config_key: str    # where the server default comes from
+    kind: str  # how the page shows it: text, percent, timezone, weekdays, weekday, bool, word
+    config_key: str  # where the server default comes from
     parse: Callable[[Any], Any]
     config_path: tuple = ()  # inside a config dict: ('semester', 0) is TERMS['semester'][0]
 
@@ -137,59 +141,143 @@ class SettingSpec:
 
 SECTIONS = (
     ('institution', 'Institution', 'How the institution is named in the app and in exported reports.'),
-    ('attendance', 'Attendance rules',
-     'The percentages students are measured against. Changing them changes every report at once.'),
+    (
+        'attendance',
+        'Attendance rules',
+        'The percentages students are measured against. Changing them changes every report at once.',
+    ),
     ('calendar', 'Calendar', 'The time zone dates and times follow, and the shape of the week.'),
     ('routine', 'Routine', 'Who may change the class routine for one date.'),
-    ('terms', 'Terms', ('The words the app uses, for an institution that says "Course" or "Batch". Web addresses '
-                       'and earlier activity log entries keep the usual words.')),
+    (
+        'terms',
+        'Terms',
+        (
+            'The words the app uses, for an institution that says "Course" or "Batch". Web addresses '
+            'and earlier activity log entries keep the usual words.'
+        ),
+    ),
 )
 
-SETTINGS = {spec.key: spec for spec in (
-    SettingSpec('institution_name', 'Institution name', 'institution',
-                'Shown in the sidebar, page titles and exported reports. Leave it empty to show only AttendQR.',
-                'text', 'INSTITUTION_NAME', _text),
-    SettingSpec('attendance_target', 'Attendance target', 'attendance',
-                'Students below it are warned on their dashboard, and the shortage list starts from it.',
-                'percent', 'ATTENDANCE_TARGET', _percent(1, 99)),
-    SettingSpec('eligibility_percent', 'Exam eligibility', 'attendance',
-                'At or above this a student may sit the exams.',
-                'percent', 'ELIGIBILITY_PERCENT', _percent(1, 100)),
-    SettingSpec('condonation_percent', 'Condonation limit', 'attendance',
-                'From here up to the eligibility percentage, the HOD or Principal may condone a shortage with a '
-                'reason. Below it a student is detained.',
-                'percent', 'CONDONATION_PERCENT', _percent(1, 100)),
-    SettingSpec('timezone', 'Time zone', 'calendar',
-                ('Times are stored in UTC and shown in this zone. "Today", report dates and the days of new leave '
-                 'follow it. Changing it later moves report date filters, but approved leave keeps the classes '
-                 'it excused, so past percentages do not change.'),
-                'timezone', 'TIMEZONE', _timezone),
-    SettingSpec('working_days', 'Working days', 'calendar',
-                'The days classes can be held. The class routine will use them.',
-                'weekdays', 'WORKING_DAYS', _weekdays),
-    SettingSpec('week_starts_on', 'First day of the week', 'calendar',
-                ('Weekly analytics, the integrity report and odd and even weeks in the routine count weeks from '
-                 'this day. Changing it during a term can swap odd and even weeks in published routines, past '
-                 'weeks included.'),
-                'weekday', 'WEEK_STARTS_ON', _weekday),
-    SettingSpec('teachers_change_own_classes', 'Teachers may change their own classes', 'routine',
-                'A teacher can cancel or move a class they teach, for one date and with a reason, until the class '
-                'ends. Substitutes, extra classes and changes to past classes are always for the HOD or Principal.',
-                'bool', 'TEACHERS_CHANGE_OWN_CLASSES', _flag),
-)}
+SETTINGS = {
+    spec.key: spec
+    for spec in (
+        SettingSpec(
+            'institution_name',
+            'Institution name',
+            'institution',
+            'Shown in the sidebar, page titles and exported reports. Leave it empty to show only AttendQR.',
+            'text',
+            'INSTITUTION_NAME',
+            _text,
+        ),
+        SettingSpec(
+            'attendance_target',
+            'Attendance target',
+            'attendance',
+            'Students below it are warned on their dashboard, and the shortage list starts from it.',
+            'percent',
+            'ATTENDANCE_TARGET',
+            _percent(1, 99),
+        ),
+        SettingSpec(
+            'eligibility_percent',
+            'Exam eligibility',
+            'attendance',
+            'At or above this a student may sit the exams.',
+            'percent',
+            'ELIGIBILITY_PERCENT',
+            _percent(1, 100),
+        ),
+        SettingSpec(
+            'condonation_percent',
+            'Condonation limit',
+            'attendance',
+            'From here up to the eligibility percentage, the HOD or Principal may condone a shortage with a '
+            'reason. Below it a student is detained.',
+            'percent',
+            'CONDONATION_PERCENT',
+            _percent(1, 100),
+        ),
+        SettingSpec(
+            'timezone',
+            'Time zone',
+            'calendar',
+            (
+                'Times are stored in UTC and shown in this zone. "Today", report dates and the days of new leave '
+                'follow it. Changing it later moves report date filters, but approved leave keeps the classes '
+                'it excused, so past percentages do not change.'
+            ),
+            'timezone',
+            'TIMEZONE',
+            _timezone,
+        ),
+        SettingSpec(
+            'working_days',
+            'Working days',
+            'calendar',
+            'The days classes can be held. The class routine will use them.',
+            'weekdays',
+            'WORKING_DAYS',
+            _weekdays,
+        ),
+        SettingSpec(
+            'week_starts_on',
+            'First day of the week',
+            'calendar',
+            (
+                'Weekly analytics, the integrity report and odd and even weeks in the routine count weeks from '
+                'this day. Changing it during a term can swap odd and even weeks in published routines, past '
+                'weeks included.'
+            ),
+            'weekday',
+            'WEEK_STARTS_ON',
+            _weekday,
+        ),
+        SettingSpec(
+            'teachers_change_own_classes',
+            'Teachers may change their own classes',
+            'routine',
+            'A teacher can cancel or move a class they teach, for one date and with a reason, until the class '
+            'ends. Substitutes, extra classes and changes to past classes are always for the HOD or Principal.',
+            'bool',
+            'TEACHERS_CHANGE_OWN_CLASSES',
+            _flag,
+        ),
+    )
+}
 
 
-TERM_NAMES = {'department': 'Department', 'semester': 'Semester', 'subject': 'Subject', 'group': 'Group',
-              'paper_code': 'Paper code'}
+TERM_NAMES = {
+    'department': 'Department',
+    'semester': 'Semester',
+    'subject': 'Subject',
+    'group': 'Group',
+    'paper_code': 'Paper code',
+}
 for _name, _label in TERM_NAMES.items():
     for _index, _form in ((0, ''), (1, 's')):
         _key = f'term_{_name}{_form}'
         SETTINGS[_key] = SettingSpec(
-            _key, f"{_label}{' (plural)' if _index else ''}", 'terms',
-            f'The word for "{_label.lower()}{"s" if _index else ""}".', 'word', 'TERMS', _word, (_name, _index))
+            _key,
+            f"{_label}{' (plural)' if _index else ''}",
+            'terms',
+            f'The word for "{_label.lower()}{"s" if _index else ""}".',
+            'word',
+            'TERMS',
+            _word,
+            (_name, _index),
+        )
 for _role, _label in Config.ROLE_NAMES.items():
-    SETTINGS[f'role_{_role}'] = SettingSpec(f'role_{_role}', f"Role: {_label}", 'terms',
-                                            f'What the {_label} role is called.', 'word', 'ROLE_NAMES', _word, (_role,))
+    SETTINGS[f'role_{_role}'] = SettingSpec(
+        f'role_{_role}',
+        f"Role: {_label}",
+        'terms',
+        f'What the {_label} role is called.',
+        'word',
+        'ROLE_NAMES',
+        _word,
+        (_role,),
+    )
 
 
 def term(name, plural=False):
@@ -205,8 +293,9 @@ def _cross_error(value_of):
     """(key, message) when values break a rule between settings, else None."""
     condonation, eligibility = value_of('condonation_percent'), value_of('eligibility_percent')
     if condonation > eligibility:
-        return 'condonation_percent', (f"The condonation limit cannot be above the exam eligibility percentage "
-                                       f"({eligibility}%).")
+        return 'condonation_percent', (
+            f"The condonation limit cannot be above the exam eligibility percentage ({eligibility}%)."
+        )
     return None
 
 
@@ -225,6 +314,7 @@ def display(key, value):
 
 
 # ── Reading ──────────────────────────────────────────────────
+
 
 def _stored():
     """{key: value} of the valid rows, loaded once per app context."""
@@ -245,8 +335,10 @@ def _stored():
             current_app.logger.warning("Ignoring the saved setting %s: %r is not a valid value.", key, raw)
     # A changed server default can break a rule with a saved value; then use both defaults.
     if _cross_error(lambda key: stored[key] if key in stored else SETTINGS[key].default()):
-        current_app.logger.warning("The saved condonation and eligibility percentages conflict with the server "
-                                   "defaults; using the defaults for both until they are saved again.")
+        current_app.logger.warning(
+            "The saved condonation and eligibility percentages conflict with the server "
+            "defaults; using the defaults for both until they are saved again."
+        )
         stored.pop('condonation_percent', None)
         stored.pop('eligibility_percent', None)
     g.setdefault(_CACHE_KEY, stored)
@@ -270,9 +362,13 @@ def institution_name():
 
 # ── Changing ─────────────────────────────────────────────────
 
+
 def _log_change(key, old, new, how='Changed'):
-    log_activity('setting_changed', f"{how} the setting {SETTINGS[key].label}: {display(key, old)} to "
-                 f"{display(key, new)}.", 'setting')
+    log_activity(
+        'setting_changed',
+        f"{how} the setting {SETTINGS[key].label}: {display(key, old)} to {display(key, new)}.",
+        'setting',
+    )
 
 
 def save_settings(submitted, user):

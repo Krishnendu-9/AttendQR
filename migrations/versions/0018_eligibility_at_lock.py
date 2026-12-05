@@ -8,6 +8,7 @@ Revises: 0017_institution_settings
 Create Date: 2026-11-15
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

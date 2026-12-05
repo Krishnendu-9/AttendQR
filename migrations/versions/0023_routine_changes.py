@@ -5,6 +5,7 @@ Revises: 0022_session_occurrence
 Create Date: 2026-11-15
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -42,8 +43,9 @@ def upgrade():
         sa.ForeignKeyConstraint(['subject_id'], ['subject.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['group_id'], ['class_group.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['session_id'], ['class_session.id'], ondelete='SET NULL'),
-        sa.ForeignKeyConstraint(['created_by_user_id'], ['user_account.id'], ondelete='SET NULL',
-                                name='fk_routine_change_created_by_user'),
+        sa.ForeignKeyConstraint(
+            ['created_by_user_id'], ['user_account.id'], ondelete='SET NULL', name='fk_routine_change_created_by_user'
+        ),
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index('ix_routine_change_entry_date', 'routine_change', ['timetable_entry_id', 'date'])

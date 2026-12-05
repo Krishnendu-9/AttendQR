@@ -1,4 +1,5 @@
 """Initials in avatars and name circles: titles and a leading role word in an email are not initials."""
+
 import re
 
 import pytest
@@ -9,19 +10,22 @@ from attendqr.models import Teacher
 from conftest import make_account
 
 
-@pytest.mark.parametrize(('name', 'from_email', 'expected'), [
-    ('Dr. Manas Ghosh', False, 'MG'),
-    ('Prof. Asha Rao', False, 'AR'),
-    ('Smt. Ritika Sharma', False, 'RS'),
-    ('Aditi Kundu', False, 'AK'),
-    ('Chocolate', False, 'C'),
-    ('hod.partha.sarkar', True, 'PS'),   # the role word starting the email is not a name
-    ('teacher.ravi', True, 'R'),
-    ('principal', True, 'P'),            # nothing else to go on: keep it
-    ('hod.partha.sarkar', False, 'HP'),  # only email names drop a leading role word
-    ('Dr.', False, 'D'),
-    ('', False, '?'),
-])
+@pytest.mark.parametrize(
+    ('name', 'from_email', 'expected'),
+    [
+        ('Dr. Manas Ghosh', False, 'MG'),
+        ('Prof. Asha Rao', False, 'AR'),
+        ('Smt. Ritika Sharma', False, 'RS'),
+        ('Aditi Kundu', False, 'AK'),
+        ('Chocolate', False, 'C'),
+        ('hod.partha.sarkar', True, 'PS'),  # the role word starting the email is not a name
+        ('teacher.ravi', True, 'R'),
+        ('principal', True, 'P'),  # nothing else to go on: keep it
+        ('hod.partha.sarkar', False, 'HP'),  # only email names drop a leading role word
+        ('Dr.', False, 'D'),
+        ('', False, '?'),
+    ],
+)
 def test_avatar_initials(name, from_email, expected):
     assert avatar_initials(name, from_email=from_email) == expected
 

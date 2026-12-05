@@ -1,4 +1,5 @@
 """Spot checks: random students marked present, confirmed in the room or removed."""
+
 import html
 from datetime import timedelta
 
@@ -70,17 +71,22 @@ def test_a_student_not_in_the_room_loses_the_attendance_and_it_is_logged(data, c
     post(client, f'/sessions/{class_session.id}/spot-checks')
     check = SpotCheck.query.first()
 
-    response = post(client, f'/sessions/{class_session.id}/spot-checks/{check.id}', {'result': 'absent'},
-                    follow_redirects=True)
+    response = post(
+        client, f'/sessions/{class_session.id}/spot-checks/{check.id}', {'result': 'absent'}, follow_redirects=True
+    )
 
     db.session.expire_all()
     assert check.result == 'absent'
     assert Attendance.query.filter_by(session_id=class_session.id, student_id=check.student_id).count() == 0
     assert ActivityLog.query.filter_by(action='spot_check_failed').count() == 1
-    assert 'Not in the room at a spot check' in ActivityLog.query.filter_by(action='attendance_removed').one().description
+    assert (
+        'Not in the room at a spot check' in ActivityLog.query.filter_by(action='attendance_removed').one().description
+    )
     assert 'attendance removed' in page(response)
     # Answering twice changes nothing.
-    again = post(client, f'/sessions/{class_session.id}/spot-checks/{check.id}', {'result': 'present'}, follow_redirects=True)
+    again = post(
+        client, f'/sessions/{class_session.id}/spot-checks/{check.id}', {'result': 'present'}, follow_redirects=True
+    )
     assert 'already been answered' in page(again)
 
 
@@ -98,8 +104,12 @@ def test_only_staff_who_can_open_the_session_can_check(data, client_for):
     assert post(client_for(data.other_teacher), f'/sessions/{class_session.id}/spot-checks').status_code == 403
     assert post(client_for(data.hod), f'/sessions/{class_session.id}/spot-checks').status_code == 302
     check = SpotCheck.query.first()
-    assert post(client_for(data.student), f'/sessions/{class_session.id}/spot-checks/{check.id}',
-                {'result': 'absent'}).status_code == 403
+    assert (
+        post(
+            client_for(data.student), f'/sessions/{class_session.id}/spot-checks/{check.id}', {'result': 'absent'}
+        ).status_code
+        == 403
+    )
 
 
 def test_deleting_a_session_removes_its_checks(data, client_for):

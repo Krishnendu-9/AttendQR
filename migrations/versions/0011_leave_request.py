@@ -5,6 +5,7 @@ Revises: 0010_utc_timestamps
 Create Date: 2026-11-13
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -29,8 +30,9 @@ def upgrade():
         sa.Column('decided_at', sa.DateTime(), nullable=True),
         sa.Column('decision_note', sa.String(200), nullable=True),
         sa.ForeignKeyConstraint(['student_id'], ['student.id'], ondelete='CASCADE'),
-        sa.ForeignKeyConstraint(['decided_by_user_id'], ['user_account.id'], ondelete='SET NULL',
-                                name='fk_leave_request_decided_by_user'),
+        sa.ForeignKeyConstraint(
+            ['decided_by_user_id'], ['user_account.id'], ondelete='SET NULL', name='fk_leave_request_decided_by_user'
+        ),
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index('ix_leave_request_student_status', 'leave_request', ['student_id', 'status'])

@@ -1,4 +1,5 @@
 """Leave requests: students apply, the department HOD or the Principal decides."""
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy.orm import joinedload
@@ -36,6 +37,7 @@ def index():
 
 # ── Students ─────────────────────────────────────────────────
 
+
 def _student_page():
     student = current_user.student
     if student is None:
@@ -49,8 +51,14 @@ def _student_page():
             leave = LeaveRequest(student_id=student.id, **values)
             db.session.add(leave)
             db.session.flush()
-            log_activity('leave_requested', f"{student.name} ({student.roll_no}) asked for {leave.kind_label.lower()} "
-                         f"leave: {describe_range(leave)}.", 'leave_request', leave.id, student.department_id)
+            log_activity(
+                'leave_requested',
+                f"{student.name} ({student.roll_no}) asked for {leave.kind_label.lower()} "
+                f"leave: {describe_range(leave)}.",
+                'leave_request',
+                leave.id,
+                student.department_id,
+            )
             db.session.commit()
             flash("Leave request sent. Your HOD will review it.", 'success')
             return redirect(url_for('leave.index'))
@@ -61,9 +69,15 @@ def _student_page():
         .order_by(LeaveRequest.start_date.desc())
         .all()
     )
-    return render_template('leave.html', student=student, requests=requests, form_error=form_error,
-                           form=request.form if form_error else {}, kinds=LeaveRequest.KINDS,
-                           max_note=MAX_NOTE_LENGTH), 400 if form_error else 200
+    return render_template(
+        'leave.html',
+        student=student,
+        requests=requests,
+        form_error=form_error,
+        form=request.form if form_error else {},
+        kinds=LeaveRequest.KINDS,
+        max_note=MAX_NOTE_LENGTH,
+    ), 400 if form_error else 200
 
 
 @bp.route('/leave/<int:id>/withdraw', methods=['POST'])
@@ -76,8 +90,13 @@ def withdraw(id):
     if leave.status != LeaveRequest.PENDING:
         flash("Only a request that has not been decided yet can be withdrawn.", 'warning')
         return redirect(url_for('leave.index'))
-    log_activity('leave_withdrawn', f"{leave.student.name} withdrew a leave request for {describe_range(leave)}.",
-                 'leave_request', leave.id, leave.student.department_id)
+    log_activity(
+        'leave_withdrawn',
+        f"{leave.student.name} withdrew a leave request for {describe_range(leave)}.",
+        'leave_request',
+        leave.id,
+        leave.student.department_id,
+    )
     db.session.delete(leave)
     db.session.commit()
     flash("Leave request withdrawn.", 'success')
@@ -85,6 +104,7 @@ def withdraw(id):
 
 
 # ── HOD and Principal ────────────────────────────────────────
+
 
 def _scoped(query):
     query = query.join(Student, Student.id == LeaveRequest.student_id)
@@ -94,14 +114,23 @@ def _scoped(query):
 def _staff_page():
     if request.method == 'POST':
         abort(405)
-    base = LeaveRequest.query.options(joinedload(LeaveRequest.student).joinedload(Student.semester),
-                                      joinedload(LeaveRequest.decided_by))
-    pending = _scoped(base.filter(LeaveRequest.status == LeaveRequest.PENDING)).order_by(
-        LeaveRequest.start_date, LeaveRequest.id).all()
-    decided = _scoped(base.filter(LeaveRequest.status != LeaveRequest.PENDING)).order_by(
-        LeaveRequest.decided_at.desc()).limit(RECENT_DECISIONS).all()
-    return render_template('leave.html', student=None, pending=pending, decided=decided,
-                           kinds=LeaveRequest.KINDS, max_note=MAX_NOTE_LENGTH)
+    base = LeaveRequest.query.options(
+        joinedload(LeaveRequest.student).joinedload(Student.semester), joinedload(LeaveRequest.decided_by)
+    )
+    pending = (
+        _scoped(base.filter(LeaveRequest.status == LeaveRequest.PENDING))
+        .order_by(LeaveRequest.start_date, LeaveRequest.id)
+        .all()
+    )
+    decided = (
+        _scoped(base.filter(LeaveRequest.status != LeaveRequest.PENDING))
+        .order_by(LeaveRequest.decided_at.desc())
+        .limit(RECENT_DECISIONS)
+        .all()
+    )
+    return render_template(
+        'leave.html', student=None, pending=pending, decided=decided, kinds=LeaveRequest.KINDS, max_note=MAX_NOTE_LENGTH
+    )
 
 
 @bp.route('/leave/<int:id>/decide', methods=['POST'])
@@ -137,10 +166,14 @@ def decide(id):
     leave.decided_at = utc_now()
     leave.decision_note = note or None
     student = leave.student
-    log_activity(f'leave_{leave.status}',
-                 f"{'Approved' if decision == 'approve' else 'Rejected'} {leave.kind_label.lower()} leave for "
-                 f"{student.name} ({student.roll_no}): {describe_range(leave)}." + (f" Note: {note}" if note else ''),
-                 'leave_request', leave.id, student.department_id)
+    log_activity(
+        f'leave_{leave.status}',
+        f"{'Approved' if decision == 'approve' else 'Rejected'} {leave.kind_label.lower()} leave for "
+        f"{student.name} ({student.roll_no}): {describe_range(leave)}." + (f" Note: {note}" if note else ''),
+        'leave_request',
+        leave.id,
+        student.department_id,
+    )
     notifications.leave_decided(leave, describe_range(leave))
     db.session.commit()
     flash(f"Leave for {student.name} {leave.status}.", 'success')
@@ -172,16 +205,23 @@ def reopen(id):
         return redirect(url_for('leave.index'))
     overlapping = overlapping_request(student.id, leave.start_date, leave.end_date, exclude_id=leave.id)
     if overlapping:
-        flash(f"{student.name} already has a {overlapping.status} request covering {describe_range(overlapping)}, "
-              "so this one cannot be reopened.", 'warning')
+        flash(
+            f"{student.name} already has a {overlapping.status} request covering {describe_range(overlapping)}, "
+            "so this one cannot be reopened.",
+            'warning',
+        )
         return redirect(url_for('leave.index'))
 
     previous = leave.status
     leave_rules.reopen(leave)
-    log_activity('leave_reopened',
-                 f"Reopened {leave.kind_label.lower()} leave for {student.name} ({student.roll_no}): "
-                 f"{describe_range(leave)}, which was {previous}. Reason: {note}",
-                 'leave_request', leave.id, student.department_id)
+    log_activity(
+        'leave_reopened',
+        f"Reopened {leave.kind_label.lower()} leave for {student.name} ({student.roll_no}): "
+        f"{describe_range(leave)}, which was {previous}. Reason: {note}",
+        'leave_request',
+        leave.id,
+        student.department_id,
+    )
     notifications.leave_reopened(leave, describe_range(leave), note)
     db.session.commit()
     flash(f"Leave for {student.name} is waiting for a decision again.", 'success')

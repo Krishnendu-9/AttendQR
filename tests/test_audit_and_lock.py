@@ -1,4 +1,5 @@
 """The tamper-evident activity log, and locking a semester's attendance."""
+
 import html
 from datetime import timedelta
 
@@ -21,6 +22,7 @@ def logged_actions(client, data, count=3):
 
 
 # ── Audit chain ──────────────────────────────────────────────
+
 
 def test_entries_are_sealed_by_the_request_that_wrote_them(data, client_for):
     logged_actions(client_for(data.principal), data)
@@ -173,6 +175,7 @@ def test_verify_audit_refuses_a_head_it_cannot_read(app, data):
 
 # ── Semester lock ────────────────────────────────────────────
 
+
 def lock(client, data, semester_id=None):
     return post(client, f'/semesters/{semester_id or data.sem1_id}/lock', follow_redirects=True)
 
@@ -200,25 +203,54 @@ def test_hod_cannot_lock_another_departments_semester(data, client_for):
 def test_nothing_in_a_locked_semester_can_change(data, client_for):
     class_session = add_session(data, present=[data.student_id])
     entry_id = class_session.attendances[0].id
-    leave = LeaveRequest(student_id=data.student2_id, start_date=local_now().date(), end_date=local_now().date(),
-                         kind='medical', reason='Fever')
+    leave = LeaveRequest(
+        student_id=data.student2_id,
+        start_date=local_now().date(),
+        end_date=local_now().date(),
+        kind='medical',
+        reason='Fever',
+    )
     db.session.add(leave)
     db.session.commit()
     hod = client_for(data.hod)
     lock(hod, data)
 
     refused = 'is locked'
-    assert refused in page(post(hod, '/sessions', {'department_id': data.mca_id, 'semester_id': data.sem1_id,
-                                                      'subject_id': data.subject_id, 'teacher_id': data.teacher_id,
-                                                      'duration': 10}, follow_redirects=True))
-    assert refused in page(post(hod, f'/sessions/{class_session.id}/attendance',
-                                {'student_id': data.student2_id, 'note': 'phone died'}, follow_redirects=True))
-    assert refused in page(post(hod, f'/sessions/{class_session.id}/attendance/{entry_id}/remove',
-                                {'note': 'mistake'}, follow_redirects=True))
+    assert refused in page(
+        post(
+            hod,
+            '/sessions',
+            {
+                'department_id': data.mca_id,
+                'semester_id': data.sem1_id,
+                'subject_id': data.subject_id,
+                'teacher_id': data.teacher_id,
+                'duration': 10,
+            },
+            follow_redirects=True,
+        )
+    )
+    assert refused in page(
+        post(
+            hod,
+            f'/sessions/{class_session.id}/attendance',
+            {'student_id': data.student2_id, 'note': 'phone died'},
+            follow_redirects=True,
+        )
+    )
+    assert refused in page(
+        post(
+            hod,
+            f'/sessions/{class_session.id}/attendance/{entry_id}/remove',
+            {'note': 'mistake'},
+            follow_redirects=True,
+        )
+    )
     assert refused in page(post(hod, f'/sessions/{class_session.id}/delete', {'note': 'x'}, follow_redirects=True))
     assert refused in page(post(hod, f'/sessions/{class_session.id}/spot-checks', follow_redirects=True))
-    assert refused in page(post(client_for(data.principal), f'/leave/{leave.id}/decide', {'decision': 'approve'},
-                                follow_redirects=True))
+    assert refused in page(
+        post(client_for(data.principal), f'/leave/{leave.id}/decide', {'decision': 'approve'}, follow_redirects=True)
+    )
     scan = client_for(data.student).get(f'/scan/{make_qr_token(class_session.id)}')
     assert scan.status_code == 403 and 'Attendance Locked' in page(scan)
 
@@ -255,11 +287,20 @@ def test_the_session_view_shows_the_lock_instead_of_corrections(data, client_for
 
 # ── Students and leave across a lock ─────────────────────────
 
+
 def move_to_sem2(data, student_id, name='Priya Sen', roll_no='MCA002', email='priya@example.com'):
     """Move a student to Semester 2 as the Principal does from the edit page (keeps the class history)."""
-    post(data.principal_client, f'/students/{student_id}/edit', {
-        'name': name, 'roll_no': roll_no, 'email': email, 'department_id': data.mca_id, 'semester_id': data.sem2_id,
-    })
+    post(
+        data.principal_client,
+        f'/students/{student_id}/edit',
+        {
+            'name': name,
+            'roll_no': roll_no,
+            'email': email,
+            'department_id': data.mca_id,
+            'semester_id': data.sem2_id,
+        },
+    )
 
 
 def test_a_student_of_a_locked_semester_cannot_be_deleted(data, client_for):
@@ -291,25 +332,45 @@ def test_a_student_moved_out_of_a_locked_semester_cannot_be_deleted(data, client
 def test_leave_in_a_semester_the_student_left_cannot_be_decided_once_it_is_locked(data, client_for):
     data.principal_client = client_for(data.principal)
     today = local_now().date()
-    in_old_class = LeaveRequest(student_id=data.student2_id, start_date=today - timedelta(days=3),
-                                end_date=today - timedelta(days=2), kind='medical', reason='Fever')
-    after_the_move = LeaveRequest(student_id=data.student2_id, start_date=today + timedelta(days=2),
-                                  end_date=today + timedelta(days=2), kind='personal', reason='Wedding')
-    approved_before = LeaveRequest(student_id=data.student2_id, start_date=today - timedelta(days=6),
-                                   end_date=today - timedelta(days=6), kind='medical', reason='Fever',
-                                   status=LeaveRequest.APPROVED)
+    in_old_class = LeaveRequest(
+        student_id=data.student2_id,
+        start_date=today - timedelta(days=3),
+        end_date=today - timedelta(days=2),
+        kind='medical',
+        reason='Fever',
+    )
+    after_the_move = LeaveRequest(
+        student_id=data.student2_id,
+        start_date=today + timedelta(days=2),
+        end_date=today + timedelta(days=2),
+        kind='personal',
+        reason='Wedding',
+    )
+    approved_before = LeaveRequest(
+        student_id=data.student2_id,
+        start_date=today - timedelta(days=6),
+        end_date=today - timedelta(days=6),
+        kind='medical',
+        reason='Fever',
+        status=LeaveRequest.APPROVED,
+    )
     db.session.add_all([in_old_class, after_the_move, approved_before])
     db.session.commit()
     move_to_sem2(data, data.student2_id)
     hod = client_for(data.hod)
     lock(hod, data)  # Semester 1; the student is in Semester 2 now, which is open
 
-    assert 'is locked' in page(post(hod, f'/leave/{in_old_class.id}/decide', {'decision': 'approve'},
-                                    follow_redirects=True))
-    assert 'is locked' in page(post(hod, f'/leave/{approved_before.id}/reopen', {'note': 'Approved by mistake'},
-                                    follow_redirects=True))
+    assert 'is locked' in page(
+        post(hod, f'/leave/{in_old_class.id}/decide', {'decision': 'approve'}, follow_redirects=True)
+    )
+    assert 'is locked' in page(
+        post(hod, f'/leave/{approved_before.id}/reopen', {'note': 'Approved by mistake'}, follow_redirects=True)
+    )
     # Leave that starts after the move only touches the open semester.
     post(hod, f'/leave/{after_the_move.id}/decide', {'decision': 'approve'})
     db.session.expire_all()
     assert (in_old_class.status, approved_before.status, after_the_move.status) == (
-        LeaveRequest.PENDING, LeaveRequest.APPROVED, LeaveRequest.APPROVED)
+        LeaveRequest.PENDING,
+        LeaveRequest.APPROVED,
+        LeaveRequest.APPROVED,
+    )

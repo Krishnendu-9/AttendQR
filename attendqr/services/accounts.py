@@ -4,6 +4,7 @@ The functions check the rules, change the records and log the activity; the call
 They raise AccountError for a problem to show to the user, and AccountForbidden when the
 current user may not make the change at all.
 """
+
 from dataclasses import dataclass
 
 from werkzeug.security import generate_password_hash
@@ -45,6 +46,7 @@ class AccountForbidden(Exception):
 @dataclass(frozen=True)
 class AccountForm:
     """What the Accounts page sends to add or edit a staff account."""
+
     username: str
     teacher_name: str
     short_name: str | None
@@ -197,8 +199,9 @@ def create_account(form, roles):
     )
     db.session.add(account)
     db.session.flush()
-    log_activity('account_created', f"Created {role_label(role)} account '{form.username}'.",
-                 'user', account.id, department_id)
+    log_activity(
+        'account_created', f"Created {role_label(role)} account '{form.username}'.", 'user', account.id, department_id
+    )
     return account, assigned_subject
 
 
@@ -230,8 +233,13 @@ def update_account(account, form):
         _assign_subject(form.subject_id, department_id, teacher)
 
     account.username = form.username
-    log_activity('account_updated', f"Updated {role_label(account.role)} account '{account.username}'.",
-                 'user', account.id, account.department_id)
+    log_activity(
+        'account_updated',
+        f"Updated {role_label(account.role)} account '{account.username}'.",
+        'user',
+        account.id,
+        account.department_id,
+    )
 
 
 def delete_account(account):
@@ -240,16 +248,25 @@ def delete_account(account):
         links = teacher_links(account.teacher_id)
         if any(links.values()):
             raise AccountError(describe_delete_block(f"account '{account.username}'", links))
-    log_activity('account_deleted', f"Deleted {role_label(account.role)} account '{account.username}'.",
-                 'user', account.id, account.department_id)
+    log_activity(
+        'account_deleted',
+        f"Deleted {role_label(account.role)} account '{account.username}'.",
+        'user',
+        account.id,
+        account.department_id,
+    )
     clear_login_failures(account.username)
     db.session.delete(account)
 
 
 def set_account_active(account, active):
     """Activate or deactivate an account; deactivating signs it out everywhere."""
-    if active and account.role == 'hod' and account.department_id and has_active_hod(
-            account.department_id, exclude_user_id=account.id):
+    if (
+        active
+        and account.role == 'hod'
+        and account.department_id
+        and has_active_hod(account.department_id, exclude_user_id=account.id)
+    ):
         raise AccountError("This department already has an active HOD. Deactivate that HOD first.")
     account.is_active = active
     if not active:
@@ -257,7 +274,9 @@ def set_account_active(account, active):
     log_activity(
         'account_status_changed',
         f"{'Activated' if active else 'Deactivated'} {role_label(account.role)} account '{account.username}'.",
-        'user', account.id, account.department_id,
+        'user',
+        account.id,
+        account.department_id,
     )
 
 
@@ -268,8 +287,13 @@ def reset_account_password(account):
     account.must_change_password = True
     account.rotate_session_token()
     clear_login_failures(account.username)
-    log_activity('account_password_reset', f"Reset password for {role_label(account.role)} account '{account.username}'.",
-                 'user', account.id, account.department_id)
+    log_activity(
+        'account_password_reset',
+        f"Reset password for {role_label(account.role)} account '{account.username}'.",
+        'user',
+        account.id,
+        account.department_id,
+    )
     return temporary_password
 
 
@@ -277,5 +301,10 @@ def reset_account_two_step(account):
     """Turn two-step sign-in off (a lost phone) and sign the account out everywhere."""
     two_factor.disable(account)
     account.rotate_session_token()
-    log_activity('two_factor_reset', f"Reset two-step sign-in for {role_label(account.role)} account '{account.username}'.",
-                 'user', account.id, account.department_id)
+    log_activity(
+        'two_factor_reset',
+        f"Reset two-step sign-in for {role_label(account.role)} account '{account.username}'.",
+        'user',
+        account.id,
+        account.department_id,
+    )

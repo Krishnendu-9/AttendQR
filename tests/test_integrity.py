@@ -1,4 +1,5 @@
 """Integrity report: failed spot checks, buddy pairs, new phones and manual entries."""
+
 from datetime import timedelta
 
 from attendqr.extensions import db
@@ -13,9 +14,17 @@ def report_for(app, data):
 
 
 def scan(student_id, class_session, seconds=0, ip='10.0.0.5', new_device=False, source='scan'):
-    db.session.add(Attendance(student_id=student_id, session_id=class_session.id, source=source,
-                              timestamp=class_session.created_at + timedelta(seconds=seconds), scan_ip=ip,
-                              new_device=new_device, note='n' if source == 'manual' else None))
+    db.session.add(
+        Attendance(
+            student_id=student_id,
+            session_id=class_session.id,
+            source=source,
+            timestamp=class_session.created_at + timedelta(seconds=seconds),
+            scan_ip=ip,
+            new_device=new_device,
+            note='n' if source == 'manual' else None,
+        )
+    )
 
 
 def flags_of(report, roll_no):
@@ -25,10 +34,12 @@ def flags_of(report, roll_no):
 
 def test_a_failed_spot_check_is_the_strongest_flag(app, data):
     class_session = add_session(data)
-    db.session.add_all([
-        SpotCheck(session_id=class_session.id, student_id=data.student_id, result='absent'),
-        SpotCheck(session_id=class_session.id, student_id=data.student2_id, result='present'),
-    ])
+    db.session.add_all(
+        [
+            SpotCheck(session_id=class_session.id, student_id=data.student_id, result='absent'),
+            SpotCheck(session_id=class_session.id, student_id=data.student2_id, result='present'),
+        ]
+    )
     db.session.commit()
 
     report = report_for(app, data)
@@ -48,8 +59,9 @@ def test_students_scanning_together_from_one_address_are_a_buddy_pair(app, data)
 
     report = report_for(app, data)
 
-    assert [(p['first'].roll_no, p['second'].roll_no, p['together'], p['share']) for p in report.pairs] == \
-        [('MCA001', 'MCA002', 3, 100)]
+    assert [(p['first'].roll_no, p['second'].roll_no, p['together'], p['share']) for p in report.pairs] == [
+        ('MCA001', 'MCA002', 3, 100)
+    ]
     assert flags_of(report, 'MCA001') == ['buddy'] and flags_of(report, 'MCA002') == ['buddy']
 
 
@@ -108,5 +120,9 @@ def test_page_is_for_the_hod_and_principal_of_that_class(data, client_for):
     assert 'Nothing unusual' in client_for(data.hod).get(url).get_data(as_text=True)
     assert client_for(data.principal).get(url).status_code == 200
     assert client_for(data.teacher).get(url).status_code == 403
-    assert client_for(data.hod).get(
-        f'/reports/integrity?department_id={data.other_id}&semester_id={data.other_sem_id}').status_code == 403
+    assert (
+        client_for(data.hod)
+        .get(f'/reports/integrity?department_id={data.other_id}&semester_id={data.other_sem_id}')
+        .status_code
+        == 403
+    )

@@ -1,4 +1,5 @@
 """The class routine: bell schedules, holidays, drafts, clash checks, publishing and printing."""
+
 import html
 from datetime import date, time, timedelta
 
@@ -29,12 +30,27 @@ def weekday_schedule(client, name='Weekday', scope='institution', days=(0, 1, 2,
     """A bell schedule like the photo's: 50-minute periods from 10:00, a break 1:20-2:10."""
     post(client, '/calendar/schedules', {'name': name, 'scope': scope})
     schedule = BellSchedule.query.order_by(BellSchedule.id.desc()).first()
-    rows = [('1', '10:00', '10:50'), ('2', '10:50', '11:40'), ('3', '11:40', '12:30'), ('4', '12:30', '13:20'),
-            ('Break', '13:20', '14:10'), ('5', '14:10', '15:00'), ('6', '15:00', '15:50')]
-    post(client, f'/calendar/schedules/{schedule.id}', {
-        'name': name, 'label': [r[0] for r in rows], 'start': [r[1] for r in rows], 'end': [r[2] for r in rows],
-        'is_break': ['4'], 'weekday': [str(d) for d in days],
-    })
+    rows = [
+        ('1', '10:00', '10:50'),
+        ('2', '10:50', '11:40'),
+        ('3', '11:40', '12:30'),
+        ('4', '12:30', '13:20'),
+        ('Break', '13:20', '14:10'),
+        ('5', '14:10', '15:00'),
+        ('6', '15:00', '15:50'),
+    ]
+    post(
+        client,
+        f'/calendar/schedules/{schedule.id}',
+        {
+            'name': name,
+            'label': [r[0] for r in rows],
+            'start': [r[1] for r in rows],
+            'end': [r[2] for r in rows],
+            'is_break': ['4'],
+            'weekday': [str(d) for d in days],
+        },
+    )
     return schedule
 
 
@@ -50,8 +66,9 @@ def add(client, draft, **values):
 
 
 def publish(client, draft, day):
-    return post(client, f'/routine/drafts/{draft.id}/publish', {'effective_from': day.isoformat()},
-                follow_redirects=True)
+    return post(
+        client, f'/routine/drafts/{draft.id}/publish', {'effective_from': day.isoformat()}, follow_redirects=True
+    )
 
 
 @pytest.fixture
@@ -60,6 +77,7 @@ def hod(data, client_for):
 
 
 # ── Bell schedules and holidays ──────────────────────────────
+
 
 def test_a_bell_schedule_gets_periods_and_days(data, client_for):
     principal = client_for(data.principal)
@@ -89,18 +107,24 @@ def test_a_day_moves_between_schedules_of_one_scope(data, client_for):
     assert sorted(d.weekday for d in saturday.days) == [4, 5]
 
 
-@pytest.mark.parametrize(('rows', 'message'), [
-    ((('1', '10:00', '10:50'), ('2', '10:40', '11:30')), 'overlaps'),
-    ((('1', '11:00', '10:50'),), 'must end after it starts'),
-    ((('1', '10:00', ''),), 'enter a start and an end time'),
-    ((), 'Add at least one period'),
-])
+@pytest.mark.parametrize(
+    ('rows', 'message'),
+    [
+        ((('1', '10:00', '10:50'), ('2', '10:40', '11:30')), 'overlaps'),
+        ((('1', '11:00', '10:50'),), 'must end after it starts'),
+        ((('1', '10:00', ''),), 'enter a start and an end time'),
+        ((), 'Add at least one period'),
+    ],
+)
 def test_bad_periods_are_refused(data, client_for, rows, message):
     principal = client_for(data.principal)
     post(principal, '/calendar/schedules', {'name': 'Weekday', 'scope': 'institution'})
     schedule = BellSchedule.query.one()
-    response = post(principal, f'/calendar/schedules/{schedule.id}', {
-        'name': 'Weekday', 'label': [r[0] for r in rows], 'start': [r[1] for r in rows], 'end': [r[2] for r in rows]})
+    response = post(
+        principal,
+        f'/calendar/schedules/{schedule.id}',
+        {'name': 'Weekday', 'label': [r[0] for r in rows], 'start': [r[1] for r in rows], 'end': [r[2] for r in rows]},
+    )
     assert response.status_code == 400 and message in page(response)
 
 
@@ -109,21 +133,34 @@ def test_who_may_change_schedules_and_holidays(data, client_for):
     hod = client_for(data.hod)
     assert hod.get(f'/calendar/schedules/{institution.id}').status_code == 403
     assert post(hod, '/calendar/schedules', {'name': 'Theirs', 'scope': str(data.other_id)}).status_code == 403
-    assert post(hod, '/calendar/holidays', {'title': 'X', 'start_date': '2026-12-25', 'scope': 'institution'}
-                ).status_code == 302  # an HOD's holiday is for their own department
+    assert (
+        post(hod, '/calendar/holidays', {'title': 'X', 'start_date': '2026-12-25', 'scope': 'institution'}).status_code
+        == 302
+    )  # an HOD's holiday is for their own department
     assert Holiday.query.one().department_id == data.mca_id
     assert client_for(data.teacher).get('/calendar').status_code == 403
 
 
 def test_holidays_are_added_and_removed(data, client_for):
     principal = client_for(data.principal)
-    post(principal, '/calendar/holidays', {'title': 'Durga Puja', 'start_date': '2026-10-17',
-                                           'end_date': '2026-10-21', 'scope': 'institution'})
+    post(
+        principal,
+        '/calendar/holidays',
+        {'title': 'Durga Puja', 'start_date': '2026-10-17', 'end_date': '2026-10-21', 'scope': 'institution'},
+    )
     holiday = Holiday.query.one()
-    assert (holiday.start_date, holiday.end_date, holiday.department_id) == (date(2026, 10, 17), date(2026, 10, 21), None)
+    assert (holiday.start_date, holiday.end_date, holiday.department_id) == (
+        date(2026, 10, 17),
+        date(2026, 10, 21),
+        None,
+    )
     assert "Added holiday 'Durga Puja'" in ActivityLog.query.filter_by(action='holiday_added').one().description
-    response = post(principal, '/calendar/holidays', {'title': 'Bad', 'start_date': '2026-10-21',
-                                                      'end_date': '2026-10-17'}, follow_redirects=True)
+    response = post(
+        principal,
+        '/calendar/holidays',
+        {'title': 'Bad', 'start_date': '2026-10-21', 'end_date': '2026-10-17'},
+        follow_redirects=True,
+    )
     assert 'cannot be before the first day' in page(response)
     post(principal, f'/calendar/holidays/{holiday.id}/delete')
     assert Holiday.query.count() == 0
@@ -131,13 +168,16 @@ def test_holidays_are_added_and_removed(data, client_for):
 
 # ── Drafts and clashes ───────────────────────────────────────
 
+
 def test_hod_builds_a_draft_routine(data, hod):
     draft = open_draft(hod, data)
     add(hod, draft, subject_id=data.subject_id, room='416')
     add(hod, draft, weekday='6', start_time='09:00', end_time='10:00', title='Special Tutorial Class')  # Sunday
     entries = TimetableEntry.query.order_by(TimetableEntry.weekday).all()
-    assert [(e.weekday, e.subject_id, e.title) for e in entries] == [(0, data.subject_id, None),
-                                                                      (6, None, 'Special Tutorial Class')]
+    assert [(e.weekday, e.subject_id, e.title) for e in entries] == [
+        (0, data.subject_id, None),
+        (6, None, 'Special Tutorial Class'),
+    ]
     assert [t.id for t in entries[0].teachers] == [data.teacher_id]  # the subject's teacher by default
     shown = page(hod.get(f'/routine/class/{data.sem1_id}/draft'))
     assert 'MCA101' in shown and 'Special Tutorial Class' in shown and 'Sunday' in shown
@@ -149,7 +189,8 @@ def test_an_entry_needs_a_subject_or_a_title_and_sane_times(data, hod):
     assert 'Choose a subject, or enter a title' in page(add(hod, draft))
     assert 'must end after it starts' in page(add(hod, draft, title='X', start_time='11:00', end_time='10:00'))
     other_subject = Subject.query.filter(Subject.semester_id != data.sem1_id).first() or Subject(
-        name='Other', paper_code='MCA201', department_id=data.mca_id, semester_id=data.sem2_id)
+        name='Other', paper_code='MCA201', department_id=data.mca_id, semester_id=data.sem2_id
+    )
     db.session.add(other_subject)
     db.session.commit()
     assert 'Choose a subject of this class' in page(add(hod, draft, subject_id=other_subject.id))
@@ -189,8 +230,18 @@ def test_two_groups_run_side_by_side_but_a_group_not_twice(data, hod):
 
     # Editing an entry checks it against the others, but not against itself.
     lab_b = next(e for e in draft.entries if e.title == 'Lab B')
-    post(hod, f'/routine/entries/{lab_b.id}', {'weekday': '0', 'start_time': '10:00', 'end_time': '13:00',
-                                              'title': 'Lab B', 'group_id': gr2.id, 'week_pattern': 'every'})
+    post(
+        hod,
+        f'/routine/entries/{lab_b.id}',
+        {
+            'weekday': '0',
+            'start_time': '10:00',
+            'end_time': '13:00',
+            'title': 'Lab B',
+            'group_id': gr2.id,
+            'week_pattern': 'every',
+        },
+    )
     assert db.session.get(TimetableEntry, lab_b.id).end_time == time(13, 0)
 
 
@@ -230,8 +281,13 @@ def test_a_room_cannot_hold_two_classes(data, hod):
 
 def test_a_teacher_busy_in_another_classes_routine_is_refused(data, hod):
     draft = open_draft(hod, data, data.sem2_id)
-    sem2_subject = Subject(name='Compilers', paper_code='MCA201', department_id=data.mca_id, semester_id=data.sem2_id,
-                           teacher_id=data.teacher_id)
+    sem2_subject = Subject(
+        name='Compilers',
+        paper_code='MCA201',
+        department_id=data.mca_id,
+        semester_id=data.sem2_id,
+        teacher_id=data.teacher_id,
+    )
     db.session.add(sem2_subject)
     db.session.commit()
     add(hod, draft, subject_id=sem2_subject.id)
@@ -244,6 +300,7 @@ def test_a_teacher_busy_in_another_classes_routine_is_refused(data, hod):
 
 
 # ── Publishing and versions ──────────────────────────────────
+
 
 def test_publishing_replaces_the_routine_from_a_date(data, hod):
     today = local_now().date()
@@ -296,9 +353,13 @@ def test_copying_a_day_skips_clashes(data, hod):
     draft = open_draft(hod, data)
     add(hod, draft, subject_id=data.subject_id)
     add(hod, draft, title='Seminar', weekday='1', start_time='14:00', end_time='15:00')
-    response = post(hod, f'/routine/drafts/{draft.id}/copy-day', {'from_day': '0', 'to_day': '1'}, follow_redirects=True)
+    response = post(
+        hod, f'/routine/drafts/{draft.id}/copy-day', {'from_day': '0', 'to_day': '1'}, follow_redirects=True
+    )
     assert 'Copied 1 class(es) from Monday to Tuesday' in page(response)
-    response = post(hod, f'/routine/drafts/{draft.id}/copy-day', {'from_day': '1', 'to_day': '0'}, follow_redirects=True)
+    response = post(
+        hod, f'/routine/drafts/{draft.id}/copy-day', {'from_day': '1', 'to_day': '0'}, follow_redirects=True
+    )
     assert 'skipped because they would clash' in page(response)
 
 
@@ -320,6 +381,7 @@ def test_a_subject_or_group_in_a_routine_cannot_be_deleted(data, hod):
 
 
 # ── Scope, locks, printing ───────────────────────────────────
+
 
 def test_who_can_see_and_edit_a_routine(data, client_for, hod):
     draft = open_draft(hod, data)
@@ -369,9 +431,11 @@ def test_week_numbers_follow_the_first_day_of_the_routine(app):
 def test_grid_places_parallel_classes_side_by_side(app, data):
     from attendqr.services.routine import week_grid
 
-    entries = [TimetableEntry(weekday=0, start_time=time(10), end_time=time(12)),
-               TimetableEntry(weekday=0, start_time=time(10), end_time=time(11)),
-               TimetableEntry(weekday=0, start_time=time(14), end_time=time(15))]
+    entries = [
+        TimetableEntry(weekday=0, start_time=time(10), end_time=time(12)),
+        TimetableEntry(weekday=0, start_time=time(10), end_time=time(11)),
+        TimetableEntry(weekday=0, start_time=time(14), end_time=time(15)),
+    ]
     grid = week_grid(entries, data.mca_id, days=[0])
     row = grid['rows'][0]
     blocks = row['blocks']

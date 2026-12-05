@@ -10,6 +10,7 @@ Revises: 0008_student_class_history
 Create Date: 2026-11-13
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -29,18 +30,27 @@ def upgrade():
     # Two batches: on SQLite, a foreign key created in the same batch that renames its
     # column is silently left out of the rebuilt table.
     with op.batch_alter_table('attendance') as batch:
-        batch.alter_column('marked_by_admin_id', new_column_name='marked_by_user_id',
-                           existing_type=sa.Integer(), existing_nullable=True)
+        batch.alter_column(
+            'marked_by_admin_id',
+            new_column_name='marked_by_user_id',
+            existing_type=sa.Integer(),
+            existing_nullable=True,
+        )
     with op.batch_alter_table('attendance') as batch:
         batch.drop_constraint('fk_attendance_marked_by_admin', type_='foreignkey')
         batch.create_foreign_key(
-            'fk_attendance_marked_by_user', 'user_account', ['marked_by_user_id'], ['id'], ondelete='SET NULL',
+            'fk_attendance_marked_by_user',
+            'user_account',
+            ['marked_by_user_id'],
+            ['id'],
+            ondelete='SET NULL',
         )
 
     op.drop_index('ix_activity_log_actor_admin_id', table_name='activity_log')
     with op.batch_alter_table('activity_log') as batch:
-        batch.alter_column('actor_admin_id', new_column_name='actor_user_id',
-                           existing_type=sa.Integer(), existing_nullable=True)
+        batch.alter_column(
+            'actor_admin_id', new_column_name='actor_user_id', existing_type=sa.Integer(), existing_nullable=True
+        )
     op.create_index('ix_activity_log_actor_user_id', 'activity_log', ['actor_user_id'])
     op.execute("UPDATE activity_log SET target_type = 'user' WHERE target_type = 'admin'")
 
@@ -49,17 +59,26 @@ def downgrade():
     op.execute("UPDATE activity_log SET target_type = 'admin' WHERE target_type = 'user'")
     op.drop_index('ix_activity_log_actor_user_id', table_name='activity_log')
     with op.batch_alter_table('activity_log') as batch:
-        batch.alter_column('actor_user_id', new_column_name='actor_admin_id',
-                           existing_type=sa.Integer(), existing_nullable=True)
+        batch.alter_column(
+            'actor_user_id', new_column_name='actor_admin_id', existing_type=sa.Integer(), existing_nullable=True
+        )
     op.create_index('ix_activity_log_actor_admin_id', 'activity_log', ['actor_admin_id'])
 
     with op.batch_alter_table('attendance') as batch:
-        batch.alter_column('marked_by_user_id', new_column_name='marked_by_admin_id',
-                           existing_type=sa.Integer(), existing_nullable=True)
+        batch.alter_column(
+            'marked_by_user_id',
+            new_column_name='marked_by_admin_id',
+            existing_type=sa.Integer(),
+            existing_nullable=True,
+        )
     with op.batch_alter_table('attendance') as batch:
         batch.drop_constraint('fk_attendance_marked_by_user', type_='foreignkey')
         batch.create_foreign_key(
-            'fk_attendance_marked_by_admin', 'user_account', ['marked_by_admin_id'], ['id'], ondelete='SET NULL',
+            'fk_attendance_marked_by_admin',
+            'user_account',
+            ['marked_by_admin_id'],
+            ['id'],
+            ondelete='SET NULL',
         )
 
     op.execute("UPDATE user_account SET role = 'super_admin' WHERE role = 'principal'")

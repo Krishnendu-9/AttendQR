@@ -1,4 +1,5 @@
 """Login, sessions, passwords, redirects, secret key, and response headers."""
+
 import io
 
 import pytest
@@ -11,27 +12,36 @@ from attendqr.security import configure_secret_key, is_safe_redirect_target, pas
 from conftest import PASSWORD, login, post
 
 
-@pytest.mark.parametrize('target, safe', [
-    ('/students', True),
-    ('/students?page=2', True),
-    ('/\\evil.com', False),
-    ('/\\/evil.com', False),
-    ('//evil.com', False),
-    ('https://evil.com/', False),
-    ('javascript:alert(1)', False),
-    ('/\t/evil.com', False),
-    ('students', False),
-    ('', False),
-    (None, False),
-])
+@pytest.mark.parametrize(
+    'target, safe',
+    [
+        ('/students', True),
+        ('/students?page=2', True),
+        ('/\\evil.com', False),
+        ('/\\/evil.com', False),
+        ('//evil.com', False),
+        ('https://evil.com/', False),
+        ('javascript:alert(1)', False),
+        ('/\t/evil.com', False),
+        ('students', False),
+        ('', False),
+        (None, False),
+    ],
+)
 def test_safe_redirect_targets(target, safe):
     assert is_safe_redirect_target(target) is safe
 
 
 def test_login_ignores_backslash_open_redirect(app, data):
-    response = post(app.test_client(), '/login', {
-        'username': data.principal, 'password': PASSWORD, 'next': '/\\evil.com',
-    })
+    response = post(
+        app.test_client(),
+        '/login',
+        {
+            'username': data.principal,
+            'password': PASSWORD,
+            'next': '/\\evil.com',
+        },
+    )
     assert response.status_code == 302
     assert response.headers['Location'] == '/'
 
@@ -56,10 +66,8 @@ def test_inactive_account_is_only_revealed_with_correct_password(app, data):
 def test_lockout_is_per_device_so_others_cannot_lock_a_user_out(app, data):
     attacker = app.test_client()
     for _ in range(app.config['LOGIN_IP_FAILURE_LIMIT']):
-        login(attacker, data.student, 'wrong-pass1', expect_success=False,
-              environ_base={'REMOTE_ADDR': '10.0.0.66'})
-    blocked = login(attacker, data.student, PASSWORD, expect_success=False,
-                    environ_base={'REMOTE_ADDR': '10.0.0.66'})
+        login(attacker, data.student, 'wrong-pass1', expect_success=False, environ_base={'REMOTE_ADDR': '10.0.0.66'})
+    blocked = login(attacker, data.student, PASSWORD, expect_success=False, environ_base={'REMOTE_ADDR': '10.0.0.66'})
     assert 'Too many failed attempts' in blocked.get_data(as_text=True)
 
     # The real student on their own phone is unaffected.
@@ -118,9 +126,15 @@ def test_address_wide_limit_can_be_turned_off(app, data):
 
 
 def change_password(client, current, new='Fresh-Phrase-42'):
-    return post(client, '/account', {
-        'current_password': current, 'new_password': new, 'confirm_password': new,
-    })
+    return post(
+        client,
+        '/account',
+        {
+            'current_password': current,
+            'new_password': new,
+            'confirm_password': new,
+        },
+    )
 
 
 def test_wrong_current_password_is_throttled(app, data, client_for):
@@ -147,13 +161,20 @@ def test_password_change_signs_out_other_sessions(app, data, client_for):
     laptop = client_for(data.teacher)
     phone = client_for(data.teacher)
 
-    response = post(laptop, '/account', {
-        'current_password': PASSWORD, 'new_password': 'NewPass99', 'confirm_password': 'NewPass99',
-    }, follow_redirects=True)
+    response = post(
+        laptop,
+        '/account',
+        {
+            'current_password': PASSWORD,
+            'new_password': 'NewPass99',
+            'confirm_password': 'NewPass99',
+        },
+        follow_redirects=True,
+    )
     assert 'Password updated successfully.' in response.get_data(as_text=True)
 
-    assert laptop.get('/account').status_code == 200        # the session that changed it stays in
-    assert phone.get('/account').status_code == 302         # every other session is signed out
+    assert laptop.get('/account').status_code == 200  # the session that changed it stays in
+    assert phone.get('/account').status_code == 302  # every other session is signed out
     login(app.test_client(), data.teacher, PASSWORD, expect_success=False)
     login(app.test_client(), data.teacher, 'NewPass99')
 
@@ -161,9 +182,15 @@ def test_password_change_signs_out_other_sessions(app, data, client_for):
 def test_new_password_must_follow_policy(data, client_for):
     client = client_for(data.student)
     for weak, message in [('short1', 'at least 8'), ('lettersonly', 'letter and one number')]:
-        response = post(client, '/account', {
-            'current_password': PASSWORD, 'new_password': weak, 'confirm_password': weak,
-        })
+        response = post(
+            client,
+            '/account',
+            {
+                'current_password': PASSWORD,
+                'new_password': weak,
+                'confirm_password': weak,
+            },
+        )
         assert message in response.get_data(as_text=True), weak
 
 
@@ -200,10 +227,16 @@ def test_must_change_password_is_enforced(app, data):
     assert client.get('/api/departments/1/teachers').status_code == 403
     assert client.get('/account').status_code == 200
 
-    response = post(client, '/account', {
-        'current_password': PASSWORD, 'new_password': 'Changed123', 'confirm_password': 'Changed123',
-        'next': '/reports',
-    })
+    response = post(
+        client,
+        '/account',
+        {
+            'current_password': PASSWORD,
+            'new_password': 'Changed123',
+            'confirm_password': 'Changed123',
+            'next': '/reports',
+        },
+    )
     assert response.headers['Location'].endswith('/reports')
     assert client.get('/reports').status_code == 200
 
@@ -252,6 +285,7 @@ def test_pages_use_local_assets_only(data, client_for):
 
 
 # ── Secret key ───────────────────────────────────────────────
+
 
 def _bare_app(tmp_path, **config):
     app = Flask(__name__, instance_path=str(tmp_path))
@@ -321,21 +355,26 @@ def test_browser_password_check_uses_the_configured_minimum(app, data, client_fo
 def _app_with(tmp_path, **settings):
     from attendqr import create_app
 
-    return create_app({
-        'TESTING': True,
-        'SECRET_KEY': 'x' * 32,
-        'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'settings.db').as_posix()}",
-        'AUTO_MIGRATE': False,
-        **settings,
-    })
+    return create_app(
+        {
+            'TESTING': True,
+            'SECRET_KEY': 'x' * 32,
+            'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'settings.db').as_posix()}",
+            'AUTO_MIGRATE': False,
+            **settings,
+        }
+    )
 
 
-@pytest.mark.parametrize('settings, message', [
-    ({'QR_REFRESH_SECONDS': 30, 'QR_TOKEN_MAX_AGE': 30}, 'must be less than QR_TOKEN_MAX_AGE'),
-    ({'QR_REFRESH_SECONDS': 0}, 'QR_REFRESH_SECONDS must be at least 1'),
-    ({'QR_TOKEN_MAX_AGE': 2, 'QR_REFRESH_SECONDS': 1}, 'QR_TOKEN_MAX_AGE must be at least 5'),
-    ({'SCAN_GRANT_SECONDS': 5}, 'SCAN_GRANT_SECONDS must be at least 30'),
-])
+@pytest.mark.parametrize(
+    'settings, message',
+    [
+        ({'QR_REFRESH_SECONDS': 30, 'QR_TOKEN_MAX_AGE': 30}, 'must be less than QR_TOKEN_MAX_AGE'),
+        ({'QR_REFRESH_SECONDS': 0}, 'QR_REFRESH_SECONDS must be at least 1'),
+        ({'QR_TOKEN_MAX_AGE': 2, 'QR_REFRESH_SECONDS': 1}, 'QR_TOKEN_MAX_AGE must be at least 5'),
+        ({'SCAN_GRANT_SECONDS': 5}, 'SCAN_GRANT_SECONDS must be at least 30'),
+    ],
+)
 def test_inconsistent_qr_timings_stop_the_app_starting(tmp_path, settings, message):
     with pytest.raises(ValueError, match=message):
         _app_with(tmp_path, **settings)
@@ -377,8 +416,11 @@ def test_styles_come_from_stylesheets_only(app, data, client_for):
     assert style_src.strip() == "style-src 'self'"
     # The CSP would silently ignore these, so keep them out of the templates.
     templates = pathlib.Path(app.template_folder)
-    offenders = [str(p.relative_to(templates)) for p in templates.rglob('*.html')
-                 if 'style="' in p.read_text(encoding='utf-8') or '<style' in p.read_text(encoding='utf-8')]
+    offenders = [
+        str(p.relative_to(templates))
+        for p in templates.rglob('*.html')
+        if 'style="' in p.read_text(encoding='utf-8') or '<style' in p.read_text(encoding='utf-8')
+    ]
     assert offenders == []
 
 
@@ -466,8 +508,9 @@ def test_api_errors_stay_json(data, client_for):
 def test_oversized_upload_explains_the_limit(app, data, client_for):
     app.config['MAX_CONTENT_LENGTH'] = 1024 * 1024
     big = io.BytesIO(b'x' * (1024 * 1024 + 10))
-    response = post(client_for(data.hod), '/students/import', {'student_file': (big, 'big.csv')},
-                    content_type='multipart/form-data')
+    response = post(
+        client_for(data.hod), '/students/import', {'student_file': (big, 'big.csv')}, content_type='multipart/form-data'
+    )
     assert response.status_code == 413 and '1 MB limit' in response.get_data(as_text=True)
 
 
@@ -482,9 +525,18 @@ def test_unexpected_errors_show_a_page_and_roll_back(app):
     assert response.status_code == 500 and 'Something Went Wrong' in response.get_data(as_text=True)
 
 
-@pytest.mark.parametrize('password', [
-    'Password123', 'Welcome@2026', 'India@123', 'qwerty123', 'P@ssw0rd', '1q2w3e4r5t', 'Student2026!',
-])
+@pytest.mark.parametrize(
+    'password',
+    [
+        'Password123',
+        'Welcome@2026',
+        'India@123',
+        'qwerty123',
+        'P@ssw0rd',
+        '1q2w3e4r5t',
+        'Student2026!',
+    ],
+)
 def test_common_passwords_are_refused(app, password):
     assert 'too common' in password_policy_error(password, ['someone@example.com'])
 
@@ -504,16 +556,23 @@ def test_ordinary_strong_passwords_are_accepted(app):
 def test_throttling_treats_ipv4_mapped_addresses_as_the_same_device(app, data):
     from attendqr.models import LoginThrottle
 
-    login(app.test_client(), data.teacher, 'wrong-password', expect_success=False,
-          environ_base={'REMOTE_ADDR': '::ffff:192.0.2.9'})
+    login(
+        app.test_client(),
+        data.teacher,
+        'wrong-password',
+        expect_success=False,
+        environ_base={'REMOTE_ADDR': '::ffff:192.0.2.9'},
+    )
     keys = {row.key for row in LoginThrottle.query.filter_by(username=data.teacher)}
     assert f'ip:192.0.2.9|{data.teacher}' in keys
 
 
 # ── Resetting another Principal's sign-in ────────────────────
 
+
 def second_principal():
     from conftest import make_account
+
     account = make_account('second.principal@college.example', 'principal')
     db.session.commit()
     return account
@@ -525,8 +584,9 @@ def test_resetting_another_principals_password_needs_your_own_password(data, cli
     principal = client_for(data.principal)
     accounts_page = principal.get('/accounts').get_data(as_text=True)
     assert 'principal-reset-dialog' in accounts_page and 'Your password' in accounts_page
-    response = post(principal, f'/accounts/{other.id}/reset-password', {'current_password': 'wrong'},
-                    follow_redirects=True)
+    response = post(
+        principal, f'/accounts/{other.id}/reset-password', {'current_password': 'wrong'}, follow_redirects=True
+    )
     assert 'Enter your own password' in response.get_data(as_text=True)
     db.session.expire_all()
     assert db.session.get(User, other.id).password == old_hash
@@ -604,8 +664,11 @@ def test_every_login_attempt_checks_a_password_at_both_costs(app, data, monkeypa
 
     checked = []
     real_check = auth.check_password_hash
-    monkeypatch.setattr(auth, 'check_password_hash',
-                        lambda stored, password: checked.append(stored.split('$', 1)[0]) or real_check(stored, password))
+    monkeypatch.setattr(
+        auth,
+        'check_password_hash',
+        lambda stored, password: checked.append(stored.split('$', 1)[0]) or real_check(stored, password),
+    )
     for username in ('nobody@example.com', data.student, data.student2):
         checked.clear()
         login(app.test_client(), username, 'wrong-pass1', expect_success=False)

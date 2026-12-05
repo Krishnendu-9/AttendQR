@@ -8,6 +8,7 @@ integrity report has.
 Choices are made with the operating system's random source, so nobody can work
 out in advance who will be checked.
 """
+
 import random
 from datetime import timedelta
 
@@ -32,22 +33,21 @@ def spot_check_open(class_session, now=None):
 
 
 def checks_for(class_session):
-    return (
-        SpotCheck.query.filter_by(session_id=class_session.id)
-        .order_by(SpotCheck.created_at, SpotCheck.id)
-        .all()
-    )
+    return SpotCheck.query.filter_by(session_id=class_session.id).order_by(SpotCheck.created_at, SpotCheck.id).all()
 
 
 def candidates(class_session):
     """Students marked present by QR scan who have not been checked in this session yet."""
     checked = db.session.query(SpotCheck.student_id).filter(SpotCheck.session_id == class_session.id)
     return [
-        student_id for (student_id,) in db.session.query(Attendance.student_id).filter(
+        student_id
+        for (student_id,) in db.session.query(Attendance.student_id)
+        .filter(
             Attendance.session_id == class_session.id,
             Attendance.source == Attendance.SOURCE_SCAN,
             Attendance.student_id.notin_(checked),
-        ).order_by(Attendance.student_id)
+        )
+        .order_by(Attendance.student_id)
     ]
 
 
@@ -62,7 +62,9 @@ def start_spot_check(class_session, size=SPOT_CHECK_SIZE):
         log_activity(
             'spot_check_started',
             f"Started a spot check of {len(checks)} student(s) in '{session_display_name(class_session)}'.",
-            'class_session', class_session.id, class_session.subject.department_id,
+            'class_session',
+            class_session.id,
+            class_session.subject.department_id,
         )
     return checks
 
@@ -81,14 +83,23 @@ def resolve_spot_check(check, present, user):
     title = session_display_name(class_session)
     department_id = class_session.subject.department_id
     if present:
-        log_activity('spot_check_passed', f"{name} was in the room for '{title}'.",
-                     'class_session', class_session.id, department_id)
+        log_activity(
+            'spot_check_passed',
+            f"{name} was in the room for '{title}'.",
+            'class_session',
+            class_session.id,
+            department_id,
+        )
         return None
 
     entry = Attendance.query.filter_by(session_id=check.session_id, student_id=check.student_id).first()
-    log_activity('spot_check_failed', f"{name} was not in the room for '{title}'"
-                 + ("; their attendance was removed." if entry else "."),
-                 'class_session', class_session.id, department_id)
+    log_activity(
+        'spot_check_failed',
+        f"{name} was not in the room for '{title}'" + ("; their attendance was removed." if entry else "."),
+        'class_session',
+        class_session.id,
+        department_id,
+    )
     if entry is not None:
         log_removal(entry, class_session, FAILED_CHECK_NOTE)
         notifications.spot_check_failed(student, class_session)

@@ -11,6 +11,7 @@
 The counters live in this process. Under several worker processes (gunicorn -w 4)
 each worker reports its own; scrape each, or use one process (waitress, the default).
 """
+
 import json
 import logging
 import re
@@ -105,8 +106,10 @@ class Metrics:
 def _labels(pairs):
     if not pairs:
         return ''
-    escaped = (f'{key}="{str(value).replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34))}"'
-               for key, value in pairs)
+    escaped = (
+        f'{key}="{str(value).replace(chr(92), chr(92) * 2).replace(chr(34), chr(92) + chr(34))}"'
+        for key, value in pairs
+    )
     return '{' + ','.join(escaped) + '}'
 
 
@@ -126,6 +129,7 @@ def count_login(outcome):
 
 
 # ── Logging ──────────────────────────────────────────────────
+
 
 def current_request_id():
     return g.get('request_id', '-') if has_request_context() else '-'
@@ -165,6 +169,7 @@ def _configure_logging(app):
 
 # ── Hooks ────────────────────────────────────────────────────
 
+
 def init_app(app):
     _configure_logging(app)
 
@@ -183,13 +188,24 @@ def init_app(app):
         duration = time.perf_counter() - started
         route = request.url_rule.rule if request.url_rule else 'unmatched'
         if request.endpoint != 'static':
-            metrics.inc('attendqr_http_requests_total', route=route, method=request.method,
-                        status=str(response.status_code))
+            metrics.inc(
+                'attendqr_http_requests_total', route=route, method=request.method, status=str(response.status_code)
+            )
             metrics.observe('attendqr_http_request_duration_seconds', duration, route=route)
             if app.config['ACCESS_LOG']:
-                app.logger.info('%s %s %s %.1fms', request.method, route, response.status_code, duration * 1000,
-                                extra={'method': request.method, 'route': route, 'status': response.status_code,
-                                       'duration_ms': round(duration * 1000, 1)})
+                app.logger.info(
+                    '%s %s %s %.1fms',
+                    request.method,
+                    route,
+                    response.status_code,
+                    duration * 1000,
+                    extra={
+                        'method': request.method,
+                        'route': route,
+                        'status': response.status_code,
+                        'duration_ms': round(duration * 1000, 1),
+                    },
+                )
         return response
 
     @app.route('/metrics')
@@ -208,7 +224,9 @@ def _gauges():
     from .models import ClassSession
     from .utils import utc_now
 
-    live = db.session.query(ClassSession.id).filter(
-        ClassSession.is_active.is_(True), ClassSession.expires_at >= utc_now()
-    ).count()
+    live = (
+        db.session.query(ClassSession.id)
+        .filter(ClassSession.is_active.is_(True), ClassSession.expires_at >= utc_now())
+        .count()
+    )
     return [('attendqr_live_sessions', live)]

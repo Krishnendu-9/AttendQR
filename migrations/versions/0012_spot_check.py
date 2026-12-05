@@ -5,6 +5,7 @@ Revises: 0011_leave_request
 Create Date: 2026-11-14
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -26,8 +27,9 @@ def upgrade():
         sa.Column('resolved_at', sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(['session_id'], ['class_session.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['student_id'], ['student.id'], ondelete='CASCADE'),
-        sa.ForeignKeyConstraint(['checked_by_user_id'], ['user_account.id'], ondelete='SET NULL',
-                                name='fk_spot_check_checked_by_user'),
+        sa.ForeignKeyConstraint(
+            ['checked_by_user_id'], ['user_account.id'], ondelete='SET NULL', name='fk_spot_check_checked_by_user'
+        ),
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index('uq_spot_check_session_student', 'spot_check', ['session_id', 'student_id'], unique=True)

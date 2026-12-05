@@ -57,6 +57,7 @@ def scoped_department_id_from_form():
 
 # ── Departments ──────────────────────────────────────────────
 
+
 def _department_form():
     """(branch, course name) from the form. Raises ValueError with the message to show."""
     branch = normalize_branch(request.form.get('branch'))
@@ -87,7 +88,13 @@ def departments():
         department = Department(branch=branch, name=course_name)
         db.session.add(department)
         db.session.flush()
-        log_activity('department_created', f"Created department '{department.display_name}'.", 'department', department.id, department.id)
+        log_activity(
+            'department_created',
+            f"Created department '{department.display_name}'.",
+            'department',
+            department.id,
+            department.id,
+        )
         db.session.commit()
         return redirect(url_for('academics.departments'))
     return render_template('departments.html', departments=ordered_departments_query().all())
@@ -112,7 +119,13 @@ def edit_department(id):
         return redirect(url_for('academics.departments'))
     department.branch = branch
     department.name = course_name
-    log_activity('department_updated', f"Updated department '{department.display_name}'.", 'department', department.id, department.id)
+    log_activity(
+        'department_updated',
+        f"Updated department '{department.display_name}'.",
+        'department',
+        department.id,
+        department.id,
+    )
     db.session.commit()
     return redirect(url_for('academics.departments'))
 
@@ -143,6 +156,7 @@ def delete_department(id):
 
 # ── Semesters ────────────────────────────────────────────────
 
+
 @bp.route('/semesters', methods=['GET', 'POST'])
 @login_required
 @role_required('principal', 'hod')
@@ -170,7 +184,9 @@ def semesters():
         log_activity(
             'semester_created',
             f"Created semester '{semester.name}' for {semester.department.display_name}.",
-            'semester', semester.id, department_id,
+            'semester',
+            semester.id,
+            department_id,
         )
         db.session.commit()
         return redirect(url_for('academics.semesters'))
@@ -210,8 +226,11 @@ def edit_semester(id):
         Student.query.filter_by(semester_id=semester.id).count()
         or Subject.query.filter_by(semester_id=semester.id).count()
     ):
-        flash(f"Move or remove this {term('semester').lower()}'s students and {terms('subject').lower()} before "
-              f"changing its {term('department').lower()}.", "warning")
+        flash(
+            f"Move or remove this {term('semester').lower()}'s students and {terms('subject').lower()} before "
+            f"changing its {term('department').lower()}.",
+            "warning",
+        )
         return redirect(url_for('academics.semesters'))
     semester.name = name
     semester.department_id = department_id
@@ -236,9 +255,15 @@ def lock_semester(id):
     # The eligibility report of a final semester keeps the rules it was locked under.
     semester.locked_eligibility_percent = get_setting('eligibility_percent')
     semester.locked_condonation_percent = get_setting('condonation_percent')
-    log_activity('attendance_locked', f"Locked attendance for {semester.department.display_name} {semester.name} "
-                 f"(eligibility {semester.locked_eligibility_percent}%, condonation from "
-                 f"{semester.locked_condonation_percent}%).", 'semester', semester.id, semester.department_id)
+    log_activity(
+        'attendance_locked',
+        f"Locked attendance for {semester.department.display_name} {semester.name} "
+        f"(eligibility {semester.locked_eligibility_percent}%, condonation from "
+        f"{semester.locked_condonation_percent}%).",
+        'semester',
+        semester.id,
+        semester.department_id,
+    )
     db.session.commit()
     flash(f"Attendance for {semester.name} is locked. Only the {role_label('principal')} can unlock it.", 'success')
     return redirect(url_for('academics.semesters'))
@@ -259,8 +284,13 @@ def unlock_semester(id):
     semester.attendance_locked_at = None
     semester.attendance_locked_by_user_id = None
     semester.locked_eligibility_percent = semester.locked_condonation_percent = None
-    log_activity('attendance_unlocked', f"Unlocked attendance for {semester.department.display_name} "
-                 f"{semester.name}. Reason: {reason}", 'semester', semester.id, semester.department_id)
+    log_activity(
+        'attendance_unlocked',
+        f"Unlocked attendance for {semester.department.display_name} {semester.name}. Reason: {reason}",
+        'semester',
+        semester.id,
+        semester.department_id,
+    )
     db.session.commit()
     flash(f"Attendance for {semester.name} is unlocked.", 'success')
     return redirect(url_for('academics.semesters'))
@@ -283,13 +313,16 @@ def delete_semester(id):
         flash(describe_delete_block(f"semester '{semester.name}'", counts), 'warning')
         return redirect(url_for('academics.semesters'))
 
-    log_activity('semester_deleted', f"Deleted semester '{semester.name}'.", 'semester', semester.id, semester.department_id)
+    log_activity(
+        'semester_deleted', f"Deleted semester '{semester.name}'.", 'semester', semester.id, semester.department_id
+    )
     db.session.delete(semester)
     db.session.commit()
     return redirect(url_for('academics.semesters'))
 
 
 # ── Subjects ─────────────────────────────────────────────────
+
 
 def _subject_form(subject=None):
     """Validate the subject form. Returns (values, error); aborts on scope violations."""
@@ -315,8 +348,9 @@ def _subject_form(subject=None):
     if not paper_code or not name:
         return None, f"{term('paper_code')} and {term('subject').lower()} name are required."
     if len(paper_code) > 50 or len(name) > 100:
-        return None, (f"{term('paper_code')} must be at most 50 characters and {term('subject').lower()} name at "
-                      "most 100.")
+        return None, (
+            f"{term('paper_code')} must be at most 50 characters and {term('subject').lower()} name at most 100."
+        )
     if not department_id or not semester_id:
         return None, f"Valid {term('department').lower()} and {term('semester').lower()} are required."
     semester = db.session.get(Semester, semester_id)
@@ -339,7 +373,8 @@ def _subject_form(subject=None):
             abort(403)
     co_teachers = Teacher.query.filter(Teacher.id.in_(sorted(co_teacher_ids))).order_by(Teacher.name).all()
     if len(co_teachers) != len(co_teacher_ids) or any(
-            t.department_id != department_id or not can_access_teacher(t) for t in co_teachers):
+        t.department_id != department_id or not can_access_teacher(t) for t in co_teachers
+    ):
         return None, "Co-teachers must be teachers of the subject's department."
     if group_id:
         group = db.session.get(ClassGroup, group_id)
@@ -392,7 +427,9 @@ def subjects():
         log_activity(
             'subject_created',
             f"Created subject '{subject_display_name(subject)}'{teacher_suffix}{_subject_details(subject)}.",
-            'subject', subject.id, subject.department_id,
+            'subject',
+            subject.id,
+            subject.department_id,
         )
         db.session.commit()
         return redirect(url_for('academics.subjects'))
@@ -421,14 +458,20 @@ def edit_subject(id):
     lock_error = semester_lock_error(subject.semester)
     if lock_error and bool(values['counts_towards_attendance']) != bool(subject.counts_towards_attendance):
         # Whether it counts changes every student's percentage, which a locked semester keeps final.
-        flash(f"{lock_error} Until then, whether '{subject_display_name(subject)}' counts towards attendance "
-              "cannot change.", 'warning')
+        flash(
+            f"{lock_error} Until then, whether '{subject_display_name(subject)}' counts towards attendance "
+            "cannot change.",
+            'warning',
+        )
         return redirect(url_for('academics.subjects'))
     moving = (values['department_id'], values['semester_id']) != (subject.department_id, subject.semester_id)
     sessions_count = ClassSession.query.filter_by(subject_id=subject.id).count() if moving else 0
     if moving and TimetableEntry.query.filter_by(subject_id=subject.id).count():
-        flash(f"Subject '{subject_display_name(subject)}' is in this class's routine, so it cannot move to another "
-              "class. Remove it from the routine first.", "warning")
+        flash(
+            f"Subject '{subject_display_name(subject)}' is in this class's routine, so it cannot move to another "
+            "class. Remove it from the routine first.",
+            "warning",
+        )
         return redirect(url_for('academics.subjects'))
     if sessions_count:
         # Its sessions and attendance belong to the students of the current class;
@@ -446,7 +489,9 @@ def edit_subject(id):
     log_activity(
         'subject_updated',
         f"Updated subject '{subject_display_name(subject)}'.{teacher_suffix}{_subject_details(subject)}",
-        'subject', subject.id, subject.department_id,
+        'subject',
+        subject.id,
+        subject.department_id,
     )
     db.session.commit()
     return redirect(url_for('academics.subjects'))
@@ -467,13 +512,20 @@ def delete_subject(id):
     if any(counts.values()):
         flash(describe_delete_block(f"subject '{subject.name}'", counts), 'warning')
         return redirect(url_for('academics.subjects'))
-    log_activity('subject_deleted', f"Deleted subject '{subject_display_name(subject)}'.", 'subject', subject.id, subject.department_id)
+    log_activity(
+        'subject_deleted',
+        f"Deleted subject '{subject_display_name(subject)}'.",
+        'subject',
+        subject.id,
+        subject.department_id,
+    )
     db.session.delete(subject)
     db.session.commit()
     return redirect(url_for('academics.subjects'))
 
 
 # ── Teachers ─────────────────────────────────────────────────
+
 
 @bp.route('/teachers')
 @login_required
@@ -535,14 +587,24 @@ def edit_teacher(id):
         # The profile of an HOD who also teaches: its email is that HOD's login and its department
         # theirs, and only the Principal manages HOD accounts.
         if not is_principal() and email != normalize_email(teacher.email):
-            flash(f"This teacher profile belongs to the {role_label(linked_account.role)} account "
-                  f"'{linked_account.username}'. Only the {role_label('principal')} can change its email.", 'warning')
+            flash(
+                f"This teacher profile belongs to the {role_label(linked_account.role)} account "
+                f"'{linked_account.username}'. Only the {role_label('principal')} can change its email.",
+                'warning',
+            )
             return redirect(url_for('academics.teachers'))
-        if (linked_account.role == 'hod' and linked_account.is_active and department_id != linked_account.department_id
-                and has_active_hod(department_id, exclude_user_id=linked_account.id)):
-            flash(f"This teacher profile belongs to the {role_label('hod')} account '{linked_account.username}', "
-                  f"and that {term('department').lower()} already has an active {role_label('hod')}. "
-                  f"Deactivate that {role_label('hod')} first.", 'warning')
+        if (
+            linked_account.role == 'hod'
+            and linked_account.is_active
+            and department_id != linked_account.department_id
+            and has_active_hod(department_id, exclude_user_id=linked_account.id)
+        ):
+            flash(
+                f"This teacher profile belongs to the {role_label('hod')} account '{linked_account.username}', "
+                f"and that {term('department').lower()} already has an active {role_label('hod')}. "
+                f"Deactivate that {role_label('hod')} first.",
+                'warning',
+            )
             return redirect(url_for('academics.teachers'))
     teacher.name = name
     teacher.email = email
@@ -572,10 +634,15 @@ def delete_teacher(id):
     # its login: the Principal unlinks it, and only the Principal manages those accounts.
     other_logins = User.query.filter(User.teacher_id == teacher.id, User.role != 'teacher').all()
     if other_logins and not is_principal():
-        flash(f"This teacher profile belongs to the {role_label(other_logins[0].role)} account "
-              f"'{other_logins[0].username}'. Only the {role_label('principal')} can remove it.", 'warning')
+        flash(
+            f"This teacher profile belongs to the {role_label(other_logins[0].role)} account "
+            f"'{other_logins[0].username}'. Only the {role_label('principal')} can remove it.",
+            'warning',
+        )
         return redirect(url_for('academics.teachers'))
-    log_activity('teacher_deleted', f"Deleted teacher profile '{teacher.name}'.", 'teacher', teacher.id, teacher.department_id)
+    log_activity(
+        'teacher_deleted', f"Deleted teacher profile '{teacher.name}'.", 'teacher', teacher.id, teacher.department_id
+    )
     for account in other_logins:
         account.teacher_id = None
     User.query.filter_by(teacher_id=teacher.id, role='teacher').delete()

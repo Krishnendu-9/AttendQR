@@ -5,6 +5,7 @@ reports and exports use. A student counts towards a class only when it counts fo
 them there: moved-out students, approved leave and void sessions are handled the
 same way, and special classes are left out, as in every percentage.
 """
+
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -37,9 +38,9 @@ class Tally:
 
 @dataclass
 class ClassTrends:
-    weeks: list = field(default_factory=list)       # dicts: start, label, present, expected, rate, sessions
-    subjects: list = field(default_factory=list)    # dicts: subject, present, expected, rate
-    at_risk: list = field(default_factory=list)     # dicts: student, percentage, recent, change
+    weeks: list = field(default_factory=list)  # dicts: start, label, present, expected, rate, sessions
+    subjects: list = field(default_factory=list)  # dicts: subject, present, expected, rate
+    at_risk: list = field(default_factory=list)  # dicts: student, percentage, recent, change
     overall: Tally = field(default_factory=Tally)
     sessions: int = 0
     class_size: int = 0
@@ -66,9 +67,16 @@ def build_class_trends(department_id, semester_id, weeks=DEFAULT_WEEKS):
     semester = db.session.get(Semester, semester_id)
     today = local_now().date()
     first_week = week_start(today) - timedelta(weeks=weeks - 1)
-    filters = ReportFilters(department_id=department_id, semester_id=semester_id, subject_id=None,
-                            parsed_from=first_week, parsed_to=today, date_from=first_week.isoformat(),
-                            date_to=today.isoformat(), error=None)
+    filters = ReportFilters(
+        department_id=department_id,
+        semester_id=semester_id,
+        subject_id=None,
+        parsed_from=first_week,
+        parsed_to=today,
+        date_from=first_week.isoformat(),
+        date_to=today.isoformat(),
+        error=None,
+    )
     sessions, rows = build_attendance_matrix(filters)
     sessions = [s for s in sessions if session_counts(s)]
 
@@ -99,20 +107,30 @@ def build_class_trends(department_id, semester_id, weeks=DEFAULT_WEEKS):
                 per_student[row['student'].id][1].expected += 1
 
     trends = ClassTrends(target=target, overall=overall, sessions=len(sessions))
-    trends.weeks = [{
-        'start': start,
-        'label': f"{start:%d %b}",
-        'present': tally.present,
-        'expected': tally.expected,
-        'rate': tally.rate,
-        'sessions': sessions_per_week[start],
-    } for start, tally in weekly.items()]
-    trends.subjects = sorted(({
-        'subject': subject,
-        'present': tally.present,
-        'expected': tally.expected,
-        'rate': tally.rate,
-    } for subject, tally in subjects.values() if tally.expected), key=lambda item: item['rate'])
+    trends.weeks = [
+        {
+            'start': start,
+            'label': f"{start:%d %b}",
+            'present': tally.present,
+            'expected': tally.expected,
+            'rate': tally.rate,
+            'sessions': sessions_per_week[start],
+        }
+        for start, tally in weekly.items()
+    ]
+    trends.subjects = sorted(
+        (
+            {
+                'subject': subject,
+                'present': tally.present,
+                'expected': tally.expected,
+                'rate': tally.rate,
+            }
+            for subject, tally in subjects.values()
+            if tally.expected
+        ),
+        key=lambda item: item['rate'],
+    )
 
     for row in rows:
         whole, recent = per_student[row['student'].id]
@@ -123,8 +141,9 @@ def build_class_trends(department_id, semester_id, weeks=DEFAULT_WEEKS):
         # At risk: below the target now, or dropping fast towards it.
         change = round(recent.rate - whole.rate, 1) if recent.rate is not None else None
         if whole.rate < target or (recent.rate is not None and recent.rate < target):
-            trends.at_risk.append({'student': row['student'], 'percentage': whole.rate,
-                                   'recent': recent.rate, 'change': change})
+            trends.at_risk.append(
+                {'student': row['student'], 'percentage': whole.rate, 'recent': recent.rate, 'change': change}
+            )
     trends.at_risk.sort(key=lambda item: (item['percentage'], item['student'].roll_no))
     trends.class_size = sum(1 for member in class_roster(department_id, semester_id) if member.is_current)
     trends.chart = _line_chart(trends.weeks, target)
@@ -173,8 +192,12 @@ def _line_chart(weeks, target):
     last = plotted[-1] if plotted else None
     target_y = y(target)
     return {
-        'width': CHART_WIDTH, 'height': CHART_HEIGHT,
-        'left': PLOT_LEFT, 'right': CHART_WIDTH - PLOT_RIGHT, 'top': PLOT_TOP, 'bottom': PLOT_TOP + plot_h,
+        'width': CHART_WIDTH,
+        'height': CHART_HEIGHT,
+        'left': PLOT_LEFT,
+        'right': CHART_WIDTH - PLOT_RIGHT,
+        'top': PLOT_TOP,
+        'bottom': PLOT_TOP + plot_h,
         'ticks': [{'value': value, 'y': y(value)} for value in ticks],
         'target_y': target_y,
         'points': points,

@@ -15,6 +15,7 @@ staff may mark a late joiner present for a class they attended before their acco
 The student dashboard, the report matrix (and with it exports, eligibility and analytics)
 and the shortage list all call SessionMarks.mark(), so they cannot drift apart.
 """
+
 from .groups import GroupRosters
 from .leave import ON_LEAVE, LeaveWindows
 

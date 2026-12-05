@@ -1,4 +1,5 @@
 """Groups within a class (lab batches, electives): the HOD or Principal manages them; teachers of the class can look."""
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
@@ -63,13 +64,23 @@ def index(semester_id):
         except GroupError as exc:
             flash(str(exc), 'danger')
             return _back(semester.id)
-        log_activity('group_created', f"Created group {group.name} in {class_label(semester)}.",
-                     'class_group', group.id, semester.department_id)
+        log_activity(
+            'group_created',
+            f"Created group {group.name} in {class_label(semester)}.",
+            'class_group',
+            group.id,
+            semester.department_id,
+        )
         db.session.commit()
         flash(f"Group {group.name} created. Add its members next.", 'success')
         return redirect(url_for('groups.members', id=group.id))
-    return render_template('groups.html', semester=semester, groups=summaries(semester.id),
-                           class_size=len(class_students(semester)), can_manage=user_role() in MANAGERS)
+    return render_template(
+        'groups.html',
+        semester=semester,
+        groups=summaries(semester.id),
+        class_size=len(class_students(semester)),
+        can_manage=user_role() in MANAGERS,
+    )
 
 
 @bp.route('/groups/<int:id>/rename', methods=['POST'])
@@ -84,8 +95,13 @@ def rename(id):
         flash(str(exc), 'danger')
         return _back(group.semester_id)
     if group.name != old:
-        log_activity('group_renamed', f"Renamed group {old} to {group.name} in {class_label(group.semester)}.",
-                     'class_group', group.id, group.department_id)
+        log_activity(
+            'group_renamed',
+            f"Renamed group {old} to {group.name} in {class_label(group.semester)}.",
+            'class_group',
+            group.id,
+            group.department_id,
+        )
         db.session.commit()
     return _back(group.semester_id)
 
@@ -100,8 +116,13 @@ def delete(id):
         flash(block, 'warning')
         return _back(group.semester_id)
     semester_id = group.semester_id
-    log_activity('group_deleted', f"Deleted group {group.name} in {class_label(group.semester)}.",
-                 'class_group', group.id, group.department_id)
+    log_activity(
+        'group_deleted',
+        f"Deleted group {group.name} in {class_label(group.semester)}.",
+        'class_group',
+        group.id,
+        group.department_id,
+    )
     db.session.delete(group)
     db.session.commit()
     flash("Group deleted.", 'success')
@@ -118,19 +139,28 @@ def members(id):
         wanted = {parse_int_value(value) for value in request.form.getlist('student_id')}
         added, removed = set_members(group, wanted - {None})
         if added or removed:
-            log_activity('group_members_changed',
-                         f"Changed {group.name} in {class_label(semester)}: added {len(added)}, removed {len(removed)}"
-                         + (f" ({', '.join(s.roll_no for s in added[:10])}{'...' if len(added) > 10 else ''} in)"
-                            if added else '') + '.',
-                         'class_group', group.id, group.department_id)
+            log_activity(
+                'group_members_changed',
+                f"Changed {group.name} in {class_label(semester)}: added {len(added)}, removed {len(removed)}"
+                + (
+                    f" ({', '.join(s.roll_no for s in added[:10])}{'...' if len(added) > 10 else ''} in)"
+                    if added
+                    else ''
+                )
+                + '.',
+                'class_group',
+                group.id,
+                group.department_id,
+            )
             db.session.commit()
             flash(f"{group.name}: {len(added)} added, {len(removed)} removed.", 'success')
         else:
             flash("No change to the members.", 'info')
         return _back(semester.id)
     member_ids = {student.id for student in current_members(group.id)}
-    return render_template('group_members.html', group=group, semester=semester,
-                           students=class_students(semester), member_ids=member_ids)
+    return render_template(
+        'group_members.html', group=group, semester=semester, students=class_students(semester), member_ids=member_ids
+    )
 
 
 @bp.route('/semesters/<int:semester_id>/groups/split', methods=['POST'])
@@ -151,8 +181,13 @@ def split(semester_id):
         flash(str(exc), 'danger')
         return _back(semester.id)
     described = ', '.join(f"{group.name} +{len(added)}" for group, added in result)
-    log_activity('class_split', f"Split {class_label(semester)} by roll number: {described}.",
-                 'semester', semester.id, semester.department_id)
+    log_activity(
+        'class_split',
+        f"Split {class_label(semester)} by roll number: {described}.",
+        'semester',
+        semester.id,
+        semester.department_id,
+    )
     db.session.commit()
     flash(f"Split by roll number: {described}.", 'success')
     return _back(semester.id)

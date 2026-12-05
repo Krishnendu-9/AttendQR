@@ -16,6 +16,7 @@ walks the chain.
   its moment (`flask backup-db` prints it), and `flask verify-audit --head` compares the
   live chain with a backup file or a SEQ:HASH value kept elsewhere.
 """
+
 import hashlib
 import hmac
 import json
@@ -48,16 +49,18 @@ MAX_ACTIVITY_DESCRIPTION = 2000
 
 def log_activity(action, description, target_type=None, target_id=None, department_id=None, anonymous_actor='System'):
     authenticated = current_user.is_authenticated
-    db.session.add(ActivityLog(
-        actor_user_id=current_user.id if authenticated else None,
-        actor_username=current_user.username if authenticated else anonymous_actor,
-        department_id=department_id,
-        action=action,
-        target_type=target_type,
-        target_id=target_id,
-        description=description[:MAX_ACTIVITY_DESCRIPTION],
-        created_at=utc_now(),
-    ))
+    db.session.add(
+        ActivityLog(
+            actor_user_id=current_user.id if authenticated else None,
+            actor_username=current_user.username if authenticated else anonymous_actor,
+            department_id=department_id,
+            action=action,
+            target_type=target_type,
+            target_id=target_id,
+            description=description[:MAX_ACTIVITY_DESCRIPTION],
+            created_at=utc_now(),
+        )
+    )
 
 
 GENESIS = ''
@@ -78,10 +81,19 @@ def _keys():
 
 
 def entry_digest(previous_hash, seq, entry, key=None):
-    payload = json.dumps([
-        seq, entry.actor_username, entry.action, entry.target_type, entry.target_id, entry.description,
-        entry.created_at.isoformat(timespec='microseconds') if entry.created_at else None,
-    ], ensure_ascii=False, separators=(',', ':'))
+    payload = json.dumps(
+        [
+            seq,
+            entry.actor_username,
+            entry.action,
+            entry.target_type,
+            entry.target_id,
+            entry.description,
+            entry.created_at.isoformat(timespec='microseconds') if entry.created_at else None,
+        ],
+        ensure_ascii=False,
+        separators=(',', ':'),
+    )
     message = f'{previous_hash}\n{payload}'.encode()
     return hmac.new(key or _key(), message, hashlib.sha256).hexdigest()
 
@@ -90,6 +102,7 @@ def entry_digest(previous_hash, seq, entry, key=None):
 # A request seals only entries it has committed, and only when it has nothing else
 # flushed or pending: sealing commits, and must never commit a view's half-done work.
 # Entries it skips are sealed by the next request that seals (all pending ones go together).
+
 
 @event.listens_for(Session, 'after_flush')
 def _after_flush(session, flush_context):
@@ -205,41 +218,61 @@ def _walk_chain(max_problems):
     if head is None:
         # Without it nothing is sealed, so "intact" would only mean that nothing was checked.
         if _has_sealed_entries():
-            check.problems.append("The chain's head record is missing, so new entries are not sealed and the "
-                                  "newest sealed ones cannot be checked: it was deleted.")
+            check.problems.append(
+                "The chain's head record is missing, so new entries are not sealed and the "
+                "newest sealed ones cannot be checked: it was deleted."
+            )
             return check
         if check.unsealed:
-            check.problems.append("The chain's head record is missing, so no entry has been sealed. Nothing was "
-                                  "sealed before, so `flask verify-audit --seal` starts the chain.")
+            check.problems.append(
+                "The chain's head record is missing, so no entry has been sealed. Nothing was "
+                "sealed before, so `flask verify-audit --seal` starts the chain."
+            )
 
     keys = _keys()
     generation = 0  # index in `keys` of the newest key that has sealed an entry so far
     expected_seq, previous = 0, GENESIS
-    for entry in ActivityLog.query.filter(ActivityLog.chain_seq.isnot(None)).order_by(ActivityLog.chain_seq).yield_per(500):
+    for entry in (
+        ActivityLog.query.filter(ActivityLog.chain_seq.isnot(None)).order_by(ActivityLog.chain_seq).yield_per(500)
+    ):
         expected_seq += 1
         check.entries += 1
         if entry.chain_seq != expected_seq:
-            check.problems.append(f"Entries {expected_seq} to {entry.chain_seq - 1} of the chain are missing (deleted).")
+            check.problems.append(
+                f"Entries {expected_seq} to {entry.chain_seq - 1} of the chain are missing (deleted)."
+            )
             expected_seq = entry.chain_seq
         # An entry may be sealed with the key of its time or a newer one, never an older one: once a
         # newer key has sealed, a replaced (perhaps leaked) key cannot add or rewrite what follows.
-        sealed_by = next((index for index in range(generation, len(keys)) if hmac.compare_digest(
-            entry_digest(previous, entry.chain_seq, entry, keys[index]), entry.entry_hash or '')), None)
+        sealed_by = next(
+            (
+                index
+                for index in range(generation, len(keys))
+                if hmac.compare_digest(
+                    entry_digest(previous, entry.chain_seq, entry, keys[index]), entry.entry_hash or ''
+                )
+            ),
+            None,
+        )
         if sealed_by is None:
-            check.problems.append(f"Entry {entry.chain_seq} (log id {entry.id}, '{entry.action}') was changed "
-                                  "after it was sealed.")
+            check.problems.append(
+                f"Entry {entry.chain_seq} (log id {entry.id}, '{entry.action}') was changed after it was sealed."
+            )
         else:
             generation = sealed_by
         previous = entry.entry_hash or ''
         if len(check.problems) >= max_problems:
             break
     if check.ok and (expected_seq, previous) != (check.head_seq, check.head_hash):
-        check.problems.append(f"The chain ends at entry {expected_seq} but the head records entry {check.head_seq}: "
-                              "the newest entries were removed, or the head was changed.")
+        check.problems.append(
+            f"The chain ends at entry {expected_seq} but the head records entry {check.head_seq}: "
+            "the newest entries were removed, or the head was changed."
+        )
     return check
 
 
 # ── A head recorded earlier ──────────────────────────────────
+
 
 class HeadError(ValueError):
     """A recorded head that cannot be read; the message says why."""
@@ -281,8 +314,12 @@ def recorded_head_problems(seq, head_hash):
         return []  # recorded before anything was sealed
     entry = ActivityLog.query.filter(ActivityLog.chain_seq == seq).first()
     if entry is None:
-        return [(f"Entry {seq}, the newest when the head was recorded, is no longer in the chain: "
-                 "the newest entries were removed since.")]
+        return [
+            (
+                f"Entry {seq}, the newest when the head was recorded, is no longer in the chain: "
+                "the newest entries were removed since."
+            )
+        ]
     if not hmac.compare_digest(entry.entry_hash or '', head_hash):
         return [f"Entry {seq} differs from the head recorded earlier: the chain was rewritten from there or before."]
     return []

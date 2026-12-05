@@ -23,6 +23,7 @@ STAFF = STAFF_ROLES
 
 # ── Access ───────────────────────────────────────────────────
 
+
 def can_manage_scope(department_id):
     """Institution-wide schedules and holidays: the Principal. A department's own: its HOD or the Principal."""
     if department_id is None:
@@ -59,7 +60,6 @@ def _locked(semester):
     if error:
         flash(error, 'warning')
     return error
-
 
 
 def _back(default):

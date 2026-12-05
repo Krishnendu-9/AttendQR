@@ -1,4 +1,5 @@
 """The logo: the tab icon (favicon) on every page, and the mark in the sidebar and on the sign-in page."""
+
 import re
 
 import pytest
@@ -8,13 +9,19 @@ ICONS = {'favicon.ico': 'image/', 'favicon.svg': 'image/svg+xml', 'apple-touch-i
 
 def icon_links(html):
     """{file name: rel} for the icon links in a page's head."""
-    return {href.split('?')[0].rsplit('/', 1)[-1]: rel
-            for rel, href in re.findall(r'<link rel="(icon|apple-touch-icon)" href="([^"]+)"', html)}
+    return {
+        href.split('?')[0].rsplit('/', 1)[-1]: rel
+        for rel, href in re.findall(r'<link rel="(icon|apple-touch-icon)" href="([^"]+)"', html)
+    }
 
 
 def test_the_sign_in_page_links_every_icon_and_shows_the_mark(app):
     html = app.test_client().get('/login').get_data(as_text=True)
-    assert icon_links(html) == {'favicon.ico': 'icon', 'favicon.svg': 'icon', 'apple-touch-icon.png': 'apple-touch-icon'}
+    assert icon_links(html) == {
+        'favicon.ico': 'icon',
+        'favicon.svg': 'icon',
+        'apple-touch-icon.png': 'apple-touch-icon',
+    }
     assert 'M15.8 18.6l2.4 2.4 3.3-4.6' in html  # the check in the logo's fourth corner
 
 

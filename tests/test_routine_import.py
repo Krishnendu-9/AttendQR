@@ -1,4 +1,5 @@
 """Importing a routine from a spreadsheet into a draft."""
+
 import html
 import io
 import re
@@ -19,8 +20,10 @@ def text(response):
     return ' '.join(re.sub(r'<[^>]+>', ' ', page(response)).split())
 
 
-def workbook(rows, headers=('day', 'start', 'end', 'period', 'length', 'paper_code', 'title', 'group', 'teachers',
-                            'room', 'repeats')):
+def workbook(
+    rows,
+    headers=('day', 'start', 'end', 'period', 'length', 'paper_code', 'title', 'group', 'teachers', 'room', 'repeats'),
+):
     book = openpyxl.Workbook()
     sheet = book.active
     sheet.append(list(headers))
@@ -33,8 +36,9 @@ def workbook(rows, headers=('day', 'start', 'end', 'period', 'length', 'paper_co
 
 
 def upload(client, draft, data, filename='routine.xlsx'):
-    return post(client, f'/routine/drafts/{draft.id}/import', {'file': (data, filename)},
-                content_type='multipart/form-data')
+    return post(
+        client, f'/routine/drafts/{draft.id}/import', {'file': (data, filename)}, content_type='multipart/form-data'
+    )
 
 
 def open_draft(client, data):
@@ -45,10 +49,19 @@ def open_draft(client, data):
 def bell_schedule(client):
     post(client, '/calendar/schedules', {'name': 'Weekday', 'scope': 'institution'})
     from attendqr.models import BellSchedule
+
     schedule = BellSchedule.query.one()
-    post(client, f'/calendar/schedules/{schedule.id}', {
-        'name': 'Weekday', 'label': ['1', '2', '3'], 'start': ['10:00', '10:50', '11:40'],
-        'end': ['10:50', '11:40', '12:30'], 'weekday': ['0', '1', '2', '3', '4']})
+    post(
+        client,
+        f'/calendar/schedules/{schedule.id}',
+        {
+            'name': 'Weekday',
+            'label': ['1', '2', '3'],
+            'start': ['10:00', '10:50', '11:40'],
+            'end': ['10:50', '11:40', '12:30'],
+            'weekday': ['0', '1', '2', '3', '4'],
+        },
+    )
 
 
 def test_the_template_lists_the_columns(data, client_for):
@@ -65,14 +78,20 @@ def test_rows_fill_the_draft_and_bad_rows_are_listed(data, client_for):
     db.session.add(ClassGroup(department_id=data.mca_id, semester_id=data.sem1_id, name='Gr-1'))
     db.session.commit()
     draft = open_draft(hod, data)
-    response = upload(hod, draft, workbook([
-        ('Monday', '10:00', '10:50', '', '', 'mca101', '', '', 'AT', '416', 'every'),
-        ('Tue', '', '', '2', '2', 'MCA102', '', 'Gr-1', 'asha@college.example', 'Lab 2', 'odd'),
-        ('3', '14:00', '15:00', '', '', '', 'Special Tutorial Class', '', '', '', ''),
-        ('Funday', '10:00', '10:50', '', '', 'MCA101', '', '', '', '', ''),
-        ('Thursday', '10:00', '10:50', '', '', 'MCA999', '', '', '', '', ''),
-        ('Monday', '10:20', '11:00', '', '', 'MCA102', '', '', '', '', ''),  # Asha is busy then
-    ]))
+    response = upload(
+        hod,
+        draft,
+        workbook(
+            [
+                ('Monday', '10:00', '10:50', '', '', 'mca101', '', '', 'AT', '416', 'every'),
+                ('Tue', '', '', '2', '2', 'MCA102', '', 'Gr-1', 'asha@college.example', 'Lab 2', 'odd'),
+                ('3', '14:00', '15:00', '', '', '', 'Special Tutorial Class', '', '', '', ''),
+                ('Funday', '10:00', '10:50', '', '', 'MCA101', '', '', '', '', ''),
+                ('Thursday', '10:00', '10:50', '', '', 'MCA999', '', '', '', '', ''),
+                ('Monday', '10:20', '11:00', '', '', 'MCA102', '', '', '', '', ''),  # Asha is busy then
+            ]
+        ),
+    )
     shown = text(response)
     assert '3 of 6 rows imported' in shown
     assert "Row 5: Day 'funday' is not a day of the week." in shown
@@ -81,7 +100,10 @@ def test_rows_fill_the_draft_and_bad_rows_are_listed(data, client_for):
 
     entries = sorted(draft.entries, key=lambda e: e.weekday)
     assert [(e.weekday, e.subject.paper_code if e.subject else e.title) for e in entries] == [
-        (0, 'MCA101'), (1, 'MCA102'), (2, 'Special Tutorial Class')]
+        (0, 'MCA101'),
+        (1, 'MCA102'),
+        (2, 'Special Tutorial Class'),
+    ]
     lab = entries[1]
     assert (lab.start_time.strftime('%H:%M'), lab.end_time.strftime('%H:%M')) == ('10:50', '12:30')  # periods 2-3
     assert (lab.group.name, lab.week_pattern, [t.name for t in lab.teachers]) == ('Gr-1', 'odd', ['Asha Teacher'])

@@ -1,4 +1,5 @@
 """Configurable terms: an institution can say "Batch" for semester, "Course" for department, "Director"..."""
+
 import html
 
 from attendqr.display import role_label
@@ -21,15 +22,24 @@ def test_the_usual_words_by_default(app):
 
 def test_custom_words_reach_the_menu_pages_and_messages(data, client_for):
     principal = client_for(data.principal)
-    rename(principal, term_semester='Batch', term_semesters='Batches', term_department='Course',
-           term_departments='Courses', role_principal='Director', role_hod='Coordinator')
+    rename(
+        principal,
+        term_semester='Batch',
+        term_semesters='Batches',
+        term_department='Course',
+        term_departments='Courses',
+        role_principal='Director',
+        role_hod='Coordinator',
+    )
     assert (term('semester'), terms('department'), role_label('principal')) == ('Batch', 'Courses', 'Director')
 
     menu = page(principal.get('/'))
     assert '>Batches<' in menu and '>Courses<' in menu and '>Semesters<' not in menu
     batches = page(principal.get('/semesters'))
     assert '<h1' in batches and 'Batches' in batches.split('<h1')[1].split('</h1>')[0]
-    response = post(principal, '/semesters', {'name': 'Semester 1', 'department_id': data.mca_id}, follow_redirects=True)
+    response = post(
+        principal, '/semesters', {'name': 'Semester 1', 'department_id': data.mca_id}, follow_redirects=True
+    )
     assert "Batch 'Semester 1' already exists for this course." in page(response)
     assert 'Coordinator' in page(principal.get('/accounts'))
     assert 'Director' in page(principal.get('/account'))

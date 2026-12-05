@@ -1,4 +1,5 @@
 """Migrations: upgrading, round trips with data in place, and what they leave in the database."""
+
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,7 @@ def test_upgrading_twice_is_a_no_op(tmp_path):
         with app.app_context():
             from attendqr.extensions import db
             from attendqr.models import User
+
             assert User.query.count() == 1
             db.session.remove()  # hand the connection back first, or dispose() orphans it unclosed
             db.engine.dispose()
@@ -70,25 +72,47 @@ def test_user_account_migration_round_trip_keeps_data(app, data):
     teacher = User.query.filter_by(username=data.teacher).one()
     teacher_id = teacher.id
     class_session = add_session(data)
-    db.session.add(Attendance(student_id=data.student_id, session_id=class_session.id,
-                              source='manual', marked_by_user_id=teacher.id, note='n'))
-    db.session.add(ActivityLog(actor_user_id=teacher.id, actor_username=teacher.username, action='x',
-                               target_type='user', target_id=teacher.id, description='d', created_at=class_session.created_at))
+    db.session.add(
+        Attendance(
+            student_id=data.student_id,
+            session_id=class_session.id,
+            source='manual',
+            marked_by_user_id=teacher.id,
+            note='n',
+        )
+    )
+    db.session.add(
+        ActivityLog(
+            actor_user_id=teacher.id,
+            actor_username=teacher.username,
+            action='x',
+            target_type='user',
+            target_id=teacher.id,
+            description='d',
+            created_at=class_session.created_at,
+        )
+    )
     db.session.commit()
     db.session.remove()
 
     downgrade(revision='0008_student_class_history')
     with db.engine.connect() as connection:
-        assert connection.exec_driver_sql(
-            "SELECT role FROM admin WHERE username = 'principal@example.com'").scalar() == 'super_admin'
+        assert (
+            connection.exec_driver_sql("SELECT role FROM admin WHERE username = 'principal@example.com'").scalar()
+            == 'super_admin'
+        )
         assert connection.exec_driver_sql('SELECT marked_by_admin_id FROM attendance').scalar() == teacher_id
         assert connection.exec_driver_sql("SELECT target_type FROM activity_log WHERE action = 'x'").scalar() == 'admin'
         assert _foreign_keys(connection, 'attendance')['marked_by_admin_id'] == ('admin', 'SET NULL')
 
     upgrade()
     with db.engine.connect() as connection:
-        assert connection.exec_driver_sql(
-            "SELECT role FROM user_account WHERE username = 'principal@example.com'").scalar() == 'principal'
+        assert (
+            connection.exec_driver_sql(
+                "SELECT role FROM user_account WHERE username = 'principal@example.com'"
+            ).scalar()
+            == 'principal'
+        )
         assert connection.exec_driver_sql('SELECT marked_by_user_id FROM attendance').scalar() == teacher_id
         assert connection.exec_driver_sql("SELECT target_type FROM activity_log WHERE action = 'x'").scalar() == 'user'
         assert _foreign_keys(connection, 'attendance')['marked_by_user_id'] == ('user_account', 'SET NULL')
@@ -103,8 +127,9 @@ def test_utc_migration_shifts_stored_ist_times(app, data):
     from attendqr.extensions import db
     from attendqr.models import ClassSession
 
-    class_session = ClassSession(subject_id=data.subject_id, created_at=datetime(2026, 1, 1, 4, 30),
-                                 expires_at=datetime(2026, 1, 1, 5, 0))
+    class_session = ClassSession(
+        subject_id=data.subject_id, created_at=datetime(2026, 1, 1, 4, 30), expires_at=datetime(2026, 1, 1, 5, 0)
+    )
     db.session.add(class_session)
     db.session.commit()
     session_id = class_session.id
@@ -112,8 +137,9 @@ def test_utc_migration_shifts_stored_ist_times(app, data):
 
     def stored():
         with db.engine.connect() as connection:
-            row = connection.execute(sa.text("SELECT created_at, expires_at FROM class_session WHERE id = :id"),
-                                     {'id': session_id}).fetchone()
+            row = connection.execute(
+                sa.text("SELECT created_at, expires_at FROM class_session WHERE id = :id"), {'id': session_id}
+            ).fetchone()
         return [str(value)[:16] for value in row]
 
     downgrade(revision='0009_user_account')
@@ -138,12 +164,14 @@ def test_two_step_secret_migration_encrypts_and_restores(app, data):
     with db.engine.begin() as connection:
         assert connection.exec_driver_sql('SELECT token FROM class_session').scalar()  # refilled on the way down
         connection.exec_driver_sql(
-            "UPDATE user_account SET totp_secret = 'JBSWY3DPEHPK3PXP' WHERE username = 'principal@example.com'")
+            "UPDATE user_account SET totp_secret = 'JBSWY3DPEHPK3PXP' WHERE username = 'principal@example.com'"
+        )
 
     upgrade()
     with db.engine.connect() as connection:
         stored = connection.exec_driver_sql(
-            "SELECT totp_secret FROM user_account WHERE username = 'principal@example.com'").scalar()
+            "SELECT totp_secret FROM user_account WHERE username = 'principal@example.com'"
+        ).scalar()
         columns = {column['name'] for column in sa.inspect(connection).get_columns('class_session')}
     assert stored != 'JBSWY3DPEHPK3PXP' and two_factor.decrypt_secret(stored) == 'JBSWY3DPEHPK3PXP'
     assert 'token' not in columns
@@ -152,8 +180,12 @@ def test_two_step_secret_migration_encrypts_and_restores(app, data):
 
     downgrade(revision='0015_condonation')
     with db.engine.connect() as connection:
-        assert connection.exec_driver_sql(
-            "SELECT totp_secret FROM user_account WHERE username = 'principal@example.com'").scalar() == 'JBSWY3DPEHPK3PXP'
+        assert (
+            connection.exec_driver_sql(
+                "SELECT totp_secret FROM user_account WHERE username = 'principal@example.com'"
+            ).scalar()
+            == 'JBSWY3DPEHPK3PXP'
+        )
     upgrade()
 
 
@@ -199,13 +231,21 @@ def test_eligibility_at_lock_migration_round_trip(app, data):
     with db.engine.connect() as connection:
         columns = {column['name'] for column in sa.inspect(connection).get_columns('semester')}
         assert 'locked_eligibility_percent' not in columns
-        assert connection.execute(sa.text('SELECT attendance_locked_at FROM semester WHERE id = :id'),
-                                  {'id': data.sem1_id}).scalar() is not None
+        assert (
+            connection.execute(
+                sa.text('SELECT attendance_locked_at FROM semester WHERE id = :id'), {'id': data.sem1_id}
+            ).scalar()
+            is not None
+        )
 
     upgrade()
     with db.engine.connect() as connection:
-        assert connection.execute(sa.text('SELECT locked_eligibility_percent FROM semester WHERE id = :id'),
-                                  {'id': data.sem1_id}).scalar() is None
+        assert (
+            connection.execute(
+                sa.text('SELECT locked_eligibility_percent FROM semester WHERE id = :id'), {'id': data.sem1_id}
+            ).scalar()
+            is None
+        )
 
 
 def test_class_groups_migration_round_trip(app, data):
@@ -276,21 +316,30 @@ def test_routine_migration_round_trip(app, data):
 
     schedule = BellSchedule(name='Weekday')
     schedule.periods = [BellPeriod(position=1, label='1', start_time=time(10), end_time=time(10, 50))]
-    timetable = Timetable(department_id=data.mca_id, semester_id=data.sem1_id, status='published',
-                          effective_from=date(2026, 11, 2))
-    entry = TimetableEntry(timetable=timetable, weekday=0, start_time=time(10), end_time=time(10, 50),
-                           subject_id=data.subject_id)
+    timetable = Timetable(
+        department_id=data.mca_id, semester_id=data.sem1_id, status='published', effective_from=date(2026, 11, 2)
+    )
+    entry = TimetableEntry(
+        timetable=timetable, weekday=0, start_time=time(10), end_time=time(10, 50), subject_id=data.subject_id
+    )
     entry.teachers = [db.session.get(Teacher, data.teacher_id)]
-    db.session.add_all([schedule, Holiday(start_date=date(2026, 12, 25), end_date=date(2026, 12, 25), title='X'),
-                        timetable, entry])
+    db.session.add_all(
+        [schedule, Holiday(start_date=date(2026, 12, 25), end_date=date(2026, 12, 25), title='X'), timetable, entry]
+    )
     db.session.commit()
     db.session.remove()
 
     downgrade(revision='0020_subject_options')
     with db.engine.connect() as connection:
         tables = set(sa.inspect(connection).get_table_names())
-        assert not tables & {'bell_schedule', 'bell_period', 'holiday', 'timetable', 'timetable_entry',
-                             'timetable_entry_teacher'}
+        assert not tables & {
+            'bell_schedule',
+            'bell_period',
+            'holiday',
+            'timetable',
+            'timetable_entry',
+            'timetable_entry_teacher',
+        }
         assert connection.exec_driver_sql('SELECT COUNT(*) FROM subject').scalar() == 2
 
     upgrade()
@@ -309,8 +358,9 @@ def test_session_occurrence_migration_round_trip(app, data):
     from attendqr.models import Timetable, TimetableEntry
     from conftest import add_session
 
-    timetable = Timetable(department_id=data.mca_id, semester_id=data.sem1_id, status='published',
-                          effective_from=date(2026, 11, 2))
+    timetable = Timetable(
+        department_id=data.mca_id, semester_id=data.sem1_id, status='published', effective_from=date(2026, 11, 2)
+    )
     entry = TimetableEntry(timetable=timetable, weekday=0, start_time=time(10), end_time=time(11), title='X')
     db.session.add_all([timetable, entry])
     db.session.commit()
@@ -339,8 +389,16 @@ def test_routine_changes_migration_round_trip(app, data):
     from attendqr.extensions import db
     from attendqr.models import RoutineChange
 
-    db.session.add(RoutineChange(kind='extra', date=date(2026, 11, 2), department_id=data.mca_id,
-                                 semester_id=data.sem1_id, title='Revision', reason='Before the exam'))
+    db.session.add(
+        RoutineChange(
+            kind='extra',
+            date=date(2026, 11, 2),
+            department_id=data.mca_id,
+            semester_id=data.sem1_id,
+            title='Revision',
+            reason='Before the exam',
+        )
+    )
     db.session.commit()
     db.session.remove()
 
@@ -363,8 +421,11 @@ def test_class_joined_at_migration_round_trip(app, data):
     from attendqr.models import StudentClassHistory
     from attendqr.utils import utc_now
 
-    db.session.add(StudentClassHistory(student_id=data.student_id, department_id=data.mca_id,
-                                       semester_id=data.sem2_id, left_at=utc_now()))
+    db.session.add(
+        StudentClassHistory(
+            student_id=data.student_id, department_id=data.mca_id, semester_id=data.sem2_id, left_at=utc_now()
+        )
+    )
     db.session.commit()
     db.session.remove()
 
@@ -376,7 +437,9 @@ def test_class_joined_at_migration_round_trip(app, data):
 
     upgrade()
     with db.engine.connect() as connection:
-        assert connection.exec_driver_sql('SELECT COUNT(*) FROM student WHERE class_joined_at IS NOT NULL').scalar() == 0
+        assert (
+            connection.exec_driver_sql('SELECT COUNT(*) FROM student WHERE class_joined_at IS NOT NULL').scalar() == 0
+        )
         assert connection.exec_driver_sql('SELECT joined_at FROM student_class_history').scalar() is None
 
 
@@ -447,12 +510,18 @@ def test_data_constraints_migration_round_trip(app, data, caplog):
     db.session.remove()
     downgrade(revision='0026_activity_log_text')
     with db.engine.begin() as connection:
-        connection.execute(sa.text("UPDATE user_account SET username = 'Rahul@Example.com' WHERE username = :name"),
-                           {'name': data.student})
+        connection.execute(
+            sa.text("UPDATE user_account SET username = 'Rahul@Example.com' WHERE username = :name"),
+            {'name': data.student},
+        )
         connection.execute(sa.text("UPDATE student SET roll_no = 'mca002' WHERE id = :id"), {'id': data.student2_id})
         # Two logins that differ only in case are left alone rather than merged.
-        connection.exec_driver_sql("UPDATE user_account SET username = 'HOD@college.example' WHERE username = 'asha@college.example'")
-        connection.exec_driver_sql("UPDATE user_account SET username = 'hod@College.example' WHERE username = 'hod@college.example'")
+        connection.exec_driver_sql(
+            "UPDATE user_account SET username = 'HOD@college.example' WHERE username = 'asha@college.example'"
+        )
+        connection.exec_driver_sql(
+            "UPDATE user_account SET username = 'hod@College.example' WHERE username = 'hod@college.example'"
+        )
         connection.exec_driver_sql("UPDATE user_account SET role = 'janitor' WHERE username = 'ravi@college.example'")
 
     with pytest.raises(SystemExit):
@@ -469,13 +538,19 @@ def test_data_constraints_migration_round_trip(app, data, caplog):
         roll_no = connection.execute(sa.text('SELECT roll_no FROM student WHERE id = :id'), {'id': data.student2_id})
         assert roll_no.scalar() == 'MCA002'
     with pytest.raises(IntegrityError), db.engine.begin() as connection:
-        connection.exec_driver_sql("INSERT INTO user_account (username, password, role, is_active, must_change_password, "
-                                   "session_token) VALUES ('x@example.com', 'x', 'janitor', TRUE, FALSE, 't')")
+        connection.exec_driver_sql(
+            "INSERT INTO user_account (username, password, role, is_active, must_change_password, "
+            "session_token) VALUES ('x@example.com', 'x', 'janitor', TRUE, FALSE, 't')"
+        )
     with pytest.raises(IntegrityError), db.engine.begin() as connection:
-        connection.execute(sa.text("INSERT INTO class_group (department_id, semester_id, name, created_at) VALUES "
-                                   "(:department, :semester, 'Gr-1', '2026-01-01'), "
-                                   "(:department, :semester, 'GR-1', '2026-01-01')"),
-                           {'department': data.mca_id, 'semester': data.sem1_id})
+        connection.execute(
+            sa.text(
+                "INSERT INTO class_group (department_id, semester_id, name, created_at) VALUES "
+                "(:department, :semester, 'Gr-1', '2026-01-01'), "
+                "(:department, :semester, 'GR-1', '2026-01-01')"
+            ),
+            {'department': data.mca_id, 'semester': data.sem1_id},
+        )
 
     downgrade(revision='0026_activity_log_text')
     with db.engine.begin() as connection:  # the constraints are gone again
@@ -532,9 +607,16 @@ def test_leave_window_migration_fills_approved_leave(app, data):
     from attendqr.models import LeaveRequest
 
     for status in (LeaveRequest.APPROVED, LeaveRequest.PENDING):
-        db.session.add(LeaveRequest(student_id=data.student_id if status == 'approved' else data.student2_id,
-                                    start_date=date(2026, 3, 2), end_date=date(2026, 3, 3), kind='medical',
-                                    reason='Fever', status=status))
+        db.session.add(
+            LeaveRequest(
+                student_id=data.student_id if status == 'approved' else data.student2_id,
+                start_date=date(2026, 3, 2),
+                end_date=date(2026, 3, 3),
+                kind='medical',
+                reason='Fever',
+                status=status,
+            )
+        )
     db.session.commit()
     db.session.remove()
     downgrade(revision='0029_student_left')
@@ -542,11 +624,12 @@ def test_leave_window_migration_fills_approved_leave(app, data):
         assert 'starts_at' not in {c['name'] for c in sa.inspect(connection).get_columns('leave_request')}
     upgrade()
     with db.engine.connect() as connection:
-        rows = dict(connection.execute(sa.text(
-            "SELECT status, starts_at FROM leave_request")).all())
+        rows = dict(connection.execute(sa.text("SELECT status, starts_at FROM leave_request")).all())
         ends = connection.execute(sa.text("SELECT ends_at FROM leave_request WHERE status = 'approved'")).scalar()
+
     def as_datetime(value):
         return value if isinstance(value, datetime) else datetime.fromisoformat(value)
+
     assert as_datetime(rows['approved']) == datetime(2026, 3, 1, 18, 30)  # 2 March in Asia/Kolkata
     assert as_datetime(ends) == datetime(2026, 3, 3, 18, 30)
     assert rows['pending'] is None
@@ -564,10 +647,16 @@ def test_notification_migration_round_trip(app, data):
         assert 'notification' not in sa.inspect(connection).get_table_names()
     upgrade()
     with db.engine.begin() as connection:
-        user_id = connection.execute(sa.text("SELECT id FROM user_account WHERE username = :u"),
-                                     {'u': data.student}).scalar()
-        connection.execute(sa.text("INSERT INTO notification (user_id, kind, message, created_at) "
-                                   "VALUES (:u, 'attendance_added', 'Hello', CURRENT_TIMESTAMP)"), {'u': user_id})
+        user_id = connection.execute(
+            sa.text("SELECT id FROM user_account WHERE username = :u"), {'u': data.student}
+        ).scalar()
+        connection.execute(
+            sa.text(
+                "INSERT INTO notification (user_id, kind, message, created_at) "
+                "VALUES (:u, 'attendance_added', 'Hello', CURRENT_TIMESTAMP)"
+            ),
+            {'u': user_id},
+        )
         connection.execute(sa.text("DELETE FROM user_account WHERE id = :u"), {'u': user_id})
         assert connection.execute(sa.text("SELECT COUNT(*) FROM notification")).scalar() == 0
 
@@ -583,32 +672,51 @@ def test_special_subject_flag_migration_round_trip(app, data):
     downgrade(revision='0031_notification')
     with db.engine.begin() as connection:
         assert 'is_special' not in {c['name'] for c in sa.inspect(connection).get_columns('subject')}
-        connection.execute(sa.text(
-            "INSERT INTO subject (name, department_id, semester_id, counts_towards_attendance) "
-            "VALUES ('__SPECIAL_CLASS__', :d, :s, 1)"), {'d': data.mca_id, 's': data.sem1_id})
-        connection.execute(sa.text(
-            "INSERT INTO class_session (subject_id, created_at, expires_at, is_active) "
-            "VALUES (:subject, NULL, '2026-01-05 10:30:00', 1)"), {'subject': data.subject_id})
+        connection.execute(
+            sa.text(
+                "INSERT INTO subject (name, department_id, semester_id, counts_towards_attendance) "
+                "VALUES ('__SPECIAL_CLASS__', :d, :s, 1)"
+            ),
+            {'d': data.mca_id, 's': data.sem1_id},
+        )
+        connection.execute(
+            sa.text(
+                "INSERT INTO class_session (subject_id, created_at, expires_at, is_active) "
+                "VALUES (:subject, NULL, '2026-01-05 10:30:00', 1)"
+            ),
+            {'subject': data.subject_id},
+        )
         session_id = connection.execute(sa.text("SELECT MAX(id) FROM class_session")).scalar()
-        connection.execute(sa.text(
-            "INSERT INTO attendance (student_id, session_id, timestamp, source, new_device) "
-            "VALUES (:student, :session, NULL, 'scan', 0)"), {'student': data.student_id, 'session': session_id})
+        connection.execute(
+            sa.text(
+                "INSERT INTO attendance (student_id, session_id, timestamp, source, new_device) "
+                "VALUES (:student, :session, NULL, 'scan', 0)"
+            ),
+            {'student': data.student_id, 'session': session_id},
+        )
 
     upgrade()
     with db.engine.connect() as connection:
         special = connection.execute(sa.text("SELECT name FROM subject WHERE is_special = :yes"), {'yes': True}).all()
         assert special == [('Special class',)]
-        assert connection.execute(sa.text("SELECT COUNT(*) FROM subject WHERE is_special = :no"), {'no': False}).scalar() == 2
-        session_start = connection.execute(sa.text("SELECT created_at FROM class_session WHERE id = :id"),
-                                           {'id': session_id}).scalar()
+        assert (
+            connection.execute(sa.text("SELECT COUNT(*) FROM subject WHERE is_special = :no"), {'no': False}).scalar()
+            == 2
+        )
+        session_start = connection.execute(
+            sa.text("SELECT created_at FROM class_session WHERE id = :id"), {'id': session_id}
+        ).scalar()
         assert str(session_start).startswith('2026-01-05 10:30:00')
-        marked = connection.execute(sa.text("SELECT timestamp FROM attendance WHERE session_id = :id"),
-                                    {'id': session_id}).scalar()
+        marked = connection.execute(
+            sa.text("SELECT timestamp FROM attendance WHERE session_id = :id"), {'id': session_id}
+        ).scalar()
         assert str(marked) == str(session_start)
         columns = {c['name']: c for c in sa.inspect(connection).get_columns('class_session')}
         assert columns['created_at']['nullable'] is False
 
     downgrade(revision='0031_notification')
     with db.engine.connect() as connection:
-        assert connection.execute(sa.text("SELECT COUNT(*) FROM subject WHERE name = '__SPECIAL_CLASS__'")).scalar() == 1
+        assert (
+            connection.execute(sa.text("SELECT COUNT(*) FROM subject WHERE name = '__SPECIAL_CLASS__'")).scalar() == 1
+        )
     upgrade()

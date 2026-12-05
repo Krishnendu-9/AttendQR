@@ -1,4 +1,5 @@
 """The first Principal account never starts with a published password."""
+
 import logging
 import os
 import stat
@@ -34,6 +35,7 @@ def run_app(tmp_path):
         app = make_app(tmp_path, **overrides)
         apps.append(app)
         return app
+
     yield run
     for app in apps:
         with app.app_context():
@@ -48,7 +50,9 @@ def can_log_in(app, password):
 
 
 @pytest.mark.parametrize('configured', [None, '', '   ', 'ChangeMe123!'])
-def test_unset_or_placeholder_password_is_replaced_by_a_generated_one(run_app, initial_password_file, caplog, configured):
+def test_unset_or_placeholder_password_is_replaced_by_a_generated_one(
+    run_app, initial_password_file, caplog, configured
+):
     overrides = {} if configured is None else {'DEFAULT_PRINCIPAL_PASSWORD': configured}
     with caplog.at_level(logging.WARNING):
         app = run_app(**overrides)
@@ -83,9 +87,15 @@ def test_file_is_deleted_once_the_principal_changes_the_password(run_app, initia
     with app.app_context():
         client = app.test_client()
         login(client, EMAIL, password)
-        response = post(client, '/account', {
-            'current_password': password, 'new_password': NEW_PASSWORD, 'confirm_password': NEW_PASSWORD,
-        })
+        response = post(
+            client,
+            '/account',
+            {
+                'current_password': password,
+                'new_password': NEW_PASSWORD,
+                'confirm_password': NEW_PASSWORD,
+            },
+        )
         assert response.status_code == 302
     assert not initial_password_file.exists()
     assert can_log_in(app, NEW_PASSWORD)
@@ -115,7 +125,9 @@ def test_stale_file_is_deleted_at_startup(run_app, initial_password_file):
 
 
 def test_a_process_that_loses_the_first_start_race_keeps_the_winners_password(
-    run_app, initial_password_file, monkeypatch,
+    run_app,
+    initial_password_file,
+    monkeypatch,
 ):
     """Several workers starting on an empty database must not overwrite the password file."""
     from attendqr import schema

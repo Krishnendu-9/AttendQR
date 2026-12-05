@@ -6,6 +6,7 @@
 - changes.py: acting on a dated class: starting its session, one-date changes, extra classes
 - common.py: who may see or edit what, shared by all of them
 """
+
 from flask import Blueprint
 
 bp = Blueprint('routine', __name__)

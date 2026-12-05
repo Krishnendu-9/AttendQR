@@ -1,4 +1,5 @@
 """A scan grant lives in a cookie the browser holds; copying it must not let it mark more than one attendance."""
+
 from attendqr.extensions import db
 from attendqr.models import Attendance, Student
 from attendqr.services.qr import make_qr_token

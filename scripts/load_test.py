@@ -20,6 +20,7 @@ What it does, against the real server (run.py under waitress, in its own process
 
 Standard library only (plus the app itself for seeding).
 """
+
 import argparse
 import http.cookiejar
 import json
@@ -62,7 +63,8 @@ class Phone:
         self.timings = timings
         self.csrf = None
         self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), NoRedirect())
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), NoRedirect()
+        )
 
     def request(self, step, path, form=None, json_body=None):
         url = path if path.startswith('http') else self.base_url + path
@@ -87,6 +89,7 @@ class Phone:
 
 
 # ── Setup ────────────────────────────────────────────────────
+
 
 def free_port():
     with socket.socket() as sock:
@@ -113,8 +116,13 @@ def seed(database_url, students):
     from attendqr.extensions import db
     from attendqr.models import Department, Semester, Student, Subject, Teacher, User
 
-    app = create_app({'SECRET_KEY': secrets.token_hex(16), 'SQLALCHEMY_DATABASE_URI': database_url,
-                      'INITIAL_PRINCIPAL_PASSWORD_FILE': os.path.join(tempfile.gettempdir(), 'attendqr-loadtest-pw')})
+    app = create_app(
+        {
+            'SECRET_KEY': secrets.token_hex(16),
+            'SQLALCHEMY_DATABASE_URI': database_url,
+            'INITIAL_PRINCIPAL_PASSWORD_FILE': os.path.join(tempfile.gettempdir(), 'attendqr-loadtest-pw'),
+        }
+    )
     with app.app_context():
         # Real cost: the same scrypt parameters as passwords people choose.
         password_hash = generate_password_hash(PASSWORD)
@@ -125,17 +133,45 @@ def seed(database_url, students):
         teacher = Teacher(name='Load Teacher', email='teacher@loadtest.example', department_id=department.id)
         db.session.add_all([semester, teacher])
         db.session.flush()
-        db.session.add(Subject(name='Load', paper_code='LT101', department_id=department.id,
-                               semester_id=semester.id, teacher_id=teacher.id))
-        db.session.add(User(username=teacher.email, password=password_hash, role='teacher', is_active=True,
-                            department_id=department.id, teacher_id=teacher.id))
+        db.session.add(
+            Subject(
+                name='Load',
+                paper_code='LT101',
+                department_id=department.id,
+                semester_id=semester.id,
+                teacher_id=teacher.id,
+            )
+        )
+        db.session.add(
+            User(
+                username=teacher.email,
+                password=password_hash,
+                role='teacher',
+                is_active=True,
+                department_id=department.id,
+                teacher_id=teacher.id,
+            )
+        )
         for number in range(1, students + 1):
-            student = Student(name=f'Student {number}', roll_no=f'LT{number:04d}', email=f's{number}@loadtest.example',
-                              department_id=department.id, semester_id=semester.id)
+            student = Student(
+                name=f'Student {number}',
+                roll_no=f'LT{number:04d}',
+                email=f's{number}@loadtest.example',
+                department_id=department.id,
+                semester_id=semester.id,
+            )
             db.session.add(student)
             db.session.flush()
-            db.session.add(User(username=student.email, password=password_hash, role='student', is_active=True,
-                                department_id=department.id, student_id=student.id))
+            db.session.add(
+                User(
+                    username=student.email,
+                    password=password_hash,
+                    role='student',
+                    is_active=True,
+                    department_id=department.id,
+                    student_id=student.id,
+                )
+            )
         teacher_email = teacher.email
         db.session.commit()
         db.engine.dispose()
@@ -143,14 +179,27 @@ def seed(database_url, students):
 
 
 def start_server(database_url, port, threads, log_path):
-    env = {**os.environ, 'DATABASE_URL': database_url, 'FLASK_RUN_PORT': str(port), 'FLASK_DEBUG': '0',
-           'FLASK_RUN_HOST': '127.0.0.1',
-           'APP_BASE_URL': f'http://127.0.0.1:{port}', 'SCAN_ALLOWED_NETWORKS': '127.0.0.0/8',
-           'SECRET_KEY': secrets.token_hex(32), 'ACCESS_LOG': '0', 'WAITRESS_THREADS': str(threads)}
+    env = {
+        **os.environ,
+        'DATABASE_URL': database_url,
+        'FLASK_RUN_PORT': str(port),
+        'FLASK_DEBUG': '0',
+        'FLASK_RUN_HOST': '127.0.0.1',
+        'APP_BASE_URL': f'http://127.0.0.1:{port}',
+        'SCAN_ALLOWED_NETWORKS': '127.0.0.0/8',
+        'SECRET_KEY': secrets.token_hex(32),
+        'ACCESS_LOG': '0',
+        'WAITRESS_THREADS': str(threads),
+    }
     # Server output goes to a file: an unread pipe fills up and then blocks the server.
     with open(log_path, 'wb') as log:
-        server = subprocess.Popen([sys.executable, str(ROOT / 'run.py')], cwd=ROOT, env=env,  # noqa: S603
-                                  stdout=log, stderr=subprocess.STDOUT)
+        server = subprocess.Popen(  # noqa: S603
+            [sys.executable, str(ROOT / 'run.py')],
+            cwd=ROOT,
+            env=env,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
     for _ in range(100):
         try:
             urllib.request.urlopen(f'http://127.0.0.1:{port}/healthz', timeout=1)
@@ -174,14 +223,18 @@ def expect(condition, message):
 
 # ── The class ────────────────────────────────────────────────
 
+
 def start_session(base_url, teacher_email):
     teacher = Phone(base_url, defaultdict(list))
     teacher.request(None, '/login')
     status, location, _ = teacher.request(None, '/login', {'username': teacher_email, 'password': PASSWORD})
     expect(status == 302, f'teacher sign-in failed ({status})')
     teacher.request(None, '/generate_qr')
-    status, location, _ = teacher.request(None, '/generate_qr', {
-        'class_mode': 'regular', 'department_id': 1, 'semester_id': 1, 'subject_id': 1, 'duration': 30})
+    status, location, _ = teacher.request(
+        None,
+        '/generate_qr',
+        {'class_mode': 'regular', 'department_id': 1, 'semester_id': 1, 'subject_id': 1, 'duration': 30},
+    )
     match = re.search(r'session_id=(\d+)', location)
     if status != 302 or not match:
         raise FlowError(f'could not start a session ({status} {location})')
@@ -215,8 +268,9 @@ def student_flow(base_url, number, projector, delay, timings, errors):
         status, location, _ = phone.request('open scan link', projector.scan_url)
         expect(status == 302 and location.endswith('/attend'), f'scan -> {status} {location}')
         phone.request('sign-in page', '/login?next=/attend')
-        status, location, _ = phone.request('sign in', '/login?next=/attend',
-                                            {'username': f's{number}@loadtest.example', 'password': PASSWORD})
+        status, location, _ = phone.request(
+            'sign in', '/login?next=/attend', {'username': f's{number}@loadtest.example', 'password': PASSWORD}
+        )
         expect(status == 302, f'sign in -> {status}')
         status, _, text = phone.request('confirmation page', '/attend')
         expect(status == 200 and 'Mark Attendance' in text, f'attend -> {status}')
@@ -279,15 +333,30 @@ def main():
     database = 'PostgreSQL' if database_url.startswith('postgresql') else 'SQLite'
     requests = sum(len(timings[step]) for step in STEPS)
     print(f'\n{database}, {args.students} students, arrivals over {args.window:g} s, {args.threads} threads')
-    print(f'Marked: {recorded}/{args.students}   errors: {len(errors)}   wall time: {elapsed:.1f} s   '
-          f'requests: {requests} ({requests / elapsed:.0f}/s)\n')
+    print(
+        f'Marked: {recorded}/{args.students}   errors: {len(errors)}   wall time: {elapsed:.1f} s   '
+        f'requests: {requests} ({requests / elapsed:.0f}/s)\n'
+    )
     print(f"{'step':<20}{'p50 ms':>9}{'p95 ms':>9}{'p99 ms':>9}{'max ms':>9}")
-    results = {'database': database, 'students': args.students, 'window_s': args.window, 'threads': args.threads,
-               'marked': recorded, 'errors': errors, 'wall_time_s': round(elapsed, 2), 'steps': {}}
+    results = {
+        'database': database,
+        'students': args.students,
+        'window_s': args.window,
+        'threads': args.threads,
+        'marked': recorded,
+        'errors': errors,
+        'wall_time_s': round(elapsed, 2),
+        'steps': {},
+    }
     for step in (*STEPS, 'whole flow'):
         values = timings.get(step) or [0]
-        row = {'p50': percentile(values, 50), 'p95': percentile(values, 95),
-               'p99': percentile(values, 99), 'max': max(values), 'mean': statistics.fmean(values)}
+        row = {
+            'p50': percentile(values, 50),
+            'p95': percentile(values, 95),
+            'p99': percentile(values, 99),
+            'max': max(values),
+            'mean': statistics.fmean(values),
+        }
         results['steps'][step] = {key: round(value, 1) for key, value in row.items()}
         print(f"{step:<20}{row['p50']:>9.0f}{row['p95']:>9.0f}{row['p99']:>9.0f}{row['max']:>9.0f}")
     for error in errors[:10]:

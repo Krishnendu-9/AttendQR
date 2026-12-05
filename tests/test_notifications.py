@@ -1,4 +1,5 @@
 """Students hear about changes someone else made to their attendance, leave or eligibility."""
+
 import html
 from datetime import timedelta
 
@@ -20,8 +21,11 @@ def notices(username):
 
 def test_a_student_hears_when_marked_present_by_hand_and_reads_it_once(data, client_for):
     class_session = add_session(data)
-    post(client_for(data.teacher), f'/sessions/{class_session.id}/attendance',
-         {'student_id': data.student_id, 'note': 'Phone battery died'})
+    post(
+        client_for(data.teacher),
+        f'/sessions/{class_session.id}/attendance',
+        {'student_id': data.student_id, 'note': 'Phone battery died'},
+    )
 
     (notice,) = notices(data.student)
     assert notice.kind == 'attendance_added' and 'Phone battery died' in notice.message
@@ -38,8 +42,11 @@ def test_a_student_hears_when_marked_present_by_hand_and_reads_it_once(data, cli
 def test_a_student_hears_when_their_attendance_is_removed(data, client_for):
     class_session = add_session(data, present=[data.student_id])
     entry = class_session.attendances[0]
-    post(client_for(data.teacher), f'/sessions/{class_session.id}/attendance/{entry.id}/remove',
-         {'note': 'Marked by mistake'})
+    post(
+        client_for(data.teacher),
+        f'/sessions/{class_session.id}/attendance/{entry.id}/remove',
+        {'note': 'Marked by mistake'},
+    )
 
     (notice,) = notices(data.student)
     assert notice.kind == 'attendance_removed' and 'Marked by mistake' in notice.message
@@ -76,8 +83,14 @@ def test_everyone_whose_record_goes_with_a_deleted_session_hears_why(data, clien
 
 def test_leave_decisions_and_reopening_reach_the_student(data, client_for):
     today = local_now().date()
-    leave = LeaveRequest(student_id=data.student_id, start_date=today, end_date=today, kind='medical',
-                         reason='Fever', status=LeaveRequest.PENDING)
+    leave = LeaveRequest(
+        student_id=data.student_id,
+        start_date=today,
+        end_date=today,
+        kind='medical',
+        reason='Fever',
+        status=LeaveRequest.PENDING,
+    )
     db.session.add(leave)
     db.session.commit()
     hod = client_for(data.hod)
@@ -115,8 +128,11 @@ def test_a_change_refused_for_a_locked_semester_leaves_no_notice(data, client_fo
     class_session = add_session(data)
     db.session.get(Semester, data.sem1_id).attendance_locked_at = utc_now()
     db.session.commit()
-    post(client_for(data.teacher), f'/sessions/{class_session.id}/attendance',
-         {'student_id': data.student_id, 'note': 'Phone battery died'})
+    post(
+        client_for(data.teacher),
+        f'/sessions/{class_session.id}/attendance',
+        {'student_id': data.student_id, 'note': 'Phone battery died'},
+    )
     assert notices(data.student) == []
 
 
@@ -124,16 +140,22 @@ def test_a_student_without_an_active_login_gets_no_notice(data, client_for):
     User.query.filter_by(username=data.student).one().is_active = False
     db.session.commit()
     class_session = add_session(data)
-    post(client_for(data.teacher), f'/sessions/{class_session.id}/attendance',
-         {'student_id': data.student_id, 'note': 'Phone battery died'})
+    post(
+        client_for(data.teacher),
+        f'/sessions/{class_session.id}/attendance',
+        {'student_id': data.student_id, 'note': 'Phone battery died'},
+    )
     assert class_session.attendances  # the change itself went ahead
     assert notices(data.student) == []
 
 
 def test_each_student_sees_only_their_own(data, client_for):
     class_session = add_session(data)
-    post(client_for(data.teacher), f'/sessions/{class_session.id}/attendance',
-         {'student_id': data.student_id, 'note': 'Phone battery died'})
+    post(
+        client_for(data.teacher),
+        f'/sessions/{class_session.id}/attendance',
+        {'student_id': data.student_id, 'note': 'Phone battery died'},
+    )
     other = page(client_for(data.student2).get('/notifications'))
     assert 'Phone battery died' not in other and 'Nothing yet' in other
     assert notices(data.student)[0].read_at is None  # Priya's visit marks nothing of Rahul's
@@ -147,8 +169,12 @@ def test_staff_have_no_bell(data, client_for):
 
 def test_notices_past_the_keep_period_are_deleted(data):
     account = User.query.filter_by(username=data.student).one()
-    old = Notification(user_id=account.id, kind='attendance_added', message='Old',
-                       created_at=utc_now() - timedelta(days=notifications.KEEP_DAYS + 1))
+    old = Notification(
+        user_id=account.id,
+        kind='attendance_added',
+        message='Old',
+        created_at=utc_now() - timedelta(days=notifications.KEEP_DAYS + 1),
+    )
     recent = Notification(user_id=account.id, kind='attendance_added', message='Recent', created_at=utc_now())
     db.session.add_all([old, recent])
     db.session.commit()

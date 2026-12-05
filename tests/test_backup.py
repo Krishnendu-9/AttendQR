@@ -1,4 +1,5 @@
 """flask backup-db: a consistent copy of the SQLite database, taken while the app runs."""
+
 import os
 import sqlite3
 import stat
@@ -13,6 +14,7 @@ from conftest import post
 
 # backup-db copies SQLite files; other databases use their own tools (pg_dump).
 pytestmark = pytest.mark.sqlite_only
+
 
 def test_backup_contains_the_data(app, data, tmp_path):
     target = tmp_path / 'copy.db'

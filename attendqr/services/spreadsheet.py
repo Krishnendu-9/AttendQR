@@ -5,6 +5,7 @@ declarations are refused. Whatever goes wrong while reading, a file that is not 
 XML or a refused entity, becomes one plain message: openpyxl's own messages are technical
 ("could not read worksheets from None") and would only confuse the person uploading.
 """
+
 import itertools
 
 import openpyxl

@@ -16,6 +16,7 @@ for the HOD to look into:
 Scan addresses are kept for SCAN_IP_RETENTION_DAYS, so buddy pairs only cover that
 period; the report says how many scans had an address.
 """
+
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -59,9 +60,9 @@ class FlaggedStudent:
 
 @dataclass
 class IntegrityReport:
-    students: list = field(default_factory=list)   # FlaggedStudent, highest score first
-    pairs: list = field(default_factory=list)      # dicts: first, second, together, share, address
-    bursts: list = field(default_factory=list)     # dicts: session, count, addresses
+    students: list = field(default_factory=list)  # FlaggedStudent, highest score first
+    pairs: list = field(default_factory=list)  # dicts: first, second, together, share, address
+    bursts: list = field(default_factory=list)  # dicts: session, count, addresses
     sessions: int = 0
     scans: int = 0
     scans_with_address: int = 0
@@ -72,9 +73,16 @@ class IntegrityReport:
 def build_integrity_report(department_id, semester_id, weeks=DEFAULT_WEEKS):
     today = local_now().date()
     first_day = week_start(today) - timedelta(weeks=weeks - 1)
-    filters = ReportFilters(department_id=department_id, semester_id=semester_id, subject_id=None,
-                            parsed_from=first_day, parsed_to=today, date_from=first_day.isoformat(),
-                            date_to=today.isoformat(), error=None)
+    filters = ReportFilters(
+        department_id=department_id,
+        semester_id=semester_id,
+        subject_id=None,
+        parsed_from=first_day,
+        parsed_to=today,
+        date_from=first_day.isoformat(),
+        date_to=today.isoformat(),
+        error=None,
+    )
     sessions = {s.id: s for s in report_sessions_query(filters).all()}
     report = IntegrityReport(sessions=len(sessions))
     students = {member.student.id: member.student for member in class_roster(department_id, semester_id)}
@@ -82,10 +90,18 @@ def build_integrity_report(department_id, semester_id, weeks=DEFAULT_WEEKS):
     if not sessions:
         return report
 
-    entries = db.session.query(
-        Attendance.student_id, Attendance.session_id, Attendance.timestamp, Attendance.source,
-        Attendance.scan_ip, Attendance.new_device,
-    ).filter(Attendance.session_id.in_(list(sessions))).all()
+    entries = (
+        db.session.query(
+            Attendance.student_id,
+            Attendance.session_id,
+            Attendance.timestamp,
+            Attendance.source,
+            Attendance.scan_ip,
+            Attendance.new_device,
+        )
+        .filter(Attendance.session_id.in_(list(sessions)))
+        .all()
+    )
     scans = [e for e in entries if e.source == Attendance.SOURCE_SCAN]
     report.scans = len(scans)
     report.scans_with_address = sum(1 for e in scans if e.scan_ip)
@@ -99,8 +115,11 @@ def build_integrity_report(department_id, semester_id, weeks=DEFAULT_WEEKS):
             flags[student_id].append(Flag('manual', f"Marked present by hand in {count} sessions", WEIGHTS['manual']))
 
     report.students = sorted(
-        (FlaggedStudent(students[student_id], sorted(student_flags, key=lambda flag: -flag.weight))
-         for student_id, student_flags in flags.items() if student_id in students),
+        (
+            FlaggedStudent(students[student_id], sorted(student_flags, key=lambda flag: -flag.weight))
+            for student_id, student_flags in flags.items()
+            if student_id in students
+        ),
         key=lambda row: (-row.score, row.student.roll_no),
     )
     return report
@@ -109,16 +128,21 @@ def build_integrity_report(department_id, semester_id, weeks=DEFAULT_WEEKS):
 def _spot_checks(report, sessions, flags):
     results = defaultdict(Counter)
     for student_id, result in db.session.query(SpotCheck.student_id, SpotCheck.result).filter(
-            SpotCheck.session_id.in_(list(sessions)), SpotCheck.result != SpotCheck.PENDING):
+        SpotCheck.session_id.in_(list(sessions)), SpotCheck.result != SpotCheck.PENDING
+    ):
         results[student_id][result] += 1
         report.checks += 1
         report.failed_checks += result == SpotCheck.ABSENT
     for student_id, counts in results.items():
         failed, total = counts[SpotCheck.ABSENT], counts[SpotCheck.ABSENT] + counts[SpotCheck.PRESENT]
         if failed:
-            flags[student_id].append(Flag(
-                'spot_check', f"Not in the room at {failed} of {total} spot check{'s' if total != 1 else ''}",
-                WEIGHTS['spot_check'] * failed))
+            flags[student_id].append(
+                Flag(
+                    'spot_check',
+                    f"Not in the room at {failed} of {total} spot check{'s' if total != 1 else ''}",
+                    WEIGHTS['spot_check'] * failed,
+                )
+            )
 
 
 def _buddy_pairs(report, scans, students, flags):
@@ -146,12 +170,24 @@ def _buddy_pairs(report, scans, students, flags):
         if count < BUDDY_MIN_SESSIONS or share < BUDDY_MIN_SHARE or first not in students or second not in students:
             continue
         address = addresses[(first, second)].most_common(1)[0][0]
-        report.pairs.append({'first': students[first], 'second': students[second], 'together': count,
-                             'share': round(share * 100), 'address': address})
+        report.pairs.append(
+            {
+                'first': students[first],
+                'second': students[second],
+                'together': count,
+                'share': round(share * 100),
+                'address': address,
+            }
+        )
         for me, other in ((first, second), (second, first)):
-            flags[me].append(Flag(
-                'buddy', f"Scanned within {BUDDY_WINDOW_SECONDS} s of {students[other].name} from the same address "
-                         f"in {count} sessions", WEIGHTS['buddy']))
+            flags[me].append(
+                Flag(
+                    'buddy',
+                    f"Scanned within {BUDDY_WINDOW_SECONDS} s of {students[other].name} from the same address "
+                    f"in {count} sessions",
+                    WEIGHTS['buddy'],
+                )
+            )
     report.pairs.sort(key=lambda pair: (-pair['together'], pair['first'].roll_no))
 
 
@@ -168,6 +204,5 @@ def _new_devices(report, scans, sessions, flags):
     for session_id, ips in per_session.items():
         if len(ips) >= NEW_DEVICE_BURST:
             session: ClassSession = sessions[session_id]
-            report.bursts.append({'session': session, 'count': len(ips),
-                                  'addresses': len({ip for ip in ips if ip})})
+            report.bursts.append({'session': session, 'count': len(ips), 'addresses': len({ip for ip in ips if ip})})
     report.bursts.sort(key=lambda burst: (-burst['count'], burst['session'].created_at))

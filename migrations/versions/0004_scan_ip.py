@@ -5,6 +5,7 @@ Revises: 0003_manual_attendance
 Create Date: 2026-10-23
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

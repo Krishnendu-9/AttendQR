@@ -1,4 +1,5 @@
 """flask rotate-secret-key: a new SECRET_KEY, with the old one kept only to read what it wrote."""
+
 import pytest
 from flask import Flask
 from test_two_factor import code, enable, password_step
@@ -112,8 +113,12 @@ def test_a_replaced_key_cannot_add_entries_after_the_rotation(app, data, client_
     logged_actions(client_for(data.principal), data, 'After', count=1)
 
     head = db.session.get(AuditChain, 1)
-    forged = ActivityLog(actor_username='intruder', action='attendance_marked_manually',
-                         description='Forged with the old key.', created_at=utc_now())
+    forged = ActivityLog(
+        actor_username='intruder',
+        action='attendance_marked_manually',
+        description='Forged with the old key.',
+        created_at=utc_now(),
+    )
     db.session.add(forged)
     db.session.flush()
     forged.chain_seq = head.last_seq + 1
@@ -159,6 +164,7 @@ def test_rotation_asks_before_signing_everyone_out(app, data, key_file):
 
 
 # ── Where old keys come from ─────────────────────────────────
+
 
 def _bare_app(tmp_path, **config):
     app = Flask(__name__, instance_path=str(tmp_path))

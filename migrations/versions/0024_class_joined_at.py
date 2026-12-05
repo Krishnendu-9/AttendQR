@@ -10,6 +10,7 @@ Revises: 0023_routine_changes
 Create Date: 2026-11-15
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

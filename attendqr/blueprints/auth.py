@@ -59,8 +59,9 @@ def check_login_password(user, password):
     """
     stored = user.password if user else None
     correct = check_password_hash(stored or _dummy_password_hash(), password)
-    check_password_hash(_dummy_password_hash() if is_temporary_password_hash(stored)
-                        else _dummy_temporary_password_hash(), password)
+    check_password_hash(
+        _dummy_password_hash() if is_temporary_password_hash(stored) else _dummy_temporary_password_hash(), password
+    )
     return user is not None and correct
 
 
@@ -71,13 +72,21 @@ def _log_failed_login(user, locked, reason='wrong password'):
     further attempts are refused before the password is checked.
     """
     log_activity(
-        'login_failed', f"Failed sign-in attempt for '{user.username}' ({reason}).",
-        'user', user.id, user.department_id, anonymous_actor=SIGN_IN_ATTEMPT_ACTOR,
+        'login_failed',
+        f"Failed sign-in attempt for '{user.username}' ({reason}).",
+        'user',
+        user.id,
+        user.department_id,
+        anonymous_actor=SIGN_IN_ATTEMPT_ACTOR,
     )
     if locked:
         log_activity(
-            'login_locked', f"Sign-in for '{user.username}' paused after repeated failed attempts.",
-            'user', user.id, user.department_id, anonymous_actor=SIGN_IN_ATTEMPT_ACTOR,
+            'login_locked',
+            f"Sign-in for '{user.username}' paused after repeated failed attempts.",
+            'user',
+            user.id,
+            user.department_id,
+            anonymous_actor=SIGN_IN_ATTEMPT_ACTOR,
         )
     db.session.commit()
 
@@ -114,8 +123,12 @@ def login():
                     error = "This account is inactive. Please contact the Principal or HOD."
                 elif two_factor.is_enabled(user):
                     # The password is right; the account is only signed in once the code is too.
-                    session['two_step'] = {'id': user.id, 'token': user.session_token,
-                                           'expires': int(time.time()) + TWO_STEP_SECONDS, 'next': next_url}
+                    session['two_step'] = {
+                        'id': user.id,
+                        'token': user.session_token,
+                        'expires': int(time.time()) + TWO_STEP_SECONDS,
+                        'next': next_url,
+                    }
                     return redirect(url_for('auth.two_step'))
                 else:
                     return _complete_login(user, next_url)
@@ -142,8 +155,11 @@ def _complete_login(user, next_url, how=None):
     if user.role != 'student':
         # Staff sign-ins are audited; students sign in daily, which would flood the log.
         log_activity(
-            'login_succeeded', f"{role_label(user.role)} account '{user.username}' signed in{how or ''}.",
-            'user', user.id, user.department_id,
+            'login_succeeded',
+            f"{role_label(user.role)} account '{user.username}' signed in{how or ''}.",
+            'user',
+            user.id,
+            user.department_id,
         )
     db.session.commit()
     count_login('success')
@@ -159,12 +175,20 @@ TWO_STEP_SECONDS = 300
 def _two_step_user():
     """The account waiting for its code after a correct password, and where to go next."""
     pending = session.get('two_step')
-    if not isinstance(pending, dict) or not isinstance(pending.get('id'), int) \
-            or not isinstance(pending.get('expires'), int) or pending['expires'] < time.time():
+    if (
+        not isinstance(pending, dict)
+        or not isinstance(pending.get('id'), int)
+        or not isinstance(pending.get('expires'), int)
+        or pending['expires'] < time.time()
+    ):
         return None, None
     user = db.session.get(User, pending['id'])
-    if user is None or not user.is_active or not two_factor.is_enabled(user) \
-            or not secrets.compare_digest(user.session_token, str(pending.get('token', ''))):
+    if (
+        user is None
+        or not user.is_active
+        or not two_factor.is_enabled(user)
+        or not secrets.compare_digest(user.session_token, str(pending.get('token', '')))
+    ):
         return None, None
     next_url = pending.get('next')
     return user, next_url if is_safe_redirect_target(next_url) else None
@@ -191,11 +215,19 @@ def two_step():
         elif two_factor.use_recovery_code(user, code):
             session.pop('two_step', None)
             left = two_factor.recovery_codes_left(user)
-            log_activity('recovery_code_used', f"'{user.username}' signed in with a recovery code ({left} left).",
-                         'user', user.id, user.department_id)
+            log_activity(
+                'recovery_code_used',
+                f"'{user.username}' signed in with a recovery code ({left} left).",
+                'user',
+                user.id,
+                user.department_id,
+            )
             response = _complete_login(user, next_url, ' with a recovery code')
-            flash(f"You signed in with a recovery code; {left} left. If your phone is lost, set up two-step "
-                  "sign-in again from your account page.", 'warning')
+            flash(
+                f"You signed in with a recovery code; {left} left. If your phone is lost, set up two-step "
+                "sign-in again from your account page.",
+                'warning',
+            )
             return response
         else:
             locked = register_login_failure(username, ip)
@@ -222,30 +254,48 @@ def two_step_setup():
         elif action == 'enable' and not two_factor.is_enabled(user):
             codes = two_factor.enable(user, code)
             if codes is None:
-                error = ("That code did not match. Check that your phone sets its time automatically, "
-                         "and type the newest code.")
+                error = (
+                    "That code did not match. Check that your phone sets its time automatically, "
+                    "and type the newest code."
+                )
             else:
-                log_activity('two_factor_enabled', f"'{user.username}' turned on two-step sign-in.",
-                             'user', user.id, current_department_id())
+                log_activity(
+                    'two_factor_enabled',
+                    f"'{user.username}' turned on two-step sign-in.",
+                    'user',
+                    user.id,
+                    current_department_id(),
+                )
         elif action == 'recovery' and two_factor.is_enabled(user):
             if two_factor.verify_code(user, code):
                 codes = two_factor.new_recovery_codes(user)
-                log_activity('recovery_codes_replaced', f"'{user.username}' made new recovery codes.",
-                             'user', user.id, current_department_id())
+                log_activity(
+                    'recovery_codes_replaced',
+                    f"'{user.username}' made new recovery codes.",
+                    'user',
+                    user.id,
+                    current_department_id(),
+                )
             else:
                 error = "That code is not right."
                 register_login_failure(throttle_name, ip)
         elif action == 'disable' and two_factor.is_enabled(user):
             if two_factor.is_required(user):
                 error = f"{role_label(user.role)} accounts must keep two-step sign-in on."
-            elif not check_password_hash(user.password, request.form.get('password', '')) \
-                    or not two_factor.verify_code(user, code):
+            elif not check_password_hash(user.password, request.form.get('password', '')) or not two_factor.verify_code(
+                user, code
+            ):
                 error = "Your password or code is not right."
                 register_login_failure(throttle_name, ip)
             else:
                 two_factor.disable(user)
-                log_activity('two_factor_disabled', f"'{user.username}' turned off two-step sign-in.",
-                             'user', user.id, current_department_id())
+                log_activity(
+                    'two_factor_disabled',
+                    f"'{user.username}' turned off two-step sign-in.",
+                    'user',
+                    user.id,
+                    current_department_id(),
+                )
                 db.session.commit()
                 flash("Two-step sign-in is off.", 'success')
                 return redirect(url_for('auth.account'))
@@ -317,7 +367,9 @@ def account():
                 log_activity(
                     'login_locked',
                     f"Password change for '{current_user.username}' paused after repeated wrong current passwords.",
-                    'user', current_user.id, current_department_id(),
+                    'user',
+                    current_user.id,
+                    current_department_id(),
                 )
                 db.session.commit()
         elif new_password != confirm_password:

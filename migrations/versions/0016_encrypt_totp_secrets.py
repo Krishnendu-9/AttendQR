@@ -13,6 +13,7 @@ Revises: 0015_condonation
 Create Date: 2026-11-14
 
 """
+
 import base64
 import hashlib
 import hmac
@@ -53,7 +54,9 @@ def _rewrite_secrets(transform):
     ).fetchall()
     for user_id, secret, pending in rows:
         connection.execute(
-            user_account.update().where(user_account.c.id == user_id).values(
+            user_account.update()
+            .where(user_account.c.id == user_id)
+            .values(
                 totp_secret=transform(secret) if secret else None,
                 totp_pending_secret=transform(pending) if pending else None,
             )
@@ -63,8 +66,9 @@ def _rewrite_secrets(transform):
 def upgrade():
     with op.batch_alter_table('user_account') as batch:
         batch.alter_column('totp_secret', existing_type=sa.String(64), type_=sa.String(255), existing_nullable=True)
-        batch.alter_column('totp_pending_secret', existing_type=sa.String(64), type_=sa.String(255),
-                           existing_nullable=True)
+        batch.alter_column(
+            'totp_pending_secret', existing_type=sa.String(64), type_=sa.String(255), existing_nullable=True
+        )
     fernet = _fernet()
     _rewrite_secrets(lambda value: fernet.encrypt(value.encode()).decode('ascii'))
 
@@ -77,7 +81,9 @@ def downgrade():
         batch.add_column(sa.Column('token', sa.String(100), nullable=True))
     connection = op.get_bind()
     for (session_id,) in connection.execute(sa.select(class_session.c.id)).fetchall():
-        connection.execute(class_session.update().where(class_session.c.id == session_id).values(token=uuid.uuid4().hex))
+        connection.execute(
+            class_session.update().where(class_session.c.id == session_id).values(token=uuid.uuid4().hex)
+        )
     with op.batch_alter_table('class_session') as batch:
         batch.alter_column('token', existing_type=sa.String(100), nullable=False)
         batch.create_unique_constraint('class_session_token_key', ['token'])
@@ -93,5 +99,6 @@ def downgrade():
     _rewrite_secrets(decrypt)
     with op.batch_alter_table('user_account') as batch:
         batch.alter_column('totp_secret', existing_type=sa.String(255), type_=sa.String(64), existing_nullable=True)
-        batch.alter_column('totp_pending_secret', existing_type=sa.String(255), type_=sa.String(64),
-                           existing_nullable=True)
+        batch.alter_column(
+            'totp_pending_secret', existing_type=sa.String(255), type_=sa.String(64), existing_nullable=True
+        )

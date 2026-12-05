@@ -1,4 +1,5 @@
 """Security primitives: secret key, CSRF, redirects, passwords, headers, login throttling."""
+
 import os
 import re
 import secrets
@@ -17,13 +18,15 @@ from .services.network import client_ip as network_client_ip
 from .utils import utc_now
 
 # Values that have been published in this repository or are common placeholders.
-INSECURE_SECRET_KEYS = frozenset({
-    'attendance-system-secret-key',
-    'change-this-secret-key',
-    'changeme',
-    'secret',
-    'dev',
-})
+INSECURE_SECRET_KEYS = frozenset(
+    {
+        'attendance-system-secret-key',
+        'change-this-secret-key',
+        'changeme',
+        'secret',
+        'dev',
+    }
+)
 
 
 OLD_SECRET_KEYS_FILENAME = 'old_secret_keys'  # noqa: S105 - a file name, not a key
@@ -118,6 +121,7 @@ def _read_secret_key(path, wait_seconds=2.0):
 
 # ── CSRF ─────────────────────────────────────────────────────
 
+
 def get_csrf_token():
     token = session.get('_csrf_token')
     if not token:
@@ -127,11 +131,7 @@ def get_csrf_token():
 
 
 def wants_json_response():
-    return (
-        request.is_json
-        or request.blueprint == 'api'
-        or request.endpoint == 'attendance.mark_attendance'
-    )
+    return request.is_json or request.blueprint == 'api' or request.endpoint == 'attendance.mark_attendance'
 
 
 def validate_csrf_request():
@@ -140,9 +140,7 @@ def validate_csrf_request():
 
     expected = session.get('_csrf_token')
     supplied = (
-        request.form.get('_csrf_token')
-        or request.headers.get('X-CSRFToken')
-        or request.headers.get('X-CSRF-Token')
+        request.form.get('_csrf_token') or request.headers.get('X-CSRFToken') or request.headers.get('X-CSRF-Token')
     )
     if expected and supplied and secrets.compare_digest(expected, supplied):
         return None
@@ -154,6 +152,7 @@ def validate_csrf_request():
 
 
 # ── Redirects ────────────────────────────────────────────────
+
 
 def is_safe_redirect_target(target: object) -> TypeGuard[str]:
     """Allow only same-site, path-only redirect targets such as "/students?page=2"."""
@@ -171,21 +170,86 @@ def is_safe_redirect_target(target: object) -> TypeGuard[str]:
 # ── Passwords ────────────────────────────────────────────────
 
 # Passwords that pass the length/letter/digit rule but are among the first ones guessed.
-COMMON_PASSWORDS = frozenset({
-    'password1', 'password12', 'password123', 'password1234', 'passw0rd', 'p@ssw0rd', 'p@ssword1',
-    'qwerty123', 'qwerty12', 'qwerty1234', 'qwertyuiop1', 'qwer1234', 'asdf1234', 'zxcv1234',
-    'abc12345', 'abc123456', 'abcd1234', 'abcdef12', 'abcdef123', '1234abcd', 'aa123456',
-    '1qaz2wsx', '1q2w3e4r', '1q2w3e4r5t', 'zaq12wsx', 'q1w2e3r4', 'a1b2c3d4',
-    '12345678a', 'a12345678', '123456789a', '1234567a', 'test1234', 'pass1234', 'user1234',
-    'hello123', 'trustno1', 'iloveyou1', 'qr123456',
-})
+COMMON_PASSWORDS = frozenset(
+    {
+        'password1',
+        'password12',
+        'password123',
+        'password1234',
+        'passw0rd',
+        'p@ssw0rd',
+        'p@ssword1',
+        'qwerty123',
+        'qwerty12',
+        'qwerty1234',
+        'qwertyuiop1',
+        'qwer1234',
+        'asdf1234',
+        'zxcv1234',
+        'abc12345',
+        'abc123456',
+        'abcd1234',
+        'abcdef12',
+        'abcdef123',
+        '1234abcd',
+        'aa123456',
+        '1qaz2wsx',
+        '1q2w3e4r',
+        '1q2w3e4r5t',
+        'zaq12wsx',
+        'q1w2e3r4',
+        'a1b2c3d4',
+        '12345678a',
+        'a12345678',
+        '123456789a',
+        '1234567a',
+        'test1234',
+        'pass1234',
+        'user1234',
+        'hello123',
+        'trustno1',
+        'iloveyou1',
+        'qr123456',
+    }
+)
 # Common words that people extend with digits or symbols ("Welcome@2026", "India123").
-COMMON_PASSWORD_WORDS = frozenset({
-    'password', 'passw0rd', 'qwerty', 'qwertyuiop', 'welcome', 'admin', 'administrator', 'letmein',
-    'iloveyou', 'changeme', 'monkey', 'dragon', 'master', 'sunshine', 'princess', 'football',
-    'cricket', 'baseball', 'superman', 'batman', 'india', 'hello', 'test', 'user', 'login', 'secret',
-    'student', 'teacher', 'principal', 'college', 'school', 'attendance', 'attendqr',
-})
+COMMON_PASSWORD_WORDS = frozenset(
+    {
+        'password',
+        'passw0rd',
+        'qwerty',
+        'qwertyuiop',
+        'welcome',
+        'admin',
+        'administrator',
+        'letmein',
+        'iloveyou',
+        'changeme',
+        'monkey',
+        'dragon',
+        'master',
+        'sunshine',
+        'princess',
+        'football',
+        'cricket',
+        'baseball',
+        'superman',
+        'batman',
+        'india',
+        'hello',
+        'test',
+        'user',
+        'login',
+        'secret',
+        'student',
+        'teacher',
+        'principal',
+        'college',
+        'school',
+        'attendance',
+        'attendqr',
+    }
+)
 # Identifier parts shorter than this are too short to count as "containing" them.
 MIN_IDENTIFIER_PART = 4
 
@@ -213,7 +277,9 @@ def password_policy_error(password, identifiers=()):
     alphanumeric = re.sub(r'[^a-z0-9]', '', lowered)
     core = re.sub(r'^[\W\d_]+|[\W\d_]+$', '', lowered)
     if lowered in COMMON_PASSWORDS or alphanumeric in COMMON_PASSWORDS or core in COMMON_PASSWORD_WORDS:
-        return "That password is too common and easy to guess. Choose something less predictable, such as a short phrase."
+        return (
+            "That password is too common and easy to guess. Choose something less predictable, such as a short phrase."
+        )
     return None
 
 
@@ -224,7 +290,7 @@ TEMPORARY_PASSWORD_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'  # noqa: S105 - 
 def generate_temporary_password():
     """A one-time password such as "K7RM-2XQD-9HFA" (12 random characters, about 59 bits)."""
     chars = ''.join(secrets.choice(TEMPORARY_PASSWORD_ALPHABET) for _ in range(12))
-    return '-'.join(chars[i:i + 4] for i in range(0, 12, 4))
+    return '-'.join(chars[i : i + 4] for i in range(0, 12, 4))
 
 
 # Still memory-hard, but about ten times faster than Werkzeug's default scrypt cost.
@@ -241,21 +307,24 @@ def hash_temporary_password(password):
 
 # ── Response headers ─────────────────────────────────────────
 
+
 def content_security_policy():
-    return "; ".join([
-        "default-src 'self'",
-        # Only our own script files run: no inline blocks, so injected scripts and inline handlers do not.
-        "script-src 'self'",
-        # No inline styles either: an injected style attribute or <style> block is ignored.
-        "style-src 'self'",
-        "img-src 'self' data:",
-        "font-src 'self'",
-        "connect-src 'self'",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-    ])
+    return "; ".join(
+        [
+            "default-src 'self'",
+            # Only our own script files run: no inline blocks, so injected scripts and inline handlers do not.
+            "script-src 'self'",
+            # No inline styles either: an injected style attribute or <style> block is ignored.
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+    )
 
 
 def apply_security_headers(response):
@@ -300,6 +369,7 @@ def session_idle_expired():
 
 # ── Login throttling ─────────────────────────────────────────
 
+
 def client_ip():
     """The client address for throttling: normalized like scan addresses, or 'unknown'."""
     return network_client_ip() or 'unknown'
@@ -329,13 +399,15 @@ def _throttle_rules(username, ip):
         ),
     ]
     if cfg['LOGIN_IP_TOTAL_FAILURE_LIMIT'] > 0:
-        rules.append((
-            f"ipall:{ip}",
-            '',
-            cfg['LOGIN_IP_TOTAL_FAILURE_LIMIT'],
-            timedelta(minutes=cfg['LOGIN_IP_TOTAL_WINDOW_MINUTES']),
-            timedelta(minutes=cfg['LOGIN_IP_TOTAL_LOCK_MINUTES']),
-        ))
+        rules.append(
+            (
+                f"ipall:{ip}",
+                '',
+                cfg['LOGIN_IP_TOTAL_FAILURE_LIMIT'],
+                timedelta(minutes=cfg['LOGIN_IP_TOTAL_WINDOW_MINUTES']),
+                timedelta(minutes=cfg['LOGIN_IP_TOTAL_LOCK_MINUTES']),
+            )
+        )
     return rules
 
 
@@ -404,8 +476,12 @@ def clear_login_failures(username):
 def locked_usernames(usernames):
     if not usernames:
         return set()
-    rows = db.session.query(LoginThrottle.username).filter(
-        LoginThrottle.username.in_(list(usernames)),
-        LoginThrottle.locked_until > utc_now(),
-    ).distinct()
+    rows = (
+        db.session.query(LoginThrottle.username)
+        .filter(
+            LoginThrottle.username.in_(list(usernames)),
+            LoginThrottle.locked_until > utc_now(),
+        )
+        .distinct()
+    )
     return {username for (username,) in rows}

@@ -49,6 +49,10 @@ filterwarnings = [
 target-version = "py311"
 line-length = 120
 
+[tool.ruff.format]
+# The code uses single quotes for identifiers and double quotes for text people read; keep that.
+quote-style = "preserve"
+
 [tool.ruff.lint]
 select = [
     "F",    # pyflakes: undefined names, unused imports and variables

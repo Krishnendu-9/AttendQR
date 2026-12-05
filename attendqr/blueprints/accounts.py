@@ -138,7 +138,10 @@ def toggle_status(id):
         flash(str(exc), 'warning')
         return redirect(url_for('accounts.index'))
     db.session.commit()
-    flash(f"{role_label(account.role)} account '{account.username}' is now {'active' if activate else 'inactive'}.", 'success')
+    flash(
+        f"{role_label(account.role)} account '{account.username}' is now {'active' if activate else 'inactive'}.",
+        'success',
+    )
     return redirect(url_for('accounts.index'))
 
 
@@ -185,8 +188,14 @@ def reset_password(id):
         parent=('Accounts', url_for('accounts.index')),
         done_url=url_for('accounts.index'),
         download_name='staff_login.csv',
-        credentials=[{'roll_no': '', 'name': build_account_profile(account)['display_name'],
-                      'email': account.username, 'password': temporary_password}],
+        credentials=[
+            {
+                'roll_no': '',
+                'name': build_account_profile(account)['display_name'],
+                'email': account.username,
+                'password': temporary_password,
+            }
+        ],
     )
 
 
@@ -207,6 +216,9 @@ def reset_two_step(id):
         return redirect(url_for('accounts.index'))
     reset_account_two_step(account)
     db.session.commit()
-    flash(f"Two-step sign-in reset for {account.username}. They are signed out everywhere"
-          + (" and must set it up again at next sign-in." if two_factor.is_required(account) else "."), 'success')
+    flash(
+        f"Two-step sign-in reset for {account.username}. They are signed out everywhere"
+        + (" and must set it up again at next sign-in." if two_factor.is_required(account) else "."),
+        'success',
+    )
     return redirect(url_for('accounts.index'))

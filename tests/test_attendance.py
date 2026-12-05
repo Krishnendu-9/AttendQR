@@ -1,4 +1,5 @@
 """QR sessions and the student scan → attend → mark flow."""
+
 import time
 import uuid
 from datetime import timedelta
@@ -14,8 +15,11 @@ from conftest import PASSWORD, login, post, post_json
 
 def create_session(client, data, **overrides):
     form = {
-        'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
-        'subject_id': data.subject_id, 'duration': 30,
+        'class_mode': 'regular',
+        'department_id': data.mca_id,
+        'semester_id': data.sem1_id,
+        'subject_id': data.subject_id,
+        'duration': 30,
     }
     form.update(overrides)
     response = post(client, '/sessions', form)
@@ -64,9 +68,16 @@ def test_scan_survives_login_and_first_password_change(app, data, client_for):
     forced = phone.get('/attend')
     assert forced.headers['Location'].endswith('/account?next=/attend')
 
-    changed = post(phone, '/account', {
-        'current_password': PASSWORD, 'new_password': 'MyOwnPass1', 'confirm_password': 'MyOwnPass1', 'next': '/attend',
-    })
+    changed = post(
+        phone,
+        '/account',
+        {
+            'current_password': PASSWORD,
+            'new_password': 'MyOwnPass1',
+            'confirm_password': 'MyOwnPass1',
+            'next': '/attend',
+        },
+    )
     assert changed.headers['Location'].endswith('/attend')
     assert post_json(phone, '/attend/mark').get_json()['success'] is True
 
@@ -83,9 +94,16 @@ def test_logged_in_student_who_must_change_password_keeps_the_scan(app, data, cl
     assert scan.headers['Location'].endswith('/attend')
     assert phone.get('/attend').headers['Location'].endswith('/account?next=/attend')
 
-    post(phone, '/account', {
-        'current_password': PASSWORD, 'new_password': 'MyOwnPass1', 'confirm_password': 'MyOwnPass1', 'next': '/attend',
-    })
+    post(
+        phone,
+        '/account',
+        {
+            'current_password': PASSWORD,
+            'new_password': 'MyOwnPass1',
+            'confirm_password': 'MyOwnPass1',
+            'next': '/attend',
+        },
+    )
     assert post_json(phone, '/attend/mark').get_json()['success'] is True
 
 
@@ -213,10 +231,18 @@ def test_arbitrary_qr_image_endpoint_is_gone(data, client_for):
 
 def test_generate_qr_validation_shows_message_instead_of_bare_400(data, client_for):
     teacher = client_for(data.teacher)
-    response = post(teacher, '/sessions', {
-        'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
-        'subject_id': data.subject_id, 'duration': 999,
-    }, follow_redirects=True)
+    response = post(
+        teacher,
+        '/sessions',
+        {
+            'class_mode': 'regular',
+            'department_id': data.mca_id,
+            'semester_id': data.sem1_id,
+            'subject_id': data.subject_id,
+            'duration': 999,
+        },
+        follow_redirects=True,
+    )
     assert response.status_code == 200
     assert 'Duration must be between 1 and 180 minutes.' in response.get_data(as_text=True)
     assert ClassSession.query.count() == 0
@@ -224,6 +250,7 @@ def test_generate_qr_validation_shows_message_instead_of_bare_400(data, client_f
 
 def test_no_qr_png_files_are_written(app, data, client_for):
     import os
+
     qr_dir = os.path.join(app.static_folder, 'qrcodes')
     before = set(os.listdir(qr_dir)) if os.path.isdir(qr_dir) else set()
     create_session(client_for(data.teacher), data)
@@ -244,8 +271,9 @@ def test_teacher_names_are_not_injected_as_html(data, client_for):
 
 
 def test_special_class_without_teacher(data, client_for):
-    class_session = create_session(client_for(data.hod), data, class_mode='special',
-                                   special_title='Aptitude <Workshop> & Q&A', subject_id='')
+    class_session = create_session(
+        client_for(data.hod), data, class_mode='special', special_title='Aptitude <Workshop> & Q&A', subject_id=''
+    )
     assert class_session.special_title == 'Aptitude <Workshop> & Q&A'
     assert class_session.teacher_id is None
 
@@ -255,10 +283,17 @@ def test_a_generate_form_sent_twice_opens_the_first_session(data, client_for):
     import re
 
     teacher = client_for(data.teacher)
-    token = re.search(r'name="create_token" value="([0-9a-f]{32})"',
-                      teacher.get('/sessions').get_data(as_text=True)).group(1)
-    form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
-            'subject_id': data.subject_id, 'duration': 30, 'create_token': token}
+    token = re.search(
+        r'name="create_token" value="([0-9a-f]{32})"', teacher.get('/sessions').get_data(as_text=True)
+    ).group(1)
+    form = {
+        'class_mode': 'regular',
+        'department_id': data.mca_id,
+        'semester_id': data.sem1_id,
+        'subject_id': data.subject_id,
+        'duration': 30,
+        'create_token': token,
+    }
     first = post(teacher, '/sessions', form)
     second = post(teacher, '/sessions', form)
     assert ClassSession.query.count() == 1
@@ -274,18 +309,32 @@ def test_someone_elses_token_opens_nothing_of_theirs(data, client_for):
     """The HOD of another department sends a token they saw: they get their own session, not a way in."""
     from attendqr.models import Subject
 
-    first = ClassSession(subject_id=data.subject_id, expires_at=utc_now() + timedelta(minutes=30),
-                         create_token='a' * 32)
+    first = ClassSession(
+        subject_id=data.subject_id, expires_at=utc_now() + timedelta(minutes=30), create_token='a' * 32
+    )
     db.session.add(first)
     db.session.commit()
-    other_subject = Subject(name='Maths', department_id=data.other_id, semester_id=data.other_sem_id,
-                            teacher_id=Teacher.query.filter_by(email='ravi@college.example').one().id)
+    other_subject = Subject(
+        name='Maths',
+        department_id=data.other_id,
+        semester_id=data.other_sem_id,
+        teacher_id=Teacher.query.filter_by(email='ravi@college.example').one().id,
+    )
     db.session.add(other_subject)
     db.session.commit()
     ravi = client_for(data.other_teacher)
-    response = post(ravi, '/sessions', {
-        'class_mode': 'regular', 'department_id': data.other_id, 'semester_id': data.other_sem_id,
-        'subject_id': other_subject.id, 'duration': 30, 'create_token': 'a' * 32})
+    response = post(
+        ravi,
+        '/sessions',
+        {
+            'class_mode': 'regular',
+            'department_id': data.other_id,
+            'semester_id': data.other_sem_id,
+            'subject_id': other_subject.id,
+            'duration': 30,
+            'create_token': 'a' * 32,
+        },
+    )
     created = ClassSession.query.filter_by(subject_id=other_subject.id).one()
     assert response.headers['Location'].endswith(f'session_id={created.id}')
     assert created.create_token is None

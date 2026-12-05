@@ -9,6 +9,7 @@ The first run downloads the pinned Tailwind binary for this computer into tools/
 The built static/css/app.css is committed, so Docker and CI never need this script.
 Run it after changing assets/tailwind.css or the classes used in templates/ or static/js/.
 """
+
 import argparse
 import hashlib
 import os
@@ -103,8 +104,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--watch', action='store_true', help='rebuild whenever a source file changes')
-    mode.add_argument('--check', action='store_true',
-                      help='only check that the committed stylesheet matches a fresh build (exit 1 if not)')
+    mode.add_argument(
+        '--check',
+        action='store_true',
+        help='only check that the committed stylesheet matches a fresh build (exit 1 if not)',
+    )
     args = parser.parse_args()
     if args.check:
         sys.exit(check())

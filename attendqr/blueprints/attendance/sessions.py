@@ -1,4 +1,5 @@
 """QR sessions, teacher side: starting one, the session page, corrections and spot checks."""
+
 import secrets
 
 from flask import (
@@ -59,6 +60,7 @@ def _form_error(message):
 
 
 # ── Teacher side ─────────────────────────────────────────────
+
 
 @bp.route('/sessions', methods=['GET', 'POST'])
 @login_required
@@ -161,14 +163,16 @@ def _locked(class_session, back):
 @role_required('principal', 'hod', 'teacher')
 def deactivate_session(id):
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, _redirect_after_session_action)):
+    if refusal := _locked(class_session, _redirect_after_session_action):
         return refusal
     if class_session.is_live():
         class_session.is_active = False
         log_activity(
             'qr_session_deactivated',
             f"Deactivated QR session for '{session_display_name(class_session)}'.",
-            'class_session', class_session.id, class_session.subject.department_id,
+            'class_session',
+            class_session.id,
+            class_session.subject.department_id,
         )
         db.session.commit()
         flash("Session deactivated successfully.", "success")
@@ -180,14 +184,16 @@ def deactivate_session(id):
 @role_required('principal', 'hod', 'teacher')
 def reactivate_session(id):
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, _redirect_after_session_action)):
+    if refusal := _locked(class_session, _redirect_after_session_action):
         return refusal
     if not class_session.is_active and class_session.expires_at > utc_now():
         class_session.is_active = True
         log_activity(
             'qr_session_reactivated',
             f"Reactivated QR session for '{session_display_name(class_session)}'.",
-            'class_session', class_session.id, class_session.subject.department_id,
+            'class_session',
+            class_session.id,
+            class_session.subject.department_id,
         )
         db.session.commit()
         flash("Session reactivated successfully.", "success")
@@ -202,7 +208,7 @@ def delete_session(id):
     the HOD or Principal may do that, with a reason; a teacher can deactivate it or
     remove single entries instead."""
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, _redirect_after_session_action)):
+    if refusal := _locked(class_session, _redirect_after_session_action):
         return refusal
     present = Attendance.query.filter_by(session_id=class_session.id).count()
     if present and user_role() not in SESSION_DELETE_WITH_ATTENDANCE_ROLES:
@@ -224,6 +230,7 @@ def delete_session(id):
 
 # ── Manual corrections ───────────────────────────────────────
 
+
 def _back_to_session_attendance(class_session):
     return redirect(url_for('attendance.generate_qr', session_id=class_session.id) + '#qr-attendance')
 
@@ -234,7 +241,7 @@ def _back_to_session_attendance(class_session):
 def mark_present(id):
     """Staff mark a student present by hand, e.g. when their phone could not scan."""
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, lambda: _back_to_session_attendance(class_session))):
+    if refusal := _locked(class_session, lambda: _back_to_session_attendance(class_session)):
         return refusal
     student = db.session.get(Student, parse_int_value(request.form.get('student_id')) or 0)
     try:
@@ -257,7 +264,7 @@ def mark_present(id):
 def remove_attendance(id, attendance_id):
     """Staff remove an attendance entry, e.g. one marked by mistake."""
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, lambda: _back_to_session_attendance(class_session))):
+    if refusal := _locked(class_session, lambda: _back_to_session_attendance(class_session)):
         return refusal
     entry = db.get_or_404(Attendance, attendance_id)
     if entry.session_id != class_session.id:
@@ -274,6 +281,7 @@ def remove_attendance(id, attendance_id):
 
 # ── Spot checks ──────────────────────────────────────────────
 
+
 def _back_to_spot_checks(class_session):
     return redirect(url_for('attendance.generate_qr', session_id=class_session.id) + '#spot-checks')
 
@@ -284,7 +292,7 @@ def _back_to_spot_checks(class_session):
 def start_spot_checks(id):
     """Pick students marked present at random, for the teacher to look for in the room."""
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, lambda: _back_to_spot_checks(class_session))):
+    if refusal := _locked(class_session, lambda: _back_to_spot_checks(class_session)):
         return refusal
     if not spot_check_open(class_session):
         flash("Spot checks are only possible during the session and up to 2 hours after it.", 'warning')
@@ -302,7 +310,7 @@ def start_spot_checks(id):
 @role_required('principal', 'hod', 'teacher')
 def resolve_spot_checks(id, check_id):
     class_session = _session_for_action(id)
-    if (refusal := _locked(class_session, lambda: _back_to_spot_checks(class_session))):
+    if refusal := _locked(class_session, lambda: _back_to_spot_checks(class_session)):
         return refusal
     check = db.get_or_404(SpotCheck, check_id)
     if check.session_id != class_session.id:

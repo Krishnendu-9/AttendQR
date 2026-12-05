@@ -5,6 +5,7 @@ Revises: 0030_leave_window
 Create Date: 2026-12-01
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

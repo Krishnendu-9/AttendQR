@@ -7,6 +7,7 @@ take. Nothing is published until the HOD reviews the draft and publishes it.
 The sheet is a simple list, not the merged-cell grid of a printed routine; that layout is
 too irregular to read reliably.
 """
+
 import csv
 import io
 import itertools
@@ -23,12 +24,34 @@ from .routine import RoutineError, apply_entry, clashes, clock, parse_entry_form
 from .settings import WEEKDAYS
 from .spreadsheet import xlsx_rows
 
-HEADERS = ['day', 'start', 'end', 'period', 'length', 'paper_code', 'title', 'group', 'teachers', 'room', 'repeats',
-           'valid_from', 'valid_to', 'note']
+HEADERS = [
+    'day',
+    'start',
+    'end',
+    'period',
+    'length',
+    'paper_code',
+    'title',
+    'group',
+    'teachers',
+    'room',
+    'repeats',
+    'valid_from',
+    'valid_to',
+    'note',
+]
 _DAY_NAMES = {name.lower(): index for index, name in enumerate(WEEKDAYS)}
 _DAY_NAMES.update({name[:3].lower(): index for index, name in enumerate(WEEKDAYS)})
-_REPEATS = {'': 'every', 'every': 'every', 'every week': 'every', 'weekly': 'every', 'odd': 'odd', 'odd weeks': 'odd',
-            'even': 'even', 'even weeks': 'even'}
+_REPEATS = {
+    '': 'every',
+    'every': 'every',
+    'every week': 'every',
+    'weekly': 'every',
+    'odd': 'odd',
+    'odd weeks': 'odd',
+    'even': 'even',
+    'even weeks': 'even',
+}
 
 
 def template_rows(semester):
@@ -39,9 +62,38 @@ def template_rows(semester):
     second = subjects[1] if len(subjects) > 1 else first
     teacher = teacher_short_name(first.teacher) if first and first.teacher else 'SC'
     rows = [
-        ['Monday', '10:00', '10:50', '', '', first.paper_code if first else 'C202', '', '', teacher, '416', 'every', '', '', ''],
-        ['Tuesday', '', '', '1', '3', second.paper_code if second else 'C293', '', groups[0].name if groups else 'Gr-1',
-         'MG+SC', 'Lab 2', 'every', '', '', 'Lab'],
+        [
+            'Monday',
+            '10:00',
+            '10:50',
+            '',
+            '',
+            first.paper_code if first else 'C202',
+            '',
+            '',
+            teacher,
+            '416',
+            'every',
+            '',
+            '',
+            '',
+        ],
+        [
+            'Tuesday',
+            '',
+            '',
+            '1',
+            '3',
+            second.paper_code if second else 'C293',
+            '',
+            groups[0].name if groups else 'Gr-1',
+            'MG+SC',
+            'Lab 2',
+            'every',
+            '',
+            '',
+            'Lab',
+        ],
         ['Wednesday', '14:10', '15:00', '', '', '', 'Special Tutorial Class', '', '', '', 'odd', '', '', ''],
     ]
     return HEADERS, rows
@@ -68,8 +120,9 @@ def read_rows(file_storage):
         rows = [{names[i]: value for i, value in enumerate(row) if i < len(names)} for row in values]
     else:
         raise ValueError("Upload a .xlsx or .csv file.")
-    result = [row for row in itertools.islice(rows, limit + 1)
-              if any(value not in (None, '') for value in row.values())]
+    result = [
+        row for row in itertools.islice(rows, limit + 1) if any(value not in (None, '') for value in row.values())
+    ]
     if len(result) > limit:
         raise ValueError(f"The file has more than {limit} rows.")
     return result
@@ -105,8 +158,11 @@ def _times(row, weekday, periods):
     classes = [p for p in periods[weekday] if not p.is_break]
     index = next((i for i, p in enumerate(classes) if p.label.lower() == label.lower()), None)
     if not label or index is None:
-        raise RoutineError("Give a start and an end time, or a period of the bell schedule for that day."
-                           if not label else f"There is no period '{label}' on {WEEKDAYS[weekday]}.")
+        raise RoutineError(
+            "Give a start and an end time, or a period of the bell schedule for that day."
+            if not label
+            else f"There is no period '{label}' on {WEEKDAYS[weekday]}."
+        )
     if not length.isdigit() or int(length) < 1:
         raise RoutineError(f"Length '{length}' should be a number of periods.")
     last = classes[min(index + int(length), len(classes)) - 1]
@@ -117,8 +173,10 @@ def _teacher_ids(text, teachers):
     """Ids for "MG+SC" or "a@college.edu, b@college.edu", matched by email or short name."""
     ids = []
     for token in [t.strip() for t in text.replace('+', ',').replace(';', ',').split(',') if t.strip()]:
-        match = next((t for t in teachers if t.email.lower() == token.lower()
-                      or teacher_short_name(t).lower() == token.lower()), None)
+        match = next(
+            (t for t in teachers if t.email.lower() == token.lower() or teacher_short_name(t).lower() == token.lower()),
+            None,
+        )
         if match is None:
             raise RoutineError(f"No teacher of this department has the email or short name '{token}'.")
         ids.append(str(match.id))
@@ -129,7 +187,9 @@ def import_rows(draft, rows):
     """Add each row to the draft. Returns (added, notes, errors): notes and errors are (row number, text)."""
     semester = draft.semester
     periods = week_periods(semester.department_id)
-    subjects = {(s.paper_code or '').upper(): s for s in Subject.query.filter_by(semester_id=semester.id) if s.paper_code}
+    subjects = {
+        (s.paper_code or '').upper(): s for s in Subject.query.filter_by(semester_id=semester.id) if s.paper_code
+    }
     groups = {g.name.lower(): g for g in ClassGroup.query.filter_by(semester_id=semester.id)}
     teachers = Teacher.query.filter_by(department_id=semester.department_id).all()
     added, notes, errors = 0, [], []
@@ -137,10 +197,18 @@ def import_rows(draft, rows):
         try:
             weekday = _weekday(_text(row, 'day'))
             start, end = _times(row, weekday, periods)
-            form: MultiDict[str, str] = MultiDict([('weekday', str(weekday)), ('start_time', start), ('end_time', end),
-                              ('title', _text(row, 'title')), ('room', _text(row, 'room')),
-                              ('valid_from', _text(row, 'valid_from')), ('valid_to', _text(row, 'valid_to')),
-                              ('note', _text(row, 'note'))])
+            form: MultiDict[str, str] = MultiDict(
+                [
+                    ('weekday', str(weekday)),
+                    ('start_time', start),
+                    ('end_time', end),
+                    ('title', _text(row, 'title')),
+                    ('room', _text(row, 'room')),
+                    ('valid_from', _text(row, 'valid_from')),
+                    ('valid_to', _text(row, 'valid_to')),
+                    ('note', _text(row, 'note')),
+                ]
+            )
             code = _text(row, 'paper_code').upper()
             if code:
                 subject = subjects.get(code)

@@ -1,4 +1,5 @@
 """Database setup: Alembic migrations and the first Principal."""
+
 import os
 import secrets
 
@@ -64,15 +65,19 @@ def ensure_default_principal():
             raise
     source = f"the one-time password in {password_file}" if password_file else "DEFAULT_PRINCIPAL_PASSWORD"
     current_app.logger.warning(
-        "Created the initial Principal account %s with %s; it must be changed at first login.", email, source,
+        "Created the initial Principal account %s with %s; it must be changed at first login.",
+        email,
+        source,
     )
 
 
 # ── First Principal password ─────────────────────────────────
 
+
 def initial_password_path():
     return current_app.config.get('INITIAL_PRINCIPAL_PASSWORD_FILE') or os.path.join(
-        current_app.instance_path, INITIAL_PASSWORD_FILENAME,
+        current_app.instance_path,
+        INITIAL_PASSWORD_FILENAME,
     )
 
 

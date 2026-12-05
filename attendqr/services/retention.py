@@ -5,6 +5,7 @@ does this itself, at most once an hour on an incoming request, so the limit
 holds without a separate scheduled job. `flask purge-scan-ips` runs it on demand.
 Students' notifications older than notifications.KEEP_DAYS go in the same hourly run.
 """
+
 import time
 from datetime import timedelta
 

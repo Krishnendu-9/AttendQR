@@ -3,6 +3,7 @@ from typing import ClassVar
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
@@ -162,7 +163,8 @@ class Config:
     # Roles that must set up two-step sign-in (an authenticator app code) before using the app.
     # Other staff may turn it on from their account page. Empty (TOTP_REQUIRED_ROLES=none) requires nobody.
     TOTP_REQUIRED_ROLES = tuple(
-        role.strip() for role in os.environ.get('TOTP_REQUIRED_ROLES', 'principal,hod').split(',')
+        role.strip()
+        for role in os.environ.get('TOTP_REQUIRED_ROLES', 'principal,hod').split(',')
         if role.strip() and role.strip() != 'none'
     )
     # The name authenticator apps show next to the code.

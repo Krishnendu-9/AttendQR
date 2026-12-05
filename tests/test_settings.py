@@ -1,4 +1,5 @@
 """Institution settings: the Principal changes options in the app; the server's values are the defaults."""
+
 import html
 import io
 import json
@@ -71,8 +72,13 @@ def test_the_settings_link_is_only_in_the_principals_menu(data, client_for):
 
 def test_saving_stores_only_what_changed_and_logs_it(data, client_for):
     principal = client_for(data.principal)
-    response = save(principal, institution_name='  RCC   Institute ', attendance_target='75',
-                    eligibility_percent='75', timezone='Asia/Kolkata')
+    response = save(
+        principal,
+        institution_name='  RCC   Institute ',
+        attendance_target='75',
+        eligibility_percent='75',
+        timezone='Asia/Kolkata',
+    )
     assert response.status_code == 302
 
     rows = {row.key: row for row in InstitutionSetting.query.all()}
@@ -82,8 +88,10 @@ def test_saving_stores_only_what_changed_and_logs_it(data, client_for):
     assert get_setting('attendance_target') == 75
 
     logged = sorted(entry.description for entry in ActivityLog.query.filter_by(action='setting_changed'))
-    assert logged == ['Changed the setting Attendance target: 80% to 75%.',
-                      'Changed the setting Institution name: (none) to RCC Institute.']
+    assert logged == [
+        'Changed the setting Attendance target: 80% to 75%.',
+        'Changed the setting Institution name: (none) to RCC Institute.',
+    ]
     check = verify_chain()
     assert check.ok and check.unsealed == 0
 
@@ -98,16 +106,19 @@ def test_saving_the_same_values_changes_nothing(data, client_for):
     assert ActivityLog.query.filter_by(action='setting_changed').count() == 0
 
 
-@pytest.mark.parametrize(('values', 'message'), [
-    ({'condonation_percent': '80'}, 'cannot be above the exam eligibility percentage (75%)'),
-    ({'eligibility_percent': '60'}, 'cannot be above the exam eligibility percentage (60%)'),
-    ({'timezone': 'Mars/Olympus_Mons'}, 'Choose a time zone from the list'),
-    ({'working_days': ''}, 'Choose at least one working day'),
-    ({'attendance_target': '100'}, 'from 1 to 99'),
-    ({'attendance_target': 'eighty'}, 'Enter a whole number'),
-    ({'week_starts_on': '7'}, 'Choose a day of the week'),
-    ({'institution_name': 'x' * 81}, 'under 80 characters'),
-])
+@pytest.mark.parametrize(
+    ('values', 'message'),
+    [
+        ({'condonation_percent': '80'}, 'cannot be above the exam eligibility percentage (75%)'),
+        ({'eligibility_percent': '60'}, 'cannot be above the exam eligibility percentage (60%)'),
+        ({'timezone': 'Mars/Olympus_Mons'}, 'Choose a time zone from the list'),
+        ({'working_days': ''}, 'Choose at least one working day'),
+        ({'attendance_target': '100'}, 'from 1 to 99'),
+        ({'attendance_target': 'eighty'}, 'Enter a whole number'),
+        ({'week_starts_on': '7'}, 'Choose a day of the week'),
+        ({'institution_name': 'x' * 81}, 'under 80 characters'),
+    ],
+)
 def test_invalid_values_are_refused_and_nothing_is_saved(data, client_for, values, message):
     # A valid change goes with each invalid one: a refused save stores neither.
     response = save(client_for(data.principal), **{'attendance_target': '70', **values})
@@ -134,8 +145,10 @@ def test_reset_to_default_deletes_the_saved_value(data, client_for):
 
     assert InstitutionSetting.query.count() == 0
     assert get_setting('attendance_target') == 80
-    assert ActivityLog.query.filter_by(action='setting_changed').order_by(ActivityLog.id.desc()).first().description \
+    assert (
+        ActivityLog.query.filter_by(action='setting_changed').order_by(ActivityLog.id.desc()).first().description
         == 'Reset the setting Attendance target: 70% to 80%.'
+    )
     assert post(principal, '/settings/nonsense/reset').status_code == 404
 
 
@@ -148,11 +161,13 @@ def test_a_reset_that_would_break_a_rule_is_refused(data, client_for):
 
 
 def test_a_broken_saved_value_falls_back_to_the_default(app):
-    db.session.add_all([
-        InstitutionSetting(key='timezone', value=json.dumps('Nowhere/Land')),
-        InstitutionSetting(key='attendance_target', value='not json'),
-        InstitutionSetting(key='from_a_newer_version', value='1'),
-    ])
+    db.session.add_all(
+        [
+            InstitutionSetting(key='timezone', value=json.dumps('Nowhere/Land')),
+            InstitutionSetting(key='attendance_target', value='not json'),
+            InstitutionSetting(key='from_a_newer_version', value='1'),
+        ]
+    )
     db.session.commit()
     forget_cached()
     assert get_setting('timezone') == 'Asia/Kolkata'
@@ -170,6 +185,7 @@ def test_a_saved_percentage_that_conflicts_with_a_new_server_default_is_set_asid
 
 
 # ── The settings reach every page that uses them ─────────────
+
 
 def test_the_target_changes_the_dashboard_shortage_list_and_analytics(data, client_for):
     for n in range(4):
@@ -191,13 +207,17 @@ def test_the_eligibility_percentages_change_the_eligibility_report(app, data, cl
     for n in range(10):
         add_session(data, days_ago=n, present=[data.student_id] if n < 7 else [])  # Rahul: 70%
     save(client_for(data.principal), eligibility_percent='70', condonation_percent='60')
-    report = page(client_for(data.hod).get(f'/reports/eligibility?department_id={data.mca_id}&semester_id={data.sem1_id}'))
+    report = page(
+        client_for(data.hod).get(f'/reports/eligibility?department_id={data.mca_id}&semester_id={data.sem1_id}')
+    )
     assert '60% to 70%' in report
 
     from attendqr.services.eligibility import build_eligibility
+
     with app.test_request_context():
         assert {row['student'].roll_no: row['status'] for row in build_eligibility(data.mca_id, data.sem1_id).rows}[
-            'MCA001'] == 'eligible'
+            'MCA001'
+        ] == 'eligible'
 
 
 def test_a_time_zone_change_shifts_how_stored_times_are_shown(data, client_for):

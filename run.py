@@ -4,6 +4,7 @@ Normal use serves the app on the LAN with waitress, a production WSGI server.
 Set FLASK_DEBUG=1 for development; the debugger is then bound to this machine
 only, because Werkzeug's debugger console can run arbitrary code.
 """
+
 import os
 
 from attendqr import create_app
@@ -21,7 +22,9 @@ def main():
     if debug:
         host = os.environ.get('FLASK_RUN_HOST', '127.0.0.1')
         if host not in LOOPBACK_HOSTS:
-            print(f"Refusing to expose the debugger on {host}; using 127.0.0.1. Run without FLASK_DEBUG to serve the LAN.")
+            print(
+                f"Refusing to expose the debugger on {host}; using 127.0.0.1. Run without FLASK_DEBUG to serve the LAN."
+            )
             host = '127.0.0.1'
         app.run(host=host, port=port, debug=True)
         return

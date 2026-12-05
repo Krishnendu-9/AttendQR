@@ -5,6 +5,7 @@ Revises: 0004_scan_ip
 Create Date: 2026-11-07
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 

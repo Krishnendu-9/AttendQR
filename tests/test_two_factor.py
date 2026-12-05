@@ -1,4 +1,5 @@
 """Two-step sign-in with an authenticator app: setup, sign-in, recovery codes, required roles, resets."""
+
 import html
 import re
 import time
@@ -36,6 +37,7 @@ def password_step(app, username):
 
 
 # ── Setup ────────────────────────────────────────────────────
+
 
 def test_setup_shows_a_qr_code_and_turns_on_with_a_valid_code(data, client_for):
     client = client_for(data.teacher)
@@ -76,6 +78,7 @@ def test_students_have_no_two_step_page(data, client_for):
 
 # ── Signing in ───────────────────────────────────────────────
 
+
 def test_sign_in_needs_the_code_after_the_password(app, data, client_for):
     secret, _ = enable(client_for(data.teacher), data.teacher)
 
@@ -87,8 +90,10 @@ def test_sign_in_needs_the_code_after_the_password(app, data, client_for):
     assert 'not right' in page(wrong)
     ok = post(client, '/login/two-step', {'code': code(secret, 1)})
     assert ok.status_code == 302 and client.get('/').status_code == 200
-    assert 'with two-step sign-in' in ActivityLog.query.filter_by(action='login_succeeded').order_by(
-        ActivityLog.id.desc()).first().description
+    assert (
+        'with two-step sign-in'
+        in ActivityLog.query.filter_by(action='login_succeeded').order_by(ActivityLog.id.desc()).first().description
+    )
 
 
 def test_a_code_works_only_once(app, data, client_for):
@@ -133,6 +138,7 @@ def test_the_code_step_expires_and_ends_with_a_password_reset(app, data, client_
 
 # ── Required roles ───────────────────────────────────────────
 
+
 @pytest.fixture
 def required(app):
     app.config['TOTP_REQUIRED_ROLES'] = ('principal', 'hod')
@@ -161,7 +167,9 @@ def test_required_roles_cannot_turn_it_off(required, data, client_for):
 def test_optional_users_can_turn_it_off_with_password_and_code(data, client_for):
     teacher = client_for(data.teacher)
     secret, _ = enable(teacher, data.teacher)
-    assert 'not right' in page(post(teacher, '/account/two-step', {'action': 'disable', 'password': 'wrong', 'code': code(secret, 1)}))
+    assert 'not right' in page(
+        post(teacher, '/account/two-step', {'action': 'disable', 'password': 'wrong', 'code': code(secret, 1)})
+    )
     post(teacher, '/account/two-step', {'action': 'disable', 'password': PASSWORD, 'code': code(secret, 1)})
     db.session.expire_all()
     assert User.query.filter_by(username=data.teacher).one().totp_secret is None

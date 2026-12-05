@@ -5,6 +5,7 @@ Every correction needs a reason. It is logged with the reason, and the student h
 (services/notifications.py): a quiet correction is never quiet to the person it affects.
 The functions change the records; the caller commits.
 """
+
 from ..display import session_display_name
 from ..extensions import db
 from ..models import Attendance
@@ -53,7 +54,9 @@ def mark_present(class_session, student, reason, user):
         'attendance_marked_manually',
         f"Marked {student.name} ({student.roll_no}) present in '{session_display_name(class_session)}' "
         f"manually. Reason: {reason}",
-        'class_session', class_session.id, subject.department_id,
+        'class_session',
+        class_session.id,
+        subject.department_id,
     )
     notifications.attendance_added(student, class_session, reason)
     return entry
@@ -66,7 +69,9 @@ def log_removal(entry, class_session, reason):
         'attendance_removed',
         f"Removed {student.name} ({student.roll_no}) from '{session_display_name(class_session)}' "
         f"({entry.source} entry). Reason: {reason}",
-        'class_session', class_session.id, class_session.subject.department_id,
+        'class_session',
+        class_session.id,
+        class_session.subject.department_id,
     )
 
 
@@ -90,6 +95,11 @@ def delete_session(class_session, reason=None):
         description += f" with {len(entries)} attendance record(s). Reason: {reason}"
         for entry in entries:
             notifications.session_deleted(entry.student, class_session, reason)
-    log_activity('qr_session_deleted', description + ('' if entries else '.'),
-                 'class_session', class_session.id, class_session.subject.department_id)
+    log_activity(
+        'qr_session_deleted',
+        description + ('' if entries else '.'),
+        'class_session',
+        class_session.id,
+        class_session.subject.department_id,
+    )
     db.session.delete(class_session)

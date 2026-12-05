@@ -1,4 +1,5 @@
 """Analytics: weekly trend, per-subject rate and students at risk, consistent with the reports."""
+
 import html
 
 from attendqr.extensions import db
@@ -10,8 +11,10 @@ from conftest import add_session
 
 def history(data):
     """Five DBMS classes on the last five days: Rahul attended the two latest, Priya all of them."""
-    return [add_session(data, days_ago=days, present=[data.student2_id] + ([data.student_id] if days < 2 else []))
-            for days in range(5)]
+    return [
+        add_session(data, days_ago=days, present=[data.student2_id] + ([data.student_id] if days < 2 else []))
+        for days in range(5)
+    ]
 
 
 def trends_for(app, data, weeks=DEFAULT_WEEKS):
@@ -54,8 +57,16 @@ def test_weekly_buckets_add_up_and_the_chart_has_one_slot_per_week(app, data):
 def test_approved_leave_is_left_out_as_in_the_reports(app, data):
     sessions = history(data)
     days = sorted(to_local(s.created_at).date() for s in sessions[2:])
-    db.session.add(LeaveRequest(student_id=data.student_id, start_date=days[0], end_date=days[-1], kind='medical',
-                                reason='Fever', status=LeaveRequest.APPROVED))
+    db.session.add(
+        LeaveRequest(
+            student_id=data.student_id,
+            start_date=days[0],
+            end_date=days[-1],
+            kind='medical',
+            reason='Fever',
+            status=LeaveRequest.APPROVED,
+        )
+    )
     db.session.commit()
 
     trends = trends_for(app, data)
@@ -66,8 +77,11 @@ def test_approved_leave_is_left_out_as_in_the_reports(app, data):
 
 def test_page_renders_charts_with_a_table_view(data, client_for):
     history(data)
-    page = html.unescape(client_for(data.hod).get(
-        f'/reports/analytics?department_id={data.mca_id}&semester_id={data.sem1_id}&weeks=4').get_data(as_text=True))
+    page = html.unescape(
+        client_for(data.hod)
+        .get(f'/reports/analytics?department_id={data.mca_id}&semester_id={data.sem1_id}&weeks=4')
+        .get_data(as_text=True)
+    )
 
     assert 'Weekly attendance' in page and 'Show as table' in page
     assert 'Target 80%' in page

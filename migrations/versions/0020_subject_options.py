@@ -5,6 +5,7 @@ Revises: 0019_class_groups
 Create Date: 2026-11-15
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -16,8 +17,9 @@ depends_on = None
 
 def upgrade():
     with op.batch_alter_table('subject') as batch_op:
-        batch_op.add_column(sa.Column('counts_towards_attendance', sa.Boolean(), nullable=False,
-                                      server_default=sa.true()))
+        batch_op.add_column(
+            sa.Column('counts_towards_attendance', sa.Boolean(), nullable=False, server_default=sa.true())
+        )
         batch_op.add_column(sa.Column('group_id', sa.Integer(), nullable=True))
         batch_op.create_foreign_key('fk_subject_group', 'class_group', ['group_id'], ['id'], ondelete='SET NULL')
     with op.batch_alter_table('teacher') as batch_op:

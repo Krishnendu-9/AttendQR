@@ -1,4 +1,5 @@
 """Student logins start with a random one-time password, never the guessable roll number."""
+
 import io
 import re
 
@@ -19,10 +20,18 @@ def test_temporary_passwords_are_readable_and_random():
 
 
 def add_student(client, data, roll_no='MCA050', email='new.student@example.com'):
-    response = post(client, '/students', {
-        'name': 'New Student', 'roll_no': roll_no, 'email': email,
-        'department_id': data.mca_id, 'semester_id': data.sem1_id,
-    }, follow_redirects=True)
+    response = post(
+        client,
+        '/students',
+        {
+            'name': 'New Student',
+            'roll_no': roll_no,
+            'email': email,
+            'department_id': data.mca_id,
+            'semester_id': data.sem1_id,
+        },
+        follow_redirects=True,
+    )
     match = ONE_TIME.search(response.get_data(as_text=True))
     assert match, "the one-time password is shown to the staff member"
     return match.group(1)
@@ -71,9 +80,14 @@ def test_import_shows_each_one_time_password_once(app, data, client_for):
         "First Import,MCA901,first.import@example.com,Semester 1\n"
         "Second Import,MCA902,second.import@example.com,Semester 1\n"
     )
-    response = post(client_for(data.hod), '/students/import', {
-        'student_file': (io.BytesIO(csv_data.encode()), 'students.csv'),
-    }, content_type='multipart/form-data')
+    response = post(
+        client_for(data.hod),
+        '/students/import',
+        {
+            'student_file': (io.BytesIO(csv_data.encode()), 'students.csv'),
+        },
+        content_type='multipart/form-data',
+    )
     assert response.status_code == 200
     page = response.get_data(as_text=True)
     assert 'shown <strong>only on this page</strong>' in page
@@ -102,9 +116,15 @@ def test_temporary_passwords_use_the_cheaper_hash_and_still_verify():
 def test_oversized_import_is_refused_before_adding_anyone(app, data, client_for):
     app.config['MAX_IMPORT_ROWS'] = 3
     rows = ''.join(f"Student {n},MCA9{n:02d},bulk{n}@example.com,Semester 1\n" for n in range(4))
-    response = post(client_for(data.hod), '/students/import', {
-        'student_file': (io.BytesIO(("name,roll_no,email,semester\n" + rows).encode()), 'students.csv'),
-    }, content_type='multipart/form-data', follow_redirects=True)
+    response = post(
+        client_for(data.hod),
+        '/students/import',
+        {
+            'student_file': (io.BytesIO(("name,roll_no,email,semester\n" + rows).encode()), 'students.csv'),
+        },
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
     assert 'more than 3 student rows' in response.get_data(as_text=True)
     assert not User.query.filter(User.username.like('bulk%')).count()
 
@@ -112,19 +132,33 @@ def test_oversized_import_is_refused_before_adding_anyone(app, data, client_for)
 def test_a_teacher_adds_students_only_to_classes_they_teach(data, client_for):
     teacher = client_for(data.teacher)
     add_student(teacher, data)  # Semester 1, where Asha teaches DBMS
-    response = post(teacher, '/students', {
-        'name': 'Other Class', 'roll_no': 'MCA299', 'email': 'other.class@example.com',
-        'department_id': data.mca_id, 'semester_id': data.sem2_id,
-    }, follow_redirects=True)
+    response = post(
+        teacher,
+        '/students',
+        {
+            'name': 'Other Class',
+            'roll_no': 'MCA299',
+            'email': 'other.class@example.com',
+            'department_id': data.mca_id,
+            'semester_id': data.sem2_id,
+        },
+        follow_redirects=True,
+    )
     assert 'not a class you teach' in response.get_data(as_text=True)
     assert User.query.filter_by(username='other.class@example.com').first() is None
 
 
 def test_a_teacher_imports_students_only_into_classes_they_teach(data, client_for):
     rows = "Taught,MCA060,taught@example.com,Semester 1\nNot Taught,MCA260,not.taught@example.com,Semester 2\n"
-    response = post(client_for(data.teacher), '/students/import', {
-        'student_file': (io.BytesIO(("name,roll_no,email,semester\n" + rows).encode()), 'students.csv'),
-    }, content_type='multipart/form-data', follow_redirects=True)
+    response = post(
+        client_for(data.teacher),
+        '/students/import',
+        {
+            'student_file': (io.BytesIO(("name,roll_no,email,semester\n" + rows).encode()), 'students.csv'),
+        },
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
     assert 'Semester 2 is not a class you teach' in response.get_data(as_text=True)
     assert User.query.filter_by(username='taught@example.com').first() is not None
     assert User.query.filter_by(username='not.taught@example.com').first() is None
@@ -144,9 +178,20 @@ def test_one_time_passwords_never_travel_in_the_session_cookie(data, client_for)
     hod, principal = client_for(data.hod), client_for(data.principal)
     teacher_account = User.query.filter_by(username=data.teacher).one()
     responses = {
-        'added': (hod, post(hod, '/students', {'name': 'New Student', 'roll_no': 'MCA050',
-                                               'email': 'new.student@example.com', 'department_id': data.mca_id,
-                                               'semester_id': data.sem1_id})),
+        'added': (
+            hod,
+            post(
+                hod,
+                '/students',
+                {
+                    'name': 'New Student',
+                    'roll_no': 'MCA050',
+                    'email': 'new.student@example.com',
+                    'department_id': data.mca_id,
+                    'semester_id': data.sem1_id,
+                },
+            ),
+        ),
         'student reset': (hod, post(hod, f'/students/{data.student_id}/reset-password')),
         'staff reset': (principal, post(principal, f'/accounts/{teacher_account.id}/reset-password')),
     }
@@ -168,9 +213,15 @@ def test_an_import_that_fails_part_way_adds_nobody(data, client_for, monkeypatch
 
     monkeypatch.setattr(students, 'log_activity', broken_log)
     csv_data = "name,roll_no,email,semester\nFirst Import,MCA901,first.import@example.com,Semester 1\n"
-    response = post(client_for(data.hod), '/students/import', {
-        'student_file': (io.BytesIO(csv_data.encode()), 'students.csv'),
-    }, content_type='multipart/form-data', follow_redirects=True)
+    response = post(
+        client_for(data.hod),
+        '/students/import',
+        {
+            'student_file': (io.BytesIO(csv_data.encode()), 'students.csv'),
+        },
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
     assert 'No students were added' in response.get_data(as_text=True)
     db.session.expire_all()
     assert Student.query.filter_by(roll_no='MCA901').count() == 0

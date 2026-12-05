@@ -1,4 +1,5 @@
 """Attendance statistics, report filters, and Excel/PDF export."""
+
 import io
 from collections import defaultdict
 from dataclasses import dataclass
@@ -88,21 +89,39 @@ def session_counts(class_session):
 def build_student_attendance_summary(student):
     """The student's percentage per counted subject and overall."""
     target = get_setting('attendance_target')
-    subjects = Subject.query.filter(
-        Subject.department_id == student.department_id,
-        Subject.semester_id == student.semester_id,
-        counted_subject_clause(),
-    ).order_by(Subject.paper_code, Subject.name).all()
+    subjects = (
+        Subject.query.filter(
+            Subject.department_id == student.department_id,
+            Subject.semester_id == student.semester_id,
+            counted_subject_clause(),
+        )
+        .order_by(Subject.paper_code, Subject.name)
+        .all()
+    )
     subject_ids = [subject.id for subject in subjects]
 
-    sessions = db.session.query(
-        ClassSession.id, ClassSession.subject_id, ClassSession.created_at, ClassSession.group_id,
-    ).filter(ClassSession.subject_id.in_(subject_ids), countable_session_clause()).all() if subject_ids else []
-    attended_ids = {
-        session_id for (session_id,) in db.session.query(Attendance.session_id)
-        .join(ClassSession, ClassSession.id == Attendance.session_id)
-        .filter(Attendance.student_id == student.id, ClassSession.subject_id.in_(subject_ids))
-    } if subject_ids else set()
+    sessions = (
+        db.session.query(
+            ClassSession.id,
+            ClassSession.subject_id,
+            ClassSession.created_at,
+            ClassSession.group_id,
+        )
+        .filter(ClassSession.subject_id.in_(subject_ids), countable_session_clause())
+        .all()
+        if subject_ids
+        else []
+    )
+    attended_ids = (
+        {
+            session_id
+            for (session_id,) in db.session.query(Attendance.session_id)
+            .join(ClassSession, ClassSession.id == Attendance.session_id)
+            .filter(Attendance.student_id == student.id, ClassSession.subject_id.in_(subject_ids))
+        }
+        if subject_ids
+        else set()
+    )
 
     member = current_class_member(student)
     marks = SessionMarks([student.id], (group_id for *_, group_id in sessions))
@@ -125,14 +144,16 @@ def build_student_attendance_summary(student):
         total = totals.get(subject.id, 0)
         attended = attended_counts.get(subject.id, 0)
         percentage = round(attended / total * 100, 2) if total else 0
-        rows.append({
-            'subject': subject,
-            'attended': attended,
-            'total': total,
-            'percentage': percentage,
-            'needed': classes_needed_for_target(attended, total, target),
-            'safe': percentage >= target if total else True,
-        })
+        rows.append(
+            {
+                'subject': subject,
+                'attended': attended,
+                'total': total,
+                'percentage': percentage,
+                'needed': classes_needed_for_target(attended, total, target),
+                'safe': percentage >= target if total else True,
+            }
+        )
         overall_attended += attended
         overall_total += total
 
@@ -159,6 +180,7 @@ def build_student_attendance_summary(student):
 
 
 # ── Report filters ───────────────────────────────────────────
+
 
 @dataclass
 class ReportFilters:
@@ -229,18 +251,18 @@ def build_attendance_matrix(filters):
     the student dashboard and the shortage list, not counted in each student's total and percentage.
     """
     session_query = report_sessions_query(filters, countable_only=True)
-    sessions = (
-        session_query.options(joinedload(ClassSession.subject))
-        .order_by(ClassSession.created_at.desc())
-        .all()
-    )
+    sessions = session_query.options(joinedload(ClassSession.subject)).order_by(ClassSession.created_at.desc()).all()
     # (student_id, session_id) -> 'scan' or 'manual'; absent pairs are missing.
-    attended = {
-        (student_id, session_id): source
-        for student_id, session_id, source in db.session.query(
-            Attendance.student_id, Attendance.session_id, Attendance.source
-        ).filter(Attendance.session_id.in_(session_ids_select(session_query)))
-    } if sessions else {}
+    attended = (
+        {
+            (student_id, session_id): source
+            for student_id, session_id, source in db.session.query(
+                Attendance.student_id, Attendance.session_id, Attendance.source
+            ).filter(Attendance.session_id.in_(session_ids_select(session_query)))
+        }
+        if sessions
+        else {}
+    )
 
     members = class_roster(filters.department_id, filters.semester_id)
     session_marks = SessionMarks([m.student.id for m in members] if sessions else [], (s.group_id for s in sessions))
@@ -249,26 +271,31 @@ def build_attendance_matrix(filters):
         student = member.student
         # The rule is in services/counting.py: not in the class then, another group's, or on leave
         # counts neither way.
-        marks = {s.id: session_marks.mark(member, s.created_at, s.group_id, attended.get((student.id, s.id)))
-                 for s in sessions}
+        marks = {
+            s.id: session_marks.mark(member, s.created_at, s.group_id, attended.get((student.id, s.id)))
+            for s in sessions
+        }
         counted_ids = [s.id for s in sessions if session_counts(s) and is_counted(marks[s.id])]
         if member.left_at is not None and all(mark in (NOT_IN_CLASS, NOT_IN_GROUP) for mark in marks.values()):
             continue  # Moved out before any of these sessions.
         present = sum(1 for session_id in counted_ids if marks[session_id])
-        rows.append({
-            'student': student,
-            'left_at': member.left_at,
-            # Set when a current member joined after some of these sessions (shown as not in the class).
-            'joined_late': member.joined_at if member.is_current and NOT_IN_CLASS in marks.values() else None,
-            'attendance': marks,
-            'total': present,
-            'counted': len(counted_ids),
-            'percentage': round(present / len(counted_ids) * 100, 2) if counted_ids else 0,
-        })
+        rows.append(
+            {
+                'student': student,
+                'left_at': member.left_at,
+                # Set when a current member joined after some of these sessions (shown as not in the class).
+                'joined_late': member.joined_at if member.is_current and NOT_IN_CLASS in marks.values() else None,
+                'attendance': marks,
+                'total': present,
+                'counted': len(counted_ids),
+                'percentage': round(present / len(counted_ids) * 100, 2) if counted_ids else 0,
+            }
+        )
     return sessions, rows
 
 
 # ── Export ───────────────────────────────────────────────────
+
 
 def session_header_lines(class_session):
     group = [class_session.group.name] if class_session.group else []
@@ -304,8 +331,10 @@ SPECIAL_CLASS_LEGEND = "Special classes are listed but not counted in Total and 
 NOT_COUNTED_LEGEND = "Subjects that do not count towards attendance are listed but not counted in Total and %."
 
 
-MOVED_LEGEND = (f"{NOT_IN_CLASS_MARK} = held while the student was not in the class: before they joined it, "
-                "or after they moved to another class (not counted)")
+MOVED_LEGEND = (
+    f"{NOT_IN_CLASS_MARK} = held while the student was not in the class: before they joined it, "
+    "or after they moved to another class (not counted)"
+)
 GROUP_LEGEND = f"{NOT_IN_CLASS_MARK} = held for a group the student was not in, such as another lab batch (not counted)"
 
 
@@ -403,14 +432,20 @@ def render_pdf(headers, data, title, notes=(), institution=''):
     margin = 1.5 * cm
     pagesize = landscape(A4)
     usable_width = pagesize[0] - 2 * margin
-    doc = SimpleDocTemplate(buffer, pagesize=pagesize, leftMargin=margin, rightMargin=margin,
-                            topMargin=margin, bottomMargin=margin)
+    doc = SimpleDocTemplate(
+        buffer, pagesize=pagesize, leftMargin=margin, rightMargin=margin, topMargin=margin, bottomMargin=margin
+    )
 
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle('ReportTitle', parent=styles['Heading1'], fontSize=14,
-                                 textColor=colors.HexColor('#366092'), spaceAfter=8, alignment=TA_LEFT)
-    header_style = ParagraphStyle('HeaderCell', fontSize=7, textColor=colors.whitesmoke,
-                                  alignment=TA_CENTER, leading=9)
+    title_style = ParagraphStyle(
+        'ReportTitle',
+        parent=styles['Heading1'],
+        fontSize=14,
+        textColor=colors.HexColor('#366092'),
+        spaceAfter=8,
+        alignment=TA_LEFT,
+    )
+    header_style = ParagraphStyle('HeaderCell', fontSize=7, textColor=colors.whitesmoke, alignment=TA_CENTER, leading=9)
     body_style = ParagraphStyle('BodyCell', fontSize=8, alignment=TA_CENTER, leading=10)
 
     def cell(value, style):
@@ -462,8 +497,9 @@ def render_pdf(headers, data, title, notes=(), institution=''):
     note_style = ParagraphStyle('Note', parent=styles['Normal'], fontSize=7, textColor=colors.HexColor('#555555'))
     story = [Paragraph(escape(title), title_style), Spacer(1, 0.3 * cm)]
     if institution:
-        institution_style = ParagraphStyle('Institution', parent=styles['Normal'], fontSize=10,
-                                           textColor=colors.HexColor('#1E3F66'), spaceAfter=2)
+        institution_style = ParagraphStyle(
+            'Institution', parent=styles['Normal'], fontSize=10, textColor=colors.HexColor('#1E3F66'), spaceAfter=2
+        )
         story.insert(0, Paragraph(escape(institution), institution_style))
     for position, chunk in enumerate(chunks):
         if position:
@@ -481,6 +517,7 @@ def render_pdf(headers, data, title, notes=(), institution=''):
 
 
 # ── Shortage list ────────────────────────────────────────────
+
 
 def parse_threshold(value, default):
     """Attendance percentage (1-99) to compare against; falls back to the default for invalid input.
@@ -503,9 +540,7 @@ def build_shortage_report(filters, threshold):
     """
     session_query = report_sessions_query(filters, countable_only=True).filter(counted_subject_clause())
     session_ids = session_ids_select(session_query)
-    has_group_sessions = db.session.query(
-        session_query.filter(ClassSession.group_id.isnot(None)).exists()
-    ).scalar()
+    has_group_sessions = db.session.query(session_query.filter(ClassSession.group_id.isnot(None)).exists()).scalar()
 
     subject_totals = dict(
         db.session.query(ClassSession.subject_id, func.count(ClassSession.id))
@@ -513,10 +548,10 @@ def build_shortage_report(filters, threshold):
         .group_by(ClassSession.subject_id)
     )
     subjects = (
-        Subject.query.filter(Subject.id.in_(list(subject_totals)))
-        .order_by(Subject.paper_code, Subject.name)
-        .all()
-    ) if subject_totals else []
+        (Subject.query.filter(Subject.id.in_(list(subject_totals))).order_by(Subject.paper_code, Subject.name).all())
+        if subject_totals
+        else []
+    )
 
     attended = {
         (student_id, subject_id): count
@@ -530,20 +565,31 @@ def build_shortage_report(filters, threshold):
 
     members = class_roster(filters.department_id, filters.semester_id)
     semester = db.session.get(Semester, filters.semester_id)
-    session_rows = db.session.query(
-        ClassSession.id, ClassSession.subject_id, ClassSession.created_at, ClassSession.group_id,
-    ).filter(ClassSession.id.in_(session_ids)).all()
+    session_rows = (
+        db.session.query(
+            ClassSession.id,
+            ClassSession.subject_id,
+            ClassSession.created_at,
+            ClassSession.group_id,
+        )
+        .filter(ClassSession.id.in_(session_ids))
+        .all()
+    )
     session_marks = SessionMarks([m.student.id for m in members], (group_id for *_, group_id in session_rows))
     # Students for whom some sessions may not count (services/counting.py) are counted session by
     # session: anyone not in the class for the whole time (joined late, moved out, came back),
     # students with approved leave, and everyone when some sessions were for one group. The rest
     # count every session, from the totals.
-    detail_ids = {m.student.id for m in members
-                  if has_group_sessions or session_marks.has_leave(m.student.id) or m.spans != [(None, None)]}
+    detail_ids = {
+        m.student.id
+        for m in members
+        if has_group_sessions or session_marks.has_leave(m.student.id) or m.spans != [(None, None)]
+    }
     attended_sessions = defaultdict(set)
     if detail_ids:
         for student_id, session_id in db.session.query(Attendance.student_id, Attendance.session_id).filter(
-            Attendance.session_id.in_(session_ids), Attendance.student_id.in_(sorted(detail_ids)),
+            Attendance.session_id.in_(session_ids),
+            Attendance.student_id.in_(sorted(detail_ids)),
         ):
             attended_sessions[student_id].add(session_id)
 
@@ -577,41 +623,57 @@ def build_shortage_report(filters, threshold):
                 present = attended.get((student.id, subject.id), 0)
             if not total:
                 # No session of this subject was held while the student was in the class (or their group).
-                cells.append({'subject': subject, 'attended': present, 'total': 0, 'percentage': None,
-                              'short': False, 'needed': 0})
+                cells.append(
+                    {
+                        'subject': subject,
+                        'attended': present,
+                        'total': 0,
+                        'percentage': None,
+                        'short': False,
+                        'needed': 0,
+                    }
+                )
                 continue
             percentage = round(present / total * 100, 2)
             overall_attended += present
             overall_total += total
-            cells.append({
-                'subject': subject,
-                'attended': present,
-                'total': total,
-                'percentage': percentage,
-                'short': percentage < threshold,
-                'needed': classes_needed_for_target(present, total, threshold),
-            })
+            cells.append(
+                {
+                    'subject': subject,
+                    'attended': present,
+                    'total': total,
+                    'percentage': percentage,
+                    'short': percentage < threshold,
+                    'needed': classes_needed_for_target(present, total, threshold),
+                }
+            )
         if not overall_total:
             continue
         overall_percentage = round(overall_attended / overall_total * 100, 2)
         short_subjects = [cell for cell in cells if cell['short']]
-        if (student.left_at is not None and member.left_at == student.left_at
-                and judged_elsewhere(member.left_at, semester)):
+        if (
+            student.left_at is not None
+            and member.left_at == student.left_at
+            and judged_elsewhere(member.left_at, semester)
+        ):
             continue  # left the college: nobody to chase (a locked semester keeps who was in it)
         if overall_percentage < threshold or short_subjects:
-            rows.append({
-                'student': student,
-                'left_at': member.left_at,
-                'joined_late': member.joined_at if (member.is_current and member.joined_at and first_session
-                                                    and first_session < member.joined_at) else None,
-                'cells': cells,
-                'attended': overall_attended,
-                'total': overall_total,
-                'percentage': overall_percentage,
-                'short': overall_percentage < threshold,
-                'needed': classes_needed_for_target(overall_attended, overall_total, threshold),
-                'short_subjects': short_subjects,
-            })
+            rows.append(
+                {
+                    'student': student,
+                    'left_at': member.left_at,
+                    'joined_late': member.joined_at
+                    if (member.is_current and member.joined_at and first_session and first_session < member.joined_at)
+                    else None,
+                    'cells': cells,
+                    'attended': overall_attended,
+                    'total': overall_total,
+                    'percentage': overall_percentage,
+                    'short': overall_percentage < threshold,
+                    'needed': classes_needed_for_target(overall_attended, overall_total, threshold),
+                    'short_subjects': short_subjects,
+                }
+            )
 
     rows.sort(key=lambda row: (row['percentage'], row['student'].roll_no))
     return {
@@ -630,12 +692,22 @@ def build_shortage_export_rows(report):
     data = []
     for row in report['rows']:
         student = row['student']
-        line = [student.roll_no, export_name(row), student.email,
-                row['attended'], row['total'], row['percentage'], row['needed']]
+        line = [
+            student.roll_no,
+            export_name(row),
+            student.email,
+            row['attended'],
+            row['total'],
+            row['percentage'],
+            row['needed'],
+        ]
         line += [cell['percentage'] if cell['total'] else NOT_IN_CLASS_MARK for cell in row['cells']]
-        line.append(', '.join(
-            f"{normalize_paper_code(c['subject'].paper_code) or c['subject'].name} (needs {c['needed']})"
-            for c in row['short_subjects']
-        ) or 'Overall only')
+        line.append(
+            ', '.join(
+                f"{normalize_paper_code(c['subject'].paper_code) or c['subject'].name} (needs {c['needed']})"
+                for c in row['short_subjects']
+            )
+            or 'Overall only'
+        )
         data.append(line)
     return headers, data

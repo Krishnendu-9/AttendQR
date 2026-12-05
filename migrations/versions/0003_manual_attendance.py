@@ -5,6 +5,7 @@ Revises: 0002_security_hardening
 Create Date: 2026-10-13
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -20,7 +21,11 @@ def upgrade():
         batch.add_column(sa.Column('marked_by_admin_id', sa.Integer(), nullable=True))
         batch.add_column(sa.Column('note', sa.String(200), nullable=True))
         batch.create_foreign_key(
-            'fk_attendance_marked_by_admin', 'admin', ['marked_by_admin_id'], ['id'], ondelete='SET NULL',
+            'fk_attendance_marked_by_admin',
+            'admin',
+            ['marked_by_admin_id'],
+            ['id'],
+            ondelete='SET NULL',
         )
 
 

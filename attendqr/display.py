@@ -1,4 +1,5 @@
 """How things are named on screen: roles, departments, subjects, sessions, teachers and people's initials."""
+
 import re
 
 from flask import has_app_context
@@ -90,29 +91,35 @@ def build_account_profile(account):
     }
 
     if role == 'student' and account.student:
-        profile.update({
-            'display_name': account.student.name,
-            'email': account.student.email,
-            'scope_label': 'Department',
-            'scope_value': account.student.department.display_name,
-        })
+        profile.update(
+            {
+                'display_name': account.student.name,
+                'email': account.student.email,
+                'scope_label': 'Department',
+                'scope_value': account.student.department.display_name,
+            }
+        )
         profile['details'] = [
             ('Roll Number', account.student.roll_no),
             ('Semester', account.student.semester.name),
         ]
     elif role == 'teacher' and account.teacher:
-        profile.update({
-            'display_name': account.teacher.name,
-            'email': account.teacher.email,
-            'scope_label': 'Department',
-            'scope_value': account.teacher.department.display_name,
-        })
+        profile.update(
+            {
+                'display_name': account.teacher.name,
+                'email': account.teacher.email,
+                'scope_label': 'Department',
+                'scope_value': account.teacher.department.display_name,
+            }
+        )
         profile['details'] = [('Teacher Profile', account.teacher.name)]
     elif role == 'hod':
-        profile.update({
-            'scope_label': 'Department',
-            'scope_value': account.department.display_name if account.department else 'Not assigned',
-        })
+        profile.update(
+            {
+                'scope_label': 'Department',
+                'scope_value': account.department.display_name if account.department else 'Not assigned',
+            }
+        )
     return profile
 
 

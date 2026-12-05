@@ -18,6 +18,7 @@ Revises: 0026_activity_log_text
 Create Date: 2026-11-21
 
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -67,8 +68,10 @@ def _normalise_case(connection):
         # left as they are rather than merged or refused, as the unique index would otherwise do.
         same_scope = ''.join(f" AND other.{col} = {table}.{col}" for col in scope)
         # The names come from STORED_CASE above, never from input.
-        clash = (f"SELECT 1 FROM {table} other WHERE {function}(other.{column}) = {function}({table}.{column}) "  # noqa: S608
-                 f"AND other.id <> {table}.id{same_scope}")
+        clash = (
+            f"SELECT 1 FROM {table} other WHERE {function}(other.{column}) = {function}({table}.{column}) "  # noqa: S608
+            f"AND other.id <> {table}.id{same_scope}"
+        )
         update = f"UPDATE {table} SET {column} = {function}({column}) WHERE {column} <> {function}({column})"  # noqa: S608
         connection.execute(sa.text(f"{update} AND NOT EXISTS ({clash})"))
 
@@ -81,10 +84,12 @@ def _violations(connection):
             count = connection.execute(sa.text(query)).scalar()
             if count:
                 problems.append(f"{count} row(s) in {table} break {name} ({condition})")
-    duplicates = connection.execute(sa.text(
-        "SELECT COUNT(*) FROM (SELECT semester_id, LOWER(name) AS key FROM class_group "
-        "GROUP BY semester_id, LOWER(name) HAVING COUNT(*) > 1) AS clashes"
-    )).scalar()
+    duplicates = connection.execute(
+        sa.text(
+            "SELECT COUNT(*) FROM (SELECT semester_id, LOWER(name) AS key FROM class_group "
+            "GROUP BY semester_id, LOWER(name) HAVING COUNT(*) > 1) AS clashes"
+        )
+    ).scalar()
     if duplicates:
         problems.append(f"{duplicates} group name(s) are used twice in one semester (ignoring case)")
     return problems
@@ -95,7 +100,9 @@ def upgrade():
     _normalise_case(connection)
     problems = _violations(connection)
     if problems:
-        raise RuntimeError("Cannot add the data constraints until these rows are corrected: " + '; '.join(problems) + '.')
+        raise RuntimeError(
+            "Cannot add the data constraints until these rows are corrected: " + '; '.join(problems) + '.'
+        )
 
     for table, checks in CHECKS.items():
         with op.batch_alter_table(table) as batch_op:

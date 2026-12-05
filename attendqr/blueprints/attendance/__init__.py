@@ -2,6 +2,7 @@
 
 Both register on the one 'attendance' blueprint, so endpoint names stay attendance.<name>.
 """
+
 from flask import Blueprint
 
 bp = Blueprint('attendance', __name__)

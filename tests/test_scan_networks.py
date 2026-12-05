@@ -1,4 +1,5 @@
 """SCAN_ALLOWED_NETWORKS: which client addresses may open a QR scan link."""
+
 import ipaddress
 import logging
 import re
@@ -26,6 +27,7 @@ def refused(response):
 
 # ── Parsing ──────────────────────────────────────────────────
 
+
 def test_empty_setting_means_private_ranges_without_loopback():
     networks = parse_scan_networks('')
     assert ipaddress.ip_address('192.168.0.170') in networks[2]
@@ -40,19 +42,24 @@ def test_any_disables_the_check():
 
 def test_ranges_are_parsed():
     assert [str(n) for n in parse_scan_networks('203.0.113.0/24, 2001:db8::/32, 198.51.100.4')] == [
-        '203.0.113.0/24', '2001:db8::/32', '198.51.100.4/32',
+        '203.0.113.0/24',
+        '2001:db8::/32',
+        '198.51.100.4/32',
     ]
     assert len(parse_scan_networks(['10.0.0.0/8', ' 192.0.2.0/24 '])) == 2
 
 
-@pytest.mark.parametrize('raw, message', [
-    ('203.0.113.0/24, campus-wifi', "invalid entry 'campus-wifi'"),
-    ('203.0.113.300/24', "invalid entry"),
-    ('203.0.113.7/24', 'Did you mean 203.0.113.0/24?'),
-    ('0.0.0.0/0', "Write 'any'"),
-    ('::/0', "Write 'any'"),
-    ('any, 203.0.113.0/24', "mixes 'any'"),
-])
+@pytest.mark.parametrize(
+    'raw, message',
+    [
+        ('203.0.113.0/24, campus-wifi', "invalid entry 'campus-wifi'"),
+        ('203.0.113.300/24', "invalid entry"),
+        ('203.0.113.7/24', 'Did you mean 203.0.113.0/24?'),
+        ('0.0.0.0/0', "Write 'any'"),
+        ('::/0', "Write 'any'"),
+        ('any, 203.0.113.0/24', "mixes 'any'"),
+    ],
+)
 def test_malformed_settings_are_rejected(raw, message):
     with pytest.raises(ScanNetworkConfigError, match=re.escape(message)):
         parse_scan_networks(raw)
@@ -60,16 +67,19 @@ def test_malformed_settings_are_rejected(raw, message):
 
 def test_app_refuses_to_start_with_a_malformed_setting(tmp_path):
     with pytest.raises(ScanNetworkConfigError):
-        create_app({
-            'TESTING': True,
-            'SECRET_KEY': 'x' * 32,
-            'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'bad.db').as_posix()}",
-            'SCAN_ALLOWED_NETWORKS': '203.0.113.0/24,10.0.0.0/33',
-            'AUTO_MIGRATE': False,
-        })
+        create_app(
+            {
+                'TESTING': True,
+                'SECRET_KEY': 'x' * 32,
+                'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'bad.db').as_posix()}",
+                'SCAN_ALLOWED_NETWORKS': '203.0.113.0/24,10.0.0.0/33',
+                'AUTO_MIGRATE': False,
+            }
+        )
 
 
 # ── Scan route ───────────────────────────────────────────────
+
 
 def test_scan_from_outside_the_allowed_ranges_is_refused_and_grants_nothing(app, data):
     app.config['SCAN_ALLOWED_NETWORKS'] = '203.0.113.0/24'
@@ -129,13 +139,15 @@ def test_proxy_headers_without_a_trusted_proxy_are_refused(app):
 
 
 def test_trusted_proxy_uses_the_forwarded_client_address(tmp_path):
-    app = create_app({
-        'TESTING': True,
-        'SECRET_KEY': 'x' * 32,
-        'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'proxy.db').as_posix()}",
-        'TRUSTED_PROXY_COUNT': 1,
-        'SCAN_ALLOWED_NETWORKS': '203.0.113.0/24',
-    })
+    app = create_app(
+        {
+            'TESTING': True,
+            'SECRET_KEY': 'x' * 32,
+            'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'proxy.db').as_posix()}",
+            'TRUSTED_PROXY_COUNT': 1,
+            'SCAN_ALLOWED_NETWORKS': '203.0.113.0/24',
+        }
+    )
     with app.app_context():
         client = app.test_client()
         assert scan(client, 'not-a-token', '127.0.0.1', {'X-Forwarded-For': CAMPUS}).status_code == 404

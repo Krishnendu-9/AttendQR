@@ -9,6 +9,7 @@ Membership keeps its history, as class membership does (enrollment.py): leaving 
 sets left_at and never deletes the row, and joining again adds a new row. A student may
 be in several groups (a lab batch and an elective).
 """
+
 import re
 from collections import defaultdict
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ class GroupError(ValueError):
 
 # ── Who was in a group when ──────────────────────────────────
 
+
 class GroupRosters:
     """Membership spans of some groups, loaded with one query."""
 
@@ -38,7 +40,10 @@ class GroupRosters:
         if not ids:
             return
         rows = db.session.query(
-            ClassGroupMember.group_id, ClassGroupMember.student_id, ClassGroupMember.joined_at, ClassGroupMember.left_at,
+            ClassGroupMember.group_id,
+            ClassGroupMember.student_id,
+            ClassGroupMember.joined_at,
+            ClassGroupMember.left_at,
         ).filter(ClassGroupMember.group_id.in_(ids))
         for group_id, student_id, joined_at, left_at in rows:
             self._spans[(group_id, student_id)].append((joined_at, left_at))
@@ -47,17 +52,22 @@ class GroupRosters:
         """Whether the student belonged to the group at `when` (stored UTC). Always true for the whole class."""
         if group_id is None:
             return True
-        return any(joined <= when and (left is None or when < left)
-                   for joined, left in self._spans.get((group_id, student_id), ()))
+        return any(
+            joined <= when and (left is None or when < left)
+            for joined, left in self._spans.get((group_id, student_id), ())
+        )
 
 
 def is_current_member(student_id, group_id):
     if group_id is None:
         return True
-    return db.session.query(ClassGroupMember.query.filter(
-        ClassGroupMember.group_id == group_id, ClassGroupMember.student_id == student_id,
-        ClassGroupMember.left_at.is_(None),
-    ).exists()).scalar()
+    return db.session.query(
+        ClassGroupMember.query.filter(
+            ClassGroupMember.group_id == group_id,
+            ClassGroupMember.student_id == student_id,
+            ClassGroupMember.left_at.is_(None),
+        ).exists()
+    ).scalar()
 
 
 def may_attend(student, class_session):
@@ -66,12 +76,13 @@ def may_attend(student, class_session):
     group_id = class_session.group_id
     if group_id is None:
         return True
-    return (GroupRosters([group_id]).is_member(student.id, group_id, class_session.created_at)
-            or is_current_member(student.id, group_id))
+    return GroupRosters([group_id]).is_member(student.id, group_id, class_session.created_at) or is_current_member(
+        student.id, group_id
+    )
 
 
 def describe_group(class_session):
-    """"Gr-1 of MCA - Semester 1" for messages, or the class alone for whole-class sessions."""
+    """ "Gr-1 of MCA - Semester 1" for messages, or the class alone for whole-class sessions."""
     subject = class_session.subject
     class_name = f"{subject.department.display_name} - {subject.semester.name}"
     return f"{class_session.group.name} of {class_name}" if class_session.group else class_name
@@ -79,11 +90,12 @@ def describe_group(class_session):
 
 # ── Listing ──────────────────────────────────────────────────
 
+
 @dataclass
 class GroupSummary:
     group: ClassGroup
-    members: list      # current members, by roll number
-    sessions: int      # sessions held for the group
+    members: list  # current members, by roll number
+    sessions: int  # sessions held for the group
 
 
 def class_groups(semester_id):
@@ -102,11 +114,15 @@ def current_members(group_id):
 
 def summaries(semester_id):
     groups = class_groups(semester_id)
-    counts = dict(
-        db.session.query(ClassSession.group_id, func.count(ClassSession.id))
-        .filter(ClassSession.group_id.in_([g.id for g in groups]))
-        .group_by(ClassSession.group_id)
-    ) if groups else {}
+    counts = (
+        dict(
+            db.session.query(ClassSession.group_id, func.count(ClassSession.id))
+            .filter(ClassSession.group_id.in_([g.id for g in groups]))
+            .group_by(ClassSession.group_id)
+        )
+        if groups
+        else {}
+    )
     return [GroupSummary(g, current_members(g.id), counts.get(g.id, 0)) for g in groups]
 
 
@@ -121,6 +137,7 @@ def student_groups(student):
 
 
 # ── Changing groups ──────────────────────────────────────────
+
 
 def clean_name(semester, name, exclude_id=None):
     """The normalised group name, or GroupError if it is empty, too long or taken in the class."""
@@ -149,8 +166,10 @@ def delete_block(group):
     """Why the group cannot be deleted, or None."""
     held = ClassSession.query.filter_by(group_id=group.id).count()
     if held:
-        return (f"{group.name} has {held} session(s), which would lose who they counted for. "
-                "Rename it instead, or remove its members.")
+        return (
+            f"{group.name} has {held} session(s), which would lose who they counted for. "
+            "Rename it instead, or remove its members."
+        )
     in_routine = TimetableEntry.query.filter_by(group_id=group.id).count()
     if in_routine:
         return f"{group.name} has {in_routine} class(es) in a routine. Remove them from the routine first."
@@ -169,7 +188,9 @@ def set_members(group, student_ids, now=None):
     Ids that are not current students of the class are ignored.
     """
     now = now or utc_now()
-    allowed = {s.id: s for s in Student.query.filter_by(department_id=group.department_id, semester_id=group.semester_id)}
+    allowed = {
+        s.id: s for s in Student.query.filter_by(department_id=group.department_id, semester_id=group.semester_id)
+    }
     wanted = {student_id for student_id in student_ids if student_id in allowed}
     open_rows = {row.student_id: row for row in ClassGroupMember.query.filter_by(group_id=group.id, left_at=None)}
     added = [allowed[student_id] for student_id in sorted(wanted - set(open_rows))]
@@ -191,7 +212,8 @@ def add_members(group, students, now=None):
 def end_memberships_in_class(student_id, department_id, semester_id, when=None):
     """End the student's open memberships in a class's groups (they moved to another class)."""
     group_ids = db.session.query(ClassGroup.id).filter(
-        ClassGroup.department_id == department_id, ClassGroup.semester_id == semester_id,
+        ClassGroup.department_id == department_id,
+        ClassGroup.semester_id == semester_id,
     )
     ClassGroupMember.query.filter(
         ClassGroupMember.student_id == student_id,

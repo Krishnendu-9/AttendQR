@@ -7,6 +7,7 @@ unless the HOD or Principal records what happened. Every change needs a reason a
 activity log; a locked semester's routine cannot change; a class that was already held cannot
 be cancelled or moved, and a class cannot be moved to a time that has passed or onto a holiday.
 """
+
 from datetime import datetime, timedelta
 
 from flask_login import current_user
@@ -56,8 +57,13 @@ def allowed_kinds(occurrence):
         return [RoutineChange.CANCEL, RoutineChange.MOVE, RoutineChange.SUBSTITUTE]
     teacher_id = current_teacher_id()
     # Only until the class ends: cancelling a missed class afterwards would hide it from planned vs held.
-    if (user_role() == 'teacher' and teacher_id and get_setting('teachers_change_own_classes')
-            and occurrence.status in (UPCOMING, NOW) and any(t.id == teacher_id for t in occurrence.teachers)):
+    if (
+        user_role() == 'teacher'
+        and teacher_id
+        and get_setting('teachers_change_own_classes')
+        and occurrence.status in (UPCOMING, NOW)
+        and any(t.id == teacher_id for t in occurrence.teachers)
+    ):
         return [RoutineChange.CANCEL, RoutineChange.MOVE]
     return []
 
@@ -66,8 +72,9 @@ def was_held(change):
     """Whether a session already holds the changed class (then the change stays, as history)."""
     if change.kind == RoutineChange.EXTRA:
         return change.session_id is not None
-    return db.session.query(ClassSession.query.filter_by(
-        timetable_entry_id=change.timetable_entry_id, occurrence_date=change.date).exists()).scalar()
+    return db.session.query(
+        ClassSession.query.filter_by(timetable_entry_id=change.timetable_entry_id, occurrence_date=change.date).exists()
+    ).scalar()
 
 
 def can_undo(change):
@@ -109,8 +116,10 @@ def date_clashes(day, start, end, teachers, room, semester, group, exclude_key=N
     for other in occurrences(day, day, include_cancelled=False):
         if other.key == exclude_key or not (start < other.end_time and other.start_time < end):
             continue
-        where = (f"{clock(other.start_time)}-{clock(other.end_time)} {entry_label(other.subject, other.title, other.group)}"
-                 f" ({other.semester.department.display_name} {other.semester.name})")
+        where = (
+            f"{clock(other.start_time)}-{clock(other.end_time)} {entry_label(other.subject, other.title, other.group)}"
+            f" ({other.semester.department.display_name} {other.semester.name})"
+        )
         busy = [t.name for t in other.teachers if t.id in teacher_ids]
         if busy:
             problems.append(f"{', '.join(busy)} already has {where}.")
@@ -124,14 +133,24 @@ def date_clashes(day, start, end, teachers, room, semester, group, exclude_key=N
 def change_occurrence(occurrence, kind, form, user):
     """Make a change to one occurrence. Returns the RoutineChange (added, not committed). Raises RoutineError."""
     if kind not in allowed_kinds(occurrence):
-        raise RoutineError("This class cannot be changed that way (it may have been held, changed already, or "
-                           "be outside what you may change).")
+        raise RoutineError(
+            "This class cannot be changed that way (it may have been held, changed already, or "
+            "be outside what you may change)."
+        )
     reason = _reason(form)
     entry = occurrence.entry
-    change = RoutineChange(kind=kind, timetable_entry_id=entry.id, date=occurrence.original_day, reason=reason,
-                           department_id=occurrence.semester.department_id, semester_id=occurrence.semester.id,
-                           subject_id=entry.subject_id, title=entry.title, group_id=entry.group_id,
-                           created_by_user_id=user.id)
+    change = RoutineChange(
+        kind=kind,
+        timetable_entry_id=entry.id,
+        date=occurrence.original_day,
+        reason=reason,
+        department_id=occurrence.semester.department_id,
+        semester_id=occurrence.semester.id,
+        subject_id=entry.subject_id,
+        title=entry.title,
+        group_id=entry.group_id,
+        created_by_user_id=user.id,
+    )
     if kind == RoutineChange.MOVE:
         new_day = parse_day(form.get('new_date')) or occurrence.original_day
         start, end = parse_clock(form.get('new_start_time')), parse_clock(form.get('new_end_time'))
@@ -145,8 +164,16 @@ def change_occurrence(occurrence, kind, form, user):
             raise RoutineError(f"{new_day:%d %b %Y} is a holiday ({holiday.title}). Choose another date.")
         change.new_date, change.new_start_time, change.new_end_time = new_day, start, end
         change.room = _room(form)
-        problems = date_clashes(new_day, start, end, occurrence.teachers, change.room or occurrence.room,
-                                occurrence.semester, occurrence.group, exclude_key=occurrence.key)
+        problems = date_clashes(
+            new_day,
+            start,
+            end,
+            occurrence.teachers,
+            change.room or occurrence.room,
+            occurrence.semester,
+            occurrence.group,
+            exclude_key=occurrence.key,
+        )
         if problems:
             raise RoutineError(' '.join(problems))
     elif kind == RoutineChange.SUBSTITUTE:
@@ -157,8 +184,16 @@ def change_occurrence(occurrence, kind, form, user):
             raise RoutineError(f"{substitute.name} already teaches this class.")
         change.substitute_teacher_id = substitute.id
         change.room = _room(form)
-        problems = date_clashes(occurrence.day, occurrence.start_time, occurrence.end_time, [substitute], None,
-                                occurrence.semester, occurrence.group, exclude_key=occurrence.key)
+        problems = date_clashes(
+            occurrence.day,
+            occurrence.start_time,
+            occurrence.end_time,
+            [substitute],
+            None,
+            occurrence.semester,
+            occurrence.group,
+            exclude_key=occurrence.key,
+        )
         problems = [p for p in problems if substitute.name in p]
         if problems:
             raise RoutineError(' '.join(problems))
@@ -190,16 +225,28 @@ def add_extra_class(semester, form, user):
     teacher = db.session.get(Teacher, form.get('teacher_id', type=int) or 0)
     if teacher is not None and teacher.department_id != semester.department_id:
         raise RoutineError("Choose a teacher of this department.")
-    teachers = [teacher] if teacher else ([t for t in [subject.teacher, *list(subject.co_teachers)] if t] if subject else [])
+    teachers = (
+        [teacher] if teacher else ([t for t in [subject.teacher, *list(subject.co_teachers)] if t] if subject else [])
+    )
     room = _room(form)
     problems = date_clashes(day, start, end, teachers, room, semester, group)
     if problems:
         raise RoutineError(' '.join(problems))
-    change = RoutineChange(kind=RoutineChange.EXTRA, date=day, new_start_time=start, new_end_time=end,
-                           substitute_teacher_id=teacher.id if teacher else None, department_id=semester.department_id,
-                           semester_id=semester.id, subject_id=subject.id if subject else None,
-                           title=None if subject else title, group_id=group.id if group else None, room=room,
-                           reason=reason, created_by_user_id=user.id)
+    change = RoutineChange(
+        kind=RoutineChange.EXTRA,
+        date=day,
+        new_start_time=start,
+        new_end_time=end,
+        substitute_teacher_id=teacher.id if teacher else None,
+        department_id=semester.department_id,
+        semester_id=semester.id,
+        subject_id=subject.id if subject else None,
+        title=None if subject else title,
+        group_id=group.id if group else None,
+        room=room,
+        reason=reason,
+        created_by_user_id=user.id,
+    )
     db.session.add(change)
     return change
 
@@ -208,11 +255,14 @@ def describe_change(change, occurrence_label):
     if change.kind == RoutineChange.CANCEL:
         return f"Cancelled {occurrence_label} on {change.date:%d %b %Y}. Reason: {change.reason}"
     if change.kind == RoutineChange.MOVE:
-        return (f"Moved {occurrence_label} of {change.date:%d %b %Y} to {change.new_date:%d %b %Y} "
-                f"{clock(change.new_start_time)}-{clock(change.new_end_time)}. Reason: {change.reason}")
+        return (
+            f"Moved {occurrence_label} of {change.date:%d %b %Y} to {change.new_date:%d %b %Y} "
+            f"{clock(change.new_start_time)}-{clock(change.new_end_time)}. Reason: {change.reason}"
+        )
     if change.kind == RoutineChange.SUBSTITUTE:
         name = change.substitute.name if change.substitute else 'a substitute'
         return f"{name} takes {occurrence_label} on {change.date:%d %b %Y}. Reason: {change.reason}"
-    return (f"Added an extra class {occurrence_label} on {change.date:%d %b %Y} "
-            f"{clock(change.new_start_time)}-{clock(change.new_end_time)}. Reason: {change.reason}")
-
+    return (
+        f"Added an extra class {occurrence_label} on {change.date:%d %b %Y} "
+        f"{clock(change.new_start_time)}-{clock(change.new_end_time)}. Reason: {change.reason}"
+    )

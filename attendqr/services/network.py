@@ -5,6 +5,7 @@ The setting is a comma-separated list of IP ranges in CIDR form, or the word
 matches a LAN deployment and fails closed on a public one. Anything malformed
 stops the app from starting rather than being skipped.
 """
+
 import ipaddress
 
 from flask import current_app, request

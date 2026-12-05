@@ -1,4 +1,5 @@
 """Role-based access control: roles, department scope, scoped queries and account rules."""
+
 from functools import wraps
 
 from flask import abort, g
@@ -45,11 +46,14 @@ def role_required(*roles):
             if user_role() not in roles:
                 abort(403)
             return fn(*args, **kwargs)
+
         return wrapper
+
     return decorator
 
 
 # ── Scope ────────────────────────────────────────────────────
+
 
 def current_department_id():
     if not current_user.is_authenticated:
@@ -125,9 +129,11 @@ def taught_subject_clause(subject_id_column):
 def taught_subject_ids():
     """For teachers: the ids of the subjects they teach (main or co-teacher), once per request."""
     if 'taught_subject_ids' not in g:
-        g.taught_subject_ids = {
-            subject_id for (subject_id,) in db.session.query(Subject.id).filter(taught_subject_clause(Subject.id))
-        } if current_teacher_id() else set()
+        g.taught_subject_ids = (
+            {subject_id for (subject_id,) in db.session.query(Subject.id).filter(taught_subject_clause(Subject.id))}
+            if current_teacher_id()
+            else set()
+        )
     return g.taught_subject_ids
 
 
@@ -144,10 +150,16 @@ def taught_classes():
     """
     if 'taught_classes' not in g:
         ids = taught_subject_ids()
-        g.taught_classes = {
-            (department_id, semester_id) for department_id, semester_id in
-            db.session.query(Subject.department_id, Subject.semester_id).filter(Subject.id.in_(ids)).distinct()
-        } if ids else set()
+        g.taught_classes = (
+            {
+                (department_id, semester_id)
+                for department_id, semester_id in db.session.query(Subject.department_id, Subject.semester_id)
+                .filter(Subject.id.in_(ids))
+                .distinct()
+            }
+            if ids
+            else set()
+        )
     return g.taught_classes
 
 
@@ -185,9 +197,8 @@ def can_access_session(class_session):
     if not class_session or not class_session.subject:
         return False
     if user_role() == 'teacher':
-        return (
-            can_access_department(class_session.subject.department_id)
-            and (is_own_teacher(class_session.teacher_id) or class_session.subject_id in taught_subject_ids())
+        return can_access_department(class_session.subject.department_id) and (
+            is_own_teacher(class_session.teacher_id) or class_session.subject_id in taught_subject_ids()
         )
     return user_role() in ('principal', 'hod') and can_access_subject(class_session.subject)
 
@@ -285,6 +296,7 @@ def own_security_activity_logs_query():
 
 # ── Account management rules ─────────────────────────────────
 
+
 def has_active_hod(department_id, exclude_user_id=None):
     query = User.query.filter_by(role='hod', department_id=department_id, is_active=True)
     if exclude_user_id:
@@ -326,5 +338,9 @@ def can_reset_staff_account(account):
 
 # Actions shown to users in their own "Recent Security Activity".
 OWN_SECURITY_ACTIONS = (
-    'password_changed', 'account_password_reset', 'account_status_changed', 'login_failed', 'login_locked',
+    'password_changed',
+    'account_password_reset',
+    'account_status_changed',
+    'login_failed',
+    'login_locked',
 )

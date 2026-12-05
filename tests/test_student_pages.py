@@ -1,4 +1,5 @@
 """The full-page student view, add and edit screens (GET pages over the existing POST routes)."""
+
 from attendqr.extensions import db
 from attendqr.models import ActivityLog, Student
 from conftest import add_session, post
@@ -13,8 +14,13 @@ def test_view_page_shows_profile_and_attendance(data, client_for):
 
 
 def test_view_page_is_scoped_like_the_list(data, client_for):
-    outsider = Student(name='Outsider', roll_no='X1', email='x1@example.com',
-                       department_id=data.other_id, semester_id=data.other_sem_id)
+    outsider = Student(
+        name='Outsider',
+        roll_no='X1',
+        email='x1@example.com',
+        department_id=data.other_id,
+        semester_id=data.other_sem_id,
+    )
     db.session.add(outsider)
     db.session.commit()
 
@@ -44,10 +50,17 @@ def test_edit_page_is_prefilled_and_posts_to_the_existing_route(data, client_for
 
 def test_failed_save_keeps_the_input(data, client_for):
     client = client_for(data.principal)
-    response = post(client, '/students', {
-        'name': 'New Person', 'roll_no': 'MCA001', 'email': 'new@example.com',
-        'department_id': data.mca_id, 'semester_id': data.sem1_id,
-    })
+    response = post(
+        client,
+        '/students',
+        {
+            'name': 'New Person',
+            'roll_no': 'MCA001',
+            'email': 'new@example.com',
+            'department_id': data.mca_id,
+            'semester_id': data.sem1_id,
+        },
+    )
     assert response.status_code == 400
     html = response.get_data(as_text=True)
     assert 'value="New Person"' in html and 'value="new@example.com"' in html
@@ -62,17 +75,31 @@ def test_actions_return_to_the_student_page_or_the_list(data, client_for):
     assert response.headers['Location'] == page
     response = post(client, f'/students/{data.student_id}/reset-device', {'return_to': '/students?q=rahul&page=2'})
     assert response.headers['Location'] == '/students?q=rahul&page=2'
-    for unsafe in ('/accounts', '//evil.example/students', f'/students/{data.student_id}/edit', 'https://evil.example/'):
+    for unsafe in (
+        '/accounts',
+        '//evil.example/students',
+        f'/students/{data.student_id}/edit',
+        'https://evil.example/',
+    ):
         response = post(client, f'/students/{data.student_id}/reset-device', {'return_to': unsafe})
         assert response.headers['Location'] == '/students', unsafe
 
 
 def test_edit_and_delete_confirm_with_the_name(data, client_for):
     client = client_for(data.principal)
-    response = post(client, f'/students/{data.student_id}/edit', {
-        'name': 'Rahul Kumar Das', 'roll_no': 'MCA001', 'email': 'rahul@example.com',
-        'department_id': data.mca_id, 'semester_id': data.sem1_id, 'return_to': f'/students/{data.student_id}',
-    }, follow_redirects=True)
+    response = post(
+        client,
+        f'/students/{data.student_id}/edit',
+        {
+            'name': 'Rahul Kumar Das',
+            'roll_no': 'MCA001',
+            'email': 'rahul@example.com',
+            'department_id': data.mca_id,
+            'semester_id': data.sem1_id,
+            'return_to': f'/students/{data.student_id}',
+        },
+        follow_redirects=True,
+    )
     assert 'Updated Rahul Kumar Das.' in response.get_data(as_text=True)
     response = post(client, f'/students/{data.student2_id}/delete', follow_redirects=True)
     assert 'Deleted Priya Sen.' in response.get_data(as_text=True)
@@ -120,10 +147,18 @@ def test_changing_a_students_email_moves_their_login_and_says_so(app, data, clie
         login(app.test_client(), data.student, 'wrong-pass1', expect_success=False)
     assert LoginThrottle.query.filter_by(username=data.student).count()
 
-    response = post(client_for(data.principal), f'/students/{data.student_id}/edit', {
-        'name': 'Rahul Das', 'roll_no': 'MCA001', 'email': 'rahul.das@example.com',
-        'department_id': data.mca_id, 'semester_id': data.sem1_id,
-    }, follow_redirects=True)
+    response = post(
+        client_for(data.principal),
+        f'/students/{data.student_id}/edit',
+        {
+            'name': 'Rahul Das',
+            'roll_no': 'MCA001',
+            'email': 'rahul.das@example.com',
+            'department_id': data.mca_id,
+            'semester_id': data.sem1_id,
+        },
+        follow_redirects=True,
+    )
     assert 'They now sign in with rahul.das@example.com' in response.get_data(as_text=True)
     db.session.expire_all()
     assert User.query.filter_by(student_id=data.student_id).one().username == 'rahul.das@example.com'

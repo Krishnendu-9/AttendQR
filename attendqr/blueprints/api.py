@@ -19,6 +19,7 @@ from ..utils import format_12h, sort_semesters
 
 bp = Blueprint('api', __name__, url_prefix='/api')
 
+
 def _subject_json(subject, include_semester=False):
     data = {
         'id': subject.id,
@@ -86,8 +87,9 @@ def groups(semester_id):
     semester = db.get_or_404(Semester, semester_id)
     if not can_access_department(semester.department_id):
         abort(403)
-    return jsonify([{'id': s.group.id, 'name': s.group.name, 'members': len(s.members)}
-                    for s in group_summaries(semester_id)])
+    return jsonify(
+        [{'id': s.group.id, 'name': s.group.name, 'members': len(s.members)} for s in group_summaries(semester_id)]
+    )
 
 
 @bp.route('/departments/<int:department_id>/teachers')
@@ -114,14 +116,16 @@ def session_qr(id):
         return jsonify({'success': False, 'ended': True, 'message': 'This session is no longer active.'}), 410
 
     scan_url = build_scan_url(make_qr_token(class_session.id))
-    return jsonify({
-        'success': True,
-        'scan_url': scan_url,
-        'image': qr_data_uri(scan_url),
-        'refresh_seconds': current_app.config['QR_REFRESH_SECONDS'],
-        # Lets the session view notice new attendance without polling another endpoint.
-        'present': Attendance.query.filter_by(session_id=class_session.id).count(),
-    })
+    return jsonify(
+        {
+            'success': True,
+            'scan_url': scan_url,
+            'image': qr_data_uri(scan_url),
+            'refresh_seconds': current_app.config['QR_REFRESH_SECONDS'],
+            # Lets the session view notice new attendance without polling another endpoint.
+            'present': Attendance.query.filter_by(session_id=class_session.id).count(),
+        }
+    )
 
 
 @bp.route('/sessions/<int:session_id>/attendance')
@@ -137,25 +141,30 @@ def session_attendance(session_id):
         .order_by(Attendance.timestamp)
         .all()
     )
-    return jsonify({
-        'session': {
-            'id': class_session.id,
-            'subject': session_display_name(class_session),
-            'department': class_session.subject.department.display_name,
-            'semester': class_session.subject.semester.name,
-            'teacher': class_session.teacher.name if class_session.teacher else 'N/A',
-            'created_at': format_12h(class_session.created_at),
-            'expires_at': format_12h(class_session.expires_at),
-        },
-        'attendances': [{
-            'id': a.id,
-            'student_name': a.student.name,
-            'student_roll': a.student.roll_no,
-            'student_email': a.student.email,
-            'timestamp': format_12h(a.timestamp),
-            'source': a.source,
-            'note': a.note or '',
-            'marked_by': a.marked_by.username if a.marked_by else '',
-        } for a in attendances],
-        'total': len(attendances),
-    })
+    return jsonify(
+        {
+            'session': {
+                'id': class_session.id,
+                'subject': session_display_name(class_session),
+                'department': class_session.subject.department.display_name,
+                'semester': class_session.subject.semester.name,
+                'teacher': class_session.teacher.name if class_session.teacher else 'N/A',
+                'created_at': format_12h(class_session.created_at),
+                'expires_at': format_12h(class_session.expires_at),
+            },
+            'attendances': [
+                {
+                    'id': a.id,
+                    'student_name': a.student.name,
+                    'student_roll': a.student.roll_no,
+                    'student_email': a.student.email,
+                    'timestamp': format_12h(a.timestamp),
+                    'source': a.source,
+                    'note': a.note or '',
+                    'marked_by': a.marked_by.username if a.marked_by else '',
+                }
+                for a in attendances
+            ],
+            'total': len(attendances),
+        }
+    )

@@ -1,4 +1,5 @@
 """AttendQR: QR-based attendance management."""
+
 import mimetypes
 import os
 import re
@@ -38,10 +39,21 @@ TWO_STEP_SETUP_ALLOWED = {'auth.two_step_setup', 'auth.account', 'auth.logout', 
 
 # An entry of ALLOWED_STAFF_DOMAINS, after config.py adds the leading "@".
 STAFF_DOMAIN_PATTERN = re.compile(r'^@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$')
-PUBLIC_EMAIL_DOMAINS = frozenset({
-    '@gmail.com', '@googlemail.com', '@outlook.com', '@hotmail.com', '@live.com',
-    '@yahoo.com', '@yahoo.co.in', '@icloud.com', '@rediffmail.com', '@proton.me', '@protonmail.com',
-})
+PUBLIC_EMAIL_DOMAINS = frozenset(
+    {
+        '@gmail.com',
+        '@googlemail.com',
+        '@outlook.com',
+        '@hotmail.com',
+        '@live.com',
+        '@yahoo.com',
+        '@yahoo.co.in',
+        '@icloud.com',
+        '@rediffmail.com',
+        '@proton.me',
+        '@protonmail.com',
+    }
+)
 
 # Windows' registry often lacks these, so the vendored fonts would be served as octet-stream.
 mimetypes.add_type('font/woff2', '.woff2')
@@ -75,11 +87,13 @@ def create_app(overrides=None):
     login_manager.login_message = None  # pyright: ignore[reportAttributeAccessIssue]
 
     from .blueprints import ALL_BLUEPRINTS
+
     for blueprint in ALL_BLUEPRINTS:
         app.register_blueprint(blueprint)
 
     from . import observability
     from .services import audit, locks
+
     observability.init_app(app)
     audit.init_app(app)
     locks.init_app(app)
@@ -91,6 +105,7 @@ def create_app(overrides=None):
 
     if app.config['AUTO_MIGRATE']:
         from .schema import prepare_database
+
         with app.app_context():
             prepare_database()
 
@@ -123,8 +138,10 @@ def _check_settings(app):
     except (ZoneInfoNotFoundError, ValueError):
         problems.append(f"TIMEZONE {cfg['TIMEZONE']!r} is not a known time zone; use a name such as Asia/Kolkata.")
     if not 0 < cfg['CONDONATION_PERCENT'] <= cfg['ELIGIBILITY_PERCENT'] <= 100:
-        problems.append(f"Need 0 < CONDONATION_PERCENT ({cfg['CONDONATION_PERCENT']}) <= ELIGIBILITY_PERCENT "
-                        f"({cfg['ELIGIBILITY_PERCENT']}) <= 100.")
+        problems.append(
+            f"Need 0 < CONDONATION_PERCENT ({cfg['CONDONATION_PERCENT']}) <= ELIGIBILITY_PERCENT "
+            f"({cfg['ELIGIBILITY_PERCENT']}) <= 100."
+        )
     idle = cfg['SESSION_IDLE_MINUTES']
     if idle and idle < 5:
         problems.append(f"SESSION_IDLE_MINUTES must be 0 (never sign out) or at least 5 (got {idle}).")
@@ -146,7 +163,8 @@ def _check_settings(app):
     if public:
         app.logger.warning(
             "ALLOWED_STAFF_DOMAINS includes public email domains (%s): anyone can get such an address. "
-            "Remove them outside testing.", ', '.join(public),
+            "Remove them outside testing.",
+            ', '.join(public),
         )
 
 
@@ -221,16 +239,24 @@ def _register_request_hooks(app):
 
 # (title, message, icon) shown for each error status.
 ERROR_PAGES = {
-    400: ('Request Not Accepted', 'The request could not be processed. Go back, refresh the page, and try again.',
-          'circle-alert'),
+    400: (
+        'Request Not Accepted',
+        'The request could not be processed. Go back, refresh the page, and try again.',
+        'circle-alert',
+    ),
     403: ('Access Denied', 'Your account does not have access to this page or action.', 'lock'),
     404: ('Page Not Found', 'This page or record does not exist. It may have been deleted.', 'search-x'),
-    405: ('Not Allowed', 'This page cannot be used that way. Go back and use the buttons on the page.',
-          'circle-x'),
-    413: ('File Too Large', 'The upload is larger than the {limit} MB limit. Split the file and try again.',
-          'file-text'),
-    500: ('Something Went Wrong', 'An unexpected error occurred and has been logged. Please try again.',
-          'triangle-alert'),
+    405: ('Not Allowed', 'This page cannot be used that way. Go back and use the buttons on the page.', 'circle-x'),
+    413: (
+        'File Too Large',
+        'The upload is larger than the {limit} MB limit. Split the file and try again.',
+        'file-text',
+    ),
+    500: (
+        'Something Went Wrong',
+        'An unexpected error occurred and has been logged. Please try again.',
+        'triangle-alert',
+    ),
 }
 
 

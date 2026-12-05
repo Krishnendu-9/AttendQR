@@ -3,6 +3,7 @@
 Also checks that the three places that count attendance (the student dashboard, the report
 matrix and the shortage list) give the same numbers, since they share one rule (services/counting.py).
 """
+
 import csv
 import io
 from datetime import timedelta
@@ -39,8 +40,13 @@ def report_filters(data):
 
 
 def late_joiner(data, days_ago):
-    student = make_student('Neha Roy', 'MCA003', 'neha@example.com', db.session.get(Department, data.mca_id),
-                           db.session.get(Semester, data.sem1_id))
+    student = make_student(
+        'Neha Roy',
+        'MCA003',
+        'neha@example.com',
+        db.session.get(Department, data.mca_id),
+        db.session.get(Semester, data.sem1_id),
+    )
     student.class_joined_at = utc_now() - timedelta(days=days_ago)
     db.session.commit()
     return student
@@ -69,8 +75,15 @@ def test_a_class_attended_before_joining_still_counts(app, data):
     """Staff may mark a late joiner present for a class they attended before their account existed."""
     before = add_session(data, days_ago=3)
     student = late_joiner(data, days_ago=2)
-    db.session.add(Attendance(student_id=student.id, session_id=before.id, timestamp=before.created_at,
-                              source=Attendance.SOURCE_MANUAL, note='Admitted that morning'))
+    db.session.add(
+        Attendance(
+            student_id=student.id,
+            session_id=before.id,
+            timestamp=before.created_at,
+            source=Attendance.SOURCE_MANUAL,
+            note='Admitted that morning',
+        )
+    )
     db.session.commit()
 
     with app.test_request_context():
@@ -89,8 +102,11 @@ def test_late_joiner_can_be_marked_for_an_earlier_session(data, client_for):
 
 def test_adding_and_importing_students_records_when_they_joined(data, client_for):
     client = client_for(data.hod)
-    post(client, '/students', {'name': 'New One', 'roll_no': 'MCA050', 'email': 'new1@example.com',
-                               'semester_id': data.sem1_id})
+    post(
+        client,
+        '/students',
+        {'name': 'New One', 'roll_no': 'MCA050', 'email': 'new1@example.com', 'semester_id': data.sem1_id},
+    )
     added = Student.query.filter_by(email='new1@example.com').one()
     assert added.class_joined_at is not None and utc_now() - added.class_joined_at < timedelta(minutes=1)
 
@@ -102,8 +118,12 @@ def test_adding_and_importing_students_records_when_they_joined(data, client_for
     writer = csv.DictWriter(out, fieldnames=headers)
     writer.writeheader()
     writer.writerow(row)
-    post(client, '/students/import', {'student_file': (io.BytesIO(out.getvalue().encode()), 'students.csv')},
-         content_type='multipart/form-data')
+    post(
+        client,
+        '/students/import',
+        {'student_file': (io.BytesIO(out.getvalue().encode()), 'students.csv')},
+        content_type='multipart/form-data',
+    )
     imported = Student.query.filter_by(email='new2@example.com').one()
     assert imported.class_joined_at is not None
 
@@ -131,8 +151,15 @@ def test_a_student_who_comes_back_counts_for_both_stays(app, data):
     """Left the class and came back: sessions in either stay count, the ones in between do not."""
     student = db.session.get(Student, data.student_id)
     now = utc_now()
-    db.session.add(StudentClassHistory(student_id=student.id, department_id=data.mca_id, semester_id=data.sem1_id,
-                                       joined_at=None, left_at=now - timedelta(days=4)))
+    db.session.add(
+        StudentClassHistory(
+            student_id=student.id,
+            department_id=data.mca_id,
+            semester_id=data.sem1_id,
+            joined_at=None,
+            left_at=now - timedelta(days=4),
+        )
+    )
     student.class_joined_at = now - timedelta(days=2)
     db.session.commit()
     first = add_session(data, present=[student.id], days_ago=5)
@@ -171,18 +198,34 @@ def test_dashboard_matrix_and_shortage_agree(app, data):
     add_session(data, subject_id=data.subject2_id, present=[data.student_id], days_ago=2)
     add_session(data, subject_id=data.subject2_id, present=[late.id, data.student2_id], days_ago=1)
     early = add_session(data, days_ago=6.5)
-    db.session.add(Attendance(student_id=late.id, session_id=early.id, timestamp=early.created_at,
-                              source=Attendance.SOURCE_MANUAL, note='Before the account existed'))
+    db.session.add(
+        Attendance(
+            student_id=late.id,
+            session_id=early.id,
+            timestamp=early.created_at,
+            source=Attendance.SOURCE_MANUAL,
+            note='Before the account existed',
+        )
+    )
     leave_day = to_local(now - timedelta(days=2)).date()
-    db.session.add(LeaveRequest(student_id=data.student2_id, start_date=leave_day, end_date=leave_day, kind='medical',
-                                reason='Fever', status=LeaveRequest.APPROVED))
+    db.session.add(
+        LeaveRequest(
+            student_id=data.student2_id,
+            start_date=leave_day,
+            end_date=leave_day,
+            kind='medical',
+            reason='Fever',
+            status=LeaveRequest.APPROVED,
+        )
+    )
     db.session.commit()
 
     with app.test_request_context():
         _, matrix_rows = build_attendance_matrix(report_filters(data))
         shortage = {row['student'].id: row for row in build_shortage_report(report_filters(data), 99)['rows']}
-        summaries = {s.id: build_student_attendance_summary(s)
-                     for s in Student.query.filter_by(semester_id=data.sem1_id)}
+        summaries = {
+            s.id: build_student_attendance_summary(s) for s in Student.query.filter_by(semester_id=data.sem1_id)
+        }
 
     matrix = {row['student'].id: row for row in matrix_rows}
     assert matrix[data.student2_id]['attendance'][lab.id] == NOT_IN_GROUP

@@ -1,4 +1,5 @@
 """Staff correcting attendance by hand."""
+
 import io
 
 import openpyxl
@@ -134,7 +135,11 @@ def test_manual_entries_are_labelled_in_reports(data, client_for):
 def test_manual_mark_makes_a_void_session_count(data, client_for):
     class_session = add_session(data, active=False)  # deactivated before anyone scanned: void
     student = db.session.get(Student, data.student_id)
-    dbms = lambda: next(r for r in build_student_attendance_summary(student)['rows'] if r['subject'].id == data.subject_id)  # noqa: E731
+
+    def dbms():
+        rows = build_student_attendance_summary(student)['rows']
+        return next(r for r in rows if r['subject'].id == data.subject_id)
+
     assert dbms()['total'] == 0
 
     mark(client_for(data.teacher), class_session, data.student_id)

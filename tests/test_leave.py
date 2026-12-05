@@ -1,4 +1,5 @@
 """Leave requests: students apply, the HOD or Principal decides, and approved leave is not counted."""
+
 import html
 import io
 from datetime import timedelta
@@ -21,13 +22,18 @@ def today():
 
 
 def request_leave(client, start, end=None, kind='medical', reason='Fever'):
-    return post(client, '/leave', {'kind': kind, 'start_date': start.isoformat(),
-                                   'end_date': (end or start).isoformat(), 'reason': reason}, follow_redirects=True)
+    return post(
+        client,
+        '/leave',
+        {'kind': kind, 'start_date': start.isoformat(), 'end_date': (end or start).isoformat(), 'reason': reason},
+        follow_redirects=True,
+    )
 
 
 def approved_leave(student_id, start, end=None, status=LeaveRequest.APPROVED):
-    leave = LeaveRequest(student_id=student_id, start_date=start, end_date=end or start, kind='medical',
-                         reason='Fever', status=status)
+    leave = LeaveRequest(
+        student_id=student_id, start_date=start, end_date=end or start, kind='medical', reason='Fever', status=status
+    )
     db.session.add(leave)
     db.session.commit()
     return leave
@@ -39,6 +45,7 @@ def session_day(class_session):
 
 
 # ── Students ─────────────────────────────────────────────────
+
 
 def test_student_requests_leave_and_it_is_logged(data, client_for):
     response = request_leave(client_for(data.student), today(), today() + timedelta(days=1))
@@ -80,7 +87,9 @@ def test_student_can_withdraw_only_their_own_pending_request(data, client_for):
     client = client_for(data.student)
 
     assert post(client, f'/leave/{theirs.id}/withdraw').status_code == 404
-    assert 'Only a request that has not been decided' in page(post(client, f'/leave/{decided.id}/withdraw', follow_redirects=True))
+    assert 'Only a request that has not been decided' in page(
+        post(client, f'/leave/{decided.id}/withdraw', follow_redirects=True)
+    )
     post(client, f'/leave/{mine.id}/withdraw')
 
     db.session.expire_all()
@@ -88,6 +97,7 @@ def test_student_can_withdraw_only_their_own_pending_request(data, client_for):
 
 
 # ── Decisions ────────────────────────────────────────────────
+
 
 def test_hod_approves_a_request_in_their_department(data, client_for):
     leave = approved_leave(data.student_id, today(), status=LeaveRequest.PENDING)
@@ -97,7 +107,9 @@ def test_hod_approves_a_request_in_their_department(data, client_for):
     post(hod, f'/leave/{leave.id}/decide', {'decision': 'approve', 'note': 'Get well soon'})
 
     db.session.expire_all()
-    assert leave.status == 'approved' and leave.decided_by.username == data.hod and leave.decision_note == 'Get well soon'
+    assert (
+        leave.status == 'approved' and leave.decided_by.username == data.hod and leave.decision_note == 'Get well soon'
+    )
     assert ActivityLog.query.filter_by(action='leave_approved').count() == 1
 
 
@@ -105,7 +117,9 @@ def test_rejecting_needs_a_note(data, client_for):
     leave = approved_leave(data.student_id, today(), status=LeaveRequest.PENDING)
     hod = client_for(data.hod)
 
-    assert 'short reason for rejecting' in page(post(hod, f'/leave/{leave.id}/decide', {'decision': 'reject'}, follow_redirects=True))
+    assert 'short reason for rejecting' in page(
+        post(hod, f'/leave/{leave.id}/decide', {'decision': 'reject'}, follow_redirects=True)
+    )
     post(hod, f'/leave/{leave.id}/decide', {'decision': 'reject', 'note': 'No certificate'})
     db.session.expire_all()
     assert leave.status == 'rejected'
@@ -113,7 +127,9 @@ def test_rejecting_needs_a_note(data, client_for):
 
 def test_decided_requests_cannot_be_decided_again(data, client_for):
     leave = approved_leave(data.student_id, today(), status=LeaveRequest.REJECTED)
-    response = post(client_for(data.principal), f'/leave/{leave.id}/decide', {'decision': 'approve'}, follow_redirects=True)
+    response = post(
+        client_for(data.principal), f'/leave/{leave.id}/decide', {'decision': 'approve'}, follow_redirects=True
+    )
     assert 'already been decided' in page(response)
     db.session.expire_all()
     assert leave.status == 'rejected'
@@ -138,6 +154,7 @@ def test_only_the_students_hod_or_the_principal_can_decide(data, client_for, app
 
 # ── Reopening a decision ─────────────────────────────────────
 
+
 def reopen(client, leave, note='Approved by mistake'):
     return post(client, f'/leave/{leave.id}/reopen', {'note': note}, follow_redirects=True)
 
@@ -151,7 +168,12 @@ def test_a_decision_can_be_reopened_with_a_reason_and_decided_again(data, client
 
     assert 'waiting for a decision again' in page(reopen(hod, leave, 'Certificate not received'))
     db.session.expire_all()
-    assert (leave.status, leave.decided_by_user_id, leave.decided_at, leave.decision_note) == ('pending', None, None, None)
+    assert (leave.status, leave.decided_by_user_id, leave.decided_at, leave.decision_note) == (
+        'pending',
+        None,
+        None,
+        None,
+    )
     entry = ActivityLog.query.filter_by(action='leave_reopened', target_id=leave.id).one()
     assert 'which was approved' in entry.description and 'Certificate not received' in entry.description
 
@@ -220,10 +242,13 @@ def test_a_decision_in_a_locked_semester_cannot_be_reopened(data, client_for):
 
 # ── Effect on attendance ─────────────────────────────────────
 
+
 def make_history(data):
     """Five DBMS classes on five days; Rahul attended the two most recent ones (40%)."""
-    sessions = [add_session(data, days_ago=days, present=[data.student2_id] + ([data.student_id] if days < 2 else []))
-                for days in range(5)]
+    sessions = [
+        add_session(data, days_ago=days, present=[data.student2_id] + ([data.student_id] if days < 2 else []))
+        for days in range(5)
+    ]
     return sessions
 
 
@@ -292,6 +317,7 @@ def test_student_dashboard_mentions_excused_classes(data, client_for):
 
 def test_a_student_can_send_only_a_few_requests_a_week_withdrawn_ones_included(data, client_for):
     from attendqr.services.leave import MAX_REQUESTS_PER_PERIOD
+
     student = client_for(data.student)
     for offset in range(MAX_REQUESTS_PER_PERIOD):
         request_leave(student, today() + timedelta(days=offset * 2))
@@ -333,8 +359,9 @@ def test_approved_leave_keeps_its_classes_when_the_time_zone_changes(data, clien
 
 
 def test_reopening_clears_the_window_until_it_is_approved_again(data, client_for):
-    leave = LeaveRequest(student_id=data.student_id, start_date=today(), end_date=today(), kind='medical',
-                         reason='Fever')
+    leave = LeaveRequest(
+        student_id=data.student_id, start_date=today(), end_date=today(), kind='medical', reason='Fever'
+    )
     db.session.add(leave)
     db.session.commit()
     hod = client_for(data.hod)
