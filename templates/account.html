@@ -92,26 +92,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script nonce="{{ csp_nonce() }}">
-  (function () {
-    const currentPassword = document.getElementById('current_password');
-    const newPassword = document.getElementById('new_password');
-    AttendQR.bindPasswordMeter({
-      password: newPassword,
-      confirm: 'confirm_password',
-      submit: 'updatePasswordButton',
-      bar: 'passwordStrengthBar',
-      label: 'passwordStrengthLabel',
-      hint: 'passwordStrengthHint',
-      match: 'passwordMatchStatus',
-      watch: [currentPassword],
-      extraValid: function () { return !!currentPassword.value && currentPassword.value !== newPassword.value; },
-      extraProblem: function () {
-        if (!currentPassword.value) return 'Enter your current password above.';
-        if (currentPassword.value === newPassword.value) return 'The new password must be different from your current password.';
-        return '';
-      }
-    });
-  })();
-</script>
+<script src="{{ static_url('js/pages/account.js') }}" defer></script>
 {% endblock %}

@@ -138,47 +138,6 @@
 
 {% block scripts %}
 {% if can_manage %}
-<script nonce="{{ csp_nonce() }}">
-(function () {
-  var form = document.querySelector('#subject-dialog form');
-  var department = form.elements.department_id;
-  var semester = form.elements.semester_id;
-  var teacher = form.elements.teacher_id;
-  var coTeachers = document.getElementById('subject_co_teachers');
-  var group = document.getElementById('subject_group');
-  var counts = document.getElementById('subject_counts');
-  var principal = {{ 'true' if principal else 'false' }};
-  var teacherOptions = { placeholder: 'Assign later' };
-
-  function chooseCoTeachers(ids) {
-    var wanted = (ids || []).map(String);
-    Array.prototype.forEach.call(coTeachers.options, function (option) { option.selected = wanted.indexOf(option.value) !== -1; });
-  }
-
-  // The groups follow the semester; semesters and teachers follow the department (Principal only).
-  semester.addEventListener('change', function () { AttendQR.loadGroups(group, semester.value); });
-  if (principal) {
-    department.addEventListener('change', function () {
-      AttendQR.loadSemesters(semester, department.value);
-      AttendQR.loadTeachers(teacher, department.value, teacherOptions);
-      AttendQR.loadTeachers(coTeachers, department.value, { placeholder: null });
-      AttendQR.fillSelect(group, [], { placeholder: 'Whole class' });
-    });
-  }
-  form.addEventListener('record:filled', function (event) {
-    var values = event.detail;
-    counts.checked = values.counts !== false;
-    if (principal) {
-      AttendQR.loadSemesters(semester, values.department_id || '', { selected: values.semester_id });
-      AttendQR.loadTeachers(teacher, values.department_id || '', Object.assign({ selected: values.teacher_id }, teacherOptions));
-      AttendQR.loadTeachers(coTeachers, values.department_id || '', { placeholder: null })
-        .then(function () { chooseCoTeachers(values.co_teacher_ids); });
-    } else {
-      chooseCoTeachers(values.co_teacher_ids);
-    }
-    AttendQR.loadGroups(group, values.semester_id || '', { selected: values.group_id });
-  });
-})();
-</script>
+<script src="{{ static_url('js/pages/subjects.js') }}" defer></script>
 {% endif %}
 {% endblock %}

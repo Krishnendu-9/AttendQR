@@ -177,13 +177,23 @@
   document.addEventListener('htmx:sendError', showLoadError);
 
   document.addEventListener('click', function (event) {
-    if (event.target.closest && event.target.closest('[data-reload-page]')) window.location.reload();
+    if (!event.target.closest) return;
+    if (event.target.closest('[data-reload-page]')) window.location.reload();
+    else if (event.target.closest('[data-print]')) window.print();
+  });
+
+  // <select data-loads-semesters="sem_select">: choosing a department lists its semesters there.
+  document.addEventListener('change', function (event) {
+    const target = event.target.getAttribute && event.target.getAttribute('data-loads-semesters');
+    if (target) AttendQR.loadSemesters(document.getElementById(target), event.target.value);
   });
 
   // ── Add / edit dialogs ────────────────────────────────────
   /* <button data-record-dialog="subject-dialog" data-action="/subjects/3/edit" data-title="Edit subject"
    *         data-submit="Save changes" data-values='{"name": "DBMS", "semester_id": 2}'>
    * opens <dialog id="subject-dialog"> with its form reset, pointed at data-action and filled by field name.
+   * Hidden inputs are filled only when marked data-record-field (reset() leaves them as they were, so
+   * these are always set, to '' when not in the values), and [data-record-text="key"] shows a value as text.
    * The form then receives a "record:filled" event (detail = values) for dependent selects. */
   function openRecordDialog(opener) {
     const dialog = document.getElementById(opener.getAttribute('data-record-dialog'));
@@ -203,6 +213,13 @@
     Object.keys(values).forEach(function (name) {
       const field = form.elements[name];
       if (field && field.type !== 'hidden') field.value = values[name] == null ? '' : values[name];
+    });
+    form.querySelectorAll('input[type="hidden"][data-record-field]').forEach(function (field) {
+      field.value = values[field.name] == null ? '' : values[field.name];
+    });
+    dialog.querySelectorAll('[data-record-text]').forEach(function (el) {
+      const value = values[el.getAttribute('data-record-text')];
+      el.textContent = value == null ? '' : value;
     });
     form.dispatchEvent(new CustomEvent('record:filled', { detail: values }));
     dialog.showModal();

@@ -216,19 +216,33 @@ def test_default_principal_must_change_password(app):
 def test_security_headers(data, client_for):
     response = client_for(data.principal).get('/')
     csp = response.headers['Content-Security-Policy']
-    script_src = csp.split('script-src')[1].split(';')[0]
-    assert "'nonce-" in script_src and 'unsafe-inline' not in script_src
+    script_src = next(part for part in csp.split(';') if part.strip().startswith('script-src'))
+    assert script_src.strip() == "script-src 'self'"
     assert response.headers['X-Frame-Options'] == 'DENY'
     assert response.headers['Cache-Control'] == 'no-store'
     assert response.headers['Referrer-Policy'] == 'same-origin'
 
 
-def test_inline_scripts_carry_the_request_nonce(data, client_for):
-    response = client_for(data.principal).get('/sessions')
-    nonce = response.headers['Content-Security-Policy'].split("'nonce-")[1].split("'")[0]
-    html = response.get_data(as_text=True)
-    assert html.count('<script nonce="') == html.count(f'<script nonce="{nonce}"') >= 1
-    assert 'onclick=' not in html and 'onsubmit=' not in html
+def test_scripts_come_from_files_only(app):
+    import pathlib
+    import re
+
+    # The CSP runs only script files, so an inline block or on...= handler would silently do nothing.
+    # The one kind of inline <script> allowed holds data: type="application/json".
+    templates = pathlib.Path(app.template_folder)
+    offenders = []
+    for path in templates.rglob('*.html'):
+        text = path.read_text(encoding='utf-8')
+        tags = re.findall(r'<script\b[^>]*>', text)
+        inline_script = any('src=' not in tag and 'type="application/json"' not in tag for tag in tags)
+        if inline_script or re.search(r'\son[a-z]+=', text):
+            offenders.append(str(path.relative_to(templates)))
+    assert offenders == []
+
+
+def test_page_scripts_are_loaded(data, client_for):
+    html = client_for(data.principal).get('/sessions').get_data(as_text=True)
+    assert '/static/js/pages/generate-qr.js' in html and '<script nonce' not in html
 
 
 def test_pages_use_local_assets_only(data, client_for):

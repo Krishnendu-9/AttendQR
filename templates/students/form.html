@@ -29,7 +29,7 @@
     {% if current_user.role == 'principal' %}
       {% call field('department_id', term('department'), required=True) %}
         <div class="relative">
-          <select class="input" id="department_id" name="department_id" required>
+          <select class="input" id="department_id" name="department_id" required data-loads-semesters="semester_id">
             {% if departments|length != 1 %}<option value="">Select department</option>{% endif %}
             {% for d in departments %}<option value="{{ d.id }}"{% if values.department_id == d.id %} selected{% endif %}>{{ d.display_name }}</option>{% endfor %}
           </select>
@@ -62,17 +62,4 @@
 
   {{ form_actions(return_to, 'Save changes' if editing else 'Create student', 'Saving...' if editing else 'Creating...') }}
 </form>
-{% endblock %}
-
-{% block scripts %}
-<script nonce="{{ csp_nonce() }}">
-(function () {
-  // The semesters follow the chosen department.
-  var department = document.getElementById('department_id');
-  var semester = document.getElementById('semester_id');
-  if (department && semester) {
-    department.addEventListener('change', function () { AttendQR.loadSemesters(semester, department.value); });
-  }
-})();
-</script>
 {% endblock %}

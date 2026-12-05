@@ -13,8 +13,8 @@
 
 {% block content %}
 {% call page_header(heading, intro) %}
-  <button type="button" class="{{ btn('outline') }} no-print" id="printCredentials">{{ icon('printer') }}<span>Print</span></button>
-  <button type="button" class="{{ btn('outline') }} no-print" id="downloadCredentials">{{ icon('download') }}<span>Download CSV</span></button>
+  <button type="button" class="{{ btn('outline') }} no-print" data-print>{{ icon('printer') }}<span>Print</span></button>
+  <button type="button" class="{{ btn('outline') }} no-print" id="downloadCredentials" data-filename="{{ download_name|default('student_logins.csv') }}">{{ icon('download') }}<span>Download CSV</span></button>
   <a href="{{ done_url }}" class="{{ btn('primary') }} no-print">{{ icon('check') }}<span>Done</span></a>
 {% endcall %}
 
@@ -59,32 +59,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script nonce="{{ csp_nonce() }}">
-  (function () {
-    const rows = JSON.parse(document.getElementById('credentialData').textContent);
-
-    function csvCell(value) {
-      let text = String(value == null ? '' : value);
-      // Spreadsheet apps run cells that start with these as formulas.
-      if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
-      return '"' + text.replace(/"/g, '""') + '"';
-    }
-
-    document.getElementById('downloadCredentials').addEventListener('click', function () {
-      const lines = [['roll_no', 'name', 'email', 'temporary_password']].concat(
-        rows.map(function (r) { return [r.roll_no || '', r.name, r.email, r.password]; })
-      );
-      const csv = lines.map(function (line) { return line.map(csvCell).join(','); }).join('\r\n');
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-      link.download = {{ (download_name|default('student_logins.csv'))|tojson }};
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(link.href);
-    });
-
-    document.getElementById('printCredentials').addEventListener('click', function () { window.print(); });
-  })();
-</script>
+<script src="{{ static_url('js/pages/import-result.js') }}" defer></script>
 {% endblock %}

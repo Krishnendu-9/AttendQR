@@ -1,7 +1,7 @@
 {#- App layout (sidebar, header, content). Pages set, outside any block:
       {% set page_title = 'Students' %}
       {% set breadcrumbs = [('Students', url_for('students.index')), ('Rahul Das', None)] %}
-    and fill {% block content %} (and {% block scripts %} for nonce-tagged page scripts). -#}
+    and fill {% block content %} (and {% block scripts %} for the page's script in static/js/pages). -#}
 {% set page_title = page_title | default('AttendQR') %}
 {% set breadcrumbs = breadcrumbs | default([(page_title, None)]) %}
 <!DOCTYPE html>

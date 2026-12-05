@@ -19,7 +19,7 @@
   <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
     {% call field('dept_select', term('department'), required=True) %}
       {{ select_control('department_id', 'dept_select', departments, selected=filters.department_id, placeholder='Select department',
-                        required=True, value_attr='id', label_attr='display_name') }}
+                        required=True, value_attr='id', label_attr='display_name', attrs={'data-loads-semesters': 'sem_select'}) }}
     {% endcall %}
     {% call field('sem_select', term('semester'), required=True) %}
       {{ select_control('semester_id', 'sem_select', semesters, selected=filters.semester_id, placeholder='Select semester',
@@ -85,12 +85,4 @@
                 hint='Recorded in the activity log and the export.', attrs={'maxlength': 200, 'autocomplete': 'off'}) }}
 {% endcall %}
 {% endif %}
-{% endblock %}
-
-{% block scripts %}
-<script nonce="{{ csp_nonce() }}">
-document.getElementById('dept_select').addEventListener('change', function (event) {
-  AttendQR.loadSemesters(document.getElementById('sem_select'), event.target.value);
-});
-</script>
 {% endblock %}

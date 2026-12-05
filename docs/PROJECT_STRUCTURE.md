@@ -80,9 +80,11 @@ AttendQR/
   static/
     css/app.css         Built stylesheet (committed; rebuild with scripts/tailwind.py)
     js/theme.js         Applies the Light / Dark / System theme before the page paints
-    js/ui.js            Alpine components and page behaviour (menus, dialogs, toasts, palette, list filters)
+    js/ui.js            Alpine components and shared behaviour (menus, dialogs, toasts, palette, list filters,
+                        data-print, data-loads-semesters)
     js/app.js           Shared page helpers (dropdown loading, password meter)
     js/charts.js        Hover and keyboard tooltips for the analytics charts
+    js/pages/           One script per page that needs its own behaviour (generate-qr.js, accounts.js, ...)
     vendor/             Alpine.js (CSP build), htmx and the Inter font, served locally
     favicon.svg, favicon.ico, apple-touch-icon.png   The logo as browser and home-screen icons
   tests/                pytest suite (conftest.py builds a fresh migrated database per test; TEST_DATABASE_URL
@@ -122,8 +124,10 @@ The interface is server-rendered Jinja templates. There is no separate frontend 
   registered in `static/js/ui.js` with `Alpine.data()` and templates name them (`x-data="dropdown"`).
   Inside component methods use `this.$root`, not `this.$el` (that is the element that called the method).
   htmx swaps the list on list pages (search, filters, paging) and keeps the state in the URL.
-- **No inline styles or scripts:** the policy blocks `style="..."` and un-nonced `<script>`;
-  `tests/test_auth.py` checks every template. Page scripts go in `{% block scripts %}` with `nonce="{{ csp_nonce() }}"`.
+- **No inline styles or scripts:** the policy is `script-src 'self'` and `style-src 'self'`, so it blocks
+  `style="..."`, inline `<script>` blocks and `on...=` handlers; `tests/test_auth.py` checks every template.
+  A page's own behaviour goes in `static/js/pages/<page>.js`, loaded from `{% block scripts %}` with `defer`;
+  values it needs from the server go in `data-` attributes or a `<script type="application/json">` block.
 - **Pages:** extend `layouts/app.html`, set `page_title` and `breadcrumbs` at the top, and build the page from
   the macros in `components/ui.html` and `components/forms.html`. Navigation (sidebar and Ctrl L palette) is
   defined once in `components/nav.html`. Attendance status badges come only from `attendance_badge()`.

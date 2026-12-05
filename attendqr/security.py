@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import TypeGuard
 from urllib.parse import urlsplit
 
-from flask import abort, current_app, g, jsonify, request, session
+from flask import abort, current_app, jsonify, request, session
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
@@ -241,18 +241,11 @@ def hash_temporary_password(password):
 
 # ── Response headers ─────────────────────────────────────────
 
-def csp_nonce():
-    """Per-request nonce; every inline <script> in the templates must carry it."""
-    if not hasattr(g, 'csp_nonce'):
-        g.csp_nonce = secrets.token_urlsafe(16)
-    return g.csp_nonce
-
-
 def content_security_policy():
     return "; ".join([
         "default-src 'self'",
-        # Only our own files and nonce-tagged inline blocks run; injected scripts and inline handlers do not.
-        f"script-src 'self' 'nonce-{csp_nonce()}'",
+        # Only our own script files run: no inline blocks, so injected scripts and inline handlers do not.
+        "script-src 'self'",
         # No inline styles either: an injected style attribute or <style> block is ignored.
         "style-src 'self'",
         "img-src 'self' data:",

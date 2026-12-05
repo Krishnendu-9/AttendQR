@@ -6,7 +6,7 @@
 
 {% macro report_filters(action, form_id, submit_label, submit_icon='search') -%}
 {% set extra = caller() if caller else '' %}
-<form method="GET" action="{{ action }}" id="{{ form_id }}" class="card p-6" novalidate>
+<form method="GET" action="{{ action }}" id="{{ form_id }}" class="card p-6" novalidate data-report-filters data-today="{{ today }}">
   {% if filters.error %}
   <div class="mb-5">{% call callout('Invalid date range', 'danger') %}{{ filters.error }}{% endcall %}</div>
   {% endif %}
@@ -43,56 +43,6 @@
 {%- endmacro %}
 
 {#- Dependent dropdowns and date checks that mirror the server-side validation. -#}
-{% macro report_filters_script(form_id) -%}
-<script nonce="{{ csp_nonce() }}">
-(function () {
-  const form = document.getElementById({{ form_id|tojson }});
-  const deptSelect = document.getElementById('dept_select');
-  const semSelect = document.getElementById('sem_select');
-  const subjectSelect = document.getElementById('subject_select');
-  deptSelect.addEventListener('change', function () {
-    AttendQR.loadSemesters(semSelect, deptSelect.value);
-    AttendQR.fillSelect(subjectSelect, [], { placeholder: 'All subjects' });
-  });
-  semSelect.addEventListener('change', function () {
-    AttendQR.loadSubjects(subjectSelect, semSelect.value, { placeholder: 'All subjects' });
-  });
-
-  const today = {{ today|tojson }};
-  const fromInput = document.getElementById('date_from');
-  const toInput = document.getElementById('date_to');
-
-  function setError(input, message) {
-    document.getElementById(input.id + '_err').textContent = message;
-    if (message) input.setAttribute('aria-invalid', 'true');
-    else input.removeAttribute('aria-invalid');
-  }
-
-  function validateDates() {
-    let fromError = '';
-    let toError = '';
-    if (fromInput.value && fromInput.value > today) fromError = 'From date cannot be in the future.';
-    if (toInput.value && toInput.value > today) toError = 'To date cannot be in the future.';
-    if (!fromError && fromInput.value && toInput.value && fromInput.value > toInput.value) fromError = 'From date cannot be later than To date.';
-    setError(fromInput, fromError);
-    setError(toInput, toError);
-    return !fromError && !toError;
-  }
-
-  fromInput.addEventListener('change', function () {
-    validateDates();
-    if (toInput.value && toInput.value < fromInput.value) toInput.value = fromInput.value;
-  });
-  toInput.addEventListener('change', validateDates);
-  form.addEventListener('submit', function (event) {
-    // Department and semester are required; the browser's own check is off so dates get our messages.
-    if (!form.checkValidity()) {
-      event.preventDefault();
-      form.reportValidity();
-      return;
-    }
-    if (!validateDates()) event.preventDefault();
-  });
-})();
-</script>
+{% macro report_filters_script() -%}
+<script src="{{ static_url('js/pages/report-filters.js') }}" defer></script>
 {%- endmacro %}

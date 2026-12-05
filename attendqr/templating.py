@@ -15,7 +15,7 @@ from .display import (
     teacher_short_name,
 )
 from .emails import staff_email_html_pattern
-from .security import csp_nonce, get_csrf_token
+from .security import get_csrf_token
 from .services import notifications
 from .services.settings import get_setting, institution_name, term, terms
 from .utils import compact_number, format_12h, full_number, to_local, utc_now
@@ -83,7 +83,6 @@ def register_template_helpers(app):
             'terms': terms,
             'format_12h': format_12h,
             'csrf_token': get_csrf_token,
-            'csp_nonce': csp_nonce,
             'can_edit_account': can_edit_account,
             'can_manage_account': can_manage_account,
             'can_toggle_account_status': can_manage_account,

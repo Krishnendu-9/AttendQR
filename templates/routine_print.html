@@ -70,8 +70,5 @@
   <ul class="mt-2 text-body-sm">{% for h in holidays %}<li>{{ h.title }}: {{ h.start_date.strftime('%d %b') }}{% if h.end_date != h.start_date %} to {{ h.end_date.strftime('%d %b') }}{% endif %}</li>{% endfor %}</ul>
   {% endif %}
   {% endif %}
-  <script nonce="{{ csp_nonce() }}">
-    document.querySelector('[data-print]').addEventListener('click', function () { window.print(); });
-  </script>
 </body>
 </html>

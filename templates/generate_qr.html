@@ -28,8 +28,8 @@
                    confirm='Nobody has marked attendance in it, so nothing else is lost.',
                    confirm_title='Delete ' ~ session_display_name(cs) ~ '?', confirm_label='Delete') }}
     {% elif can_force_delete %}
-      <button type="button" role="menuitem" class="menu-item menu-item-danger delete-session" data-action="{{ url_for('attendance.delete_session', id=cs.id) }}"
-        data-session="{{ session_display_name(cs) }}" data-present="{{ present }}" data-next="{{ next_url or '' }}">{{ icon('trash-2') }}<span>Delete</span></button>
+      <button type="button" role="menuitem" class="menu-item menu-item-danger" data-record-dialog="deleteSessionModal" data-action="{{ url_for('attendance.delete_session', id=cs.id) }}"
+        data-values='{{ {"session": session_display_name(cs), "present": present, "next": next_url or ""}|tojson }}'>{{ icon('trash-2') }}<span>Delete</span></button>
     {% endif %}
   {% else %}
     {% if open %}{{ action_form(args[0], args[1], icon_name='circle-x' if cs.is_active else 'circle-check', confirm=text, confirm_title=args[0] ~ ' this session?', hidden=hidden) }}{% endif %}
@@ -38,8 +38,8 @@
                      confirm='Nobody has marked attendance in it, so nothing else is lost.',
                      confirm_title='Delete ' ~ session_display_name(cs) ~ '?', confirm_label='Delete') }}
     {% elif can_force_delete %}
-      <button type="button" class="{{ btn('destructive-outline') }} delete-session" data-action="{{ url_for('attendance.delete_session', id=cs.id) }}"
-        data-session="{{ session_display_name(cs) }}" data-present="{{ present }}" data-next="{{ next_url or '' }}">{{ icon('trash-2') }}<span>Delete</span></button>
+      <button type="button" class="{{ btn('destructive-outline') }}" data-record-dialog="deleteSessionModal" data-action="{{ url_for('attendance.delete_session', id=cs.id) }}"
+        data-values='{{ {"session": session_display_name(cs), "present": present, "next": next_url or ""}|tojson }}'>{{ icon('trash-2') }}<span>Delete</span></button>
     {% endif %}
   {% endif %}
 {%- endmacro %}
@@ -57,7 +57,7 @@
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
   <section class="card lg:col-span-2 lg:self-start" aria-label="QR code">
-    <div id="qrStage" class="qr-stage flex flex-col items-center p-6 text-center">
+    <div id="qrStage" class="qr-stage flex flex-col items-center p-6 text-center"{% if view_session and live %} data-session-id="{{ view_session.id }}" data-refresh-ms="{{ refresh_seconds * 1000 }}"{% endif %}>
       {% if live %}
       <div class="rounded-2xl border border-border bg-card p-3">
         <img id="qrCodeImage" src="{{ qr_image }}" class="qr-image block aspect-square w-full max-w-80" alt="Attendance QR code">
@@ -162,9 +162,10 @@
             </td>
             <td class="col-actions">
               {% if not lock_error %}
-              <button type="button" class="{{ btn('ghost', 'sm', True) }} remove-attendance hover:text-destructive" aria-label="Remove {{ attendance.student.name }}" title="Remove attendance"
+              <button type="button" class="{{ btn('ghost', 'sm', True) }} hover:text-destructive" aria-label="Remove {{ attendance.student.name }}" title="Remove attendance"
+                data-record-dialog="removeAttendanceModal"
                 data-action="{{ url_for('attendance.remove_attendance', id=view_session.id, attendance_id=attendance.id) }}"
-                data-student="{{ attendance.student.roll_no }} - {{ attendance.student.name }}">{{ icon('trash-2') }}</button>
+                data-values='{{ {"student": attendance.student.roll_no ~ " - " ~ attendance.student.name}|tojson }}'>{{ icon('trash-2') }}</button>
               {% endif %}
             </td>
           </tr>
@@ -231,7 +232,7 @@
       <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive-soft text-destructive">{{ icon('triangle-alert', 'size-5') }}</span>
       <div class="min-w-0 flex-1">
         <h2 id="remove-attendance-title" class="text-headline-sm text-foreground">Remove attendance?</h2>
-        <p class="mt-1.5 text-body-md text-muted-foreground"><span class="text-label-lg text-foreground" id="removeAttendanceStudent"></span> will count as absent for this session.</p>
+        <p class="mt-1.5 text-body-md text-muted-foreground"><span class="text-label-lg text-foreground" data-record-text="student"></span> will count as absent for this session.</p>
         <label class="mb-1.5 mt-4 block text-label-lg text-foreground" for="remove_note">Reason<span class="ml-0.5 text-muted-foreground" aria-hidden="true">*</span></label>
         <input class="input" id="remove_note" name="note" maxlength="200" required placeholder="e.g. Marked by mistake, student was not in class">
       </div>
@@ -339,13 +340,13 @@
 <dialog id="deleteSessionModal" class="dialog" aria-labelledby="delete-session-title">
   <form method="POST" id="deleteSessionForm">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="next" id="delete_session_next">
+    <input type="hidden" name="next" data-record-field>
     <div class="flex gap-4 p-6">
       <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive-soft text-destructive">{{ icon('triangle-alert', 'size-5') }}</span>
       <div class="min-w-0 flex-1">
-        <h2 id="delete-session-title" class="text-headline-sm text-foreground">Delete <span id="deleteSessionName"></span>?</h2>
+        <h2 id="delete-session-title" class="text-headline-sm text-foreground">Delete <span data-record-text="session"></span>?</h2>
         <p class="mt-1.5 text-body-md text-muted-foreground">
-          Its <span class="text-label-lg text-foreground" id="deleteSessionPresent"></span> attendance record(s) will be erased and cannot be recovered.
+          Its <span class="text-label-lg text-foreground" data-record-text="present"></span> attendance record(s) will be erased and cannot be recovered.
           To stop scanning only, deactivate it instead.
         </p>
         <label class="mb-1.5 mt-4 block text-label-lg text-foreground" for="delete_session_note">Reason<span class="ml-0.5 text-muted-foreground" aria-hidden="true">*</span></label>
@@ -362,166 +363,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script nonce="{{ csp_nonce() }}">
-  // Dialogs that ask for a reason. Delegated, so they also work for rows added by the live refresh.
-  document.addEventListener('click', function (event) {
-    const remove = event.target.closest('.remove-attendance');
-    if (remove) {
-      document.getElementById('removeAttendanceForm').action = remove.dataset.action;
-      document.getElementById('removeAttendanceStudent').textContent = remove.dataset.student;
-      document.getElementById('remove_note').value = '';
-      document.getElementById('removeAttendanceModal').showModal();
-      return;
-    }
-    const del = event.target.closest('.delete-session');
-    if (del) {
-      document.getElementById('deleteSessionForm').action = del.dataset.action;
-      document.getElementById('deleteSessionName').textContent = del.dataset.session;
-      document.getElementById('deleteSessionPresent').textContent = del.dataset.present;
-      document.getElementById('delete_session_next').value = del.dataset.next;
-      document.getElementById('delete_session_note').value = '';
-      document.getElementById('deleteSessionModal').showModal();
-    }
-  });
-</script>
-
-{% if view_session and live %}
-<script nonce="{{ csp_nonce() }}">
-  document.addEventListener('DOMContentLoaded', function () {
-    const sessionId = {{ view_session.id|tojson }};
-    const qrImg = document.getElementById('qrCodeImage');
-    const scanUrlText = document.getElementById('scanUrlText');
-    const ended = document.getElementById('qrEnded');
-    const stage = document.getElementById('qrStage');
-    const fullscreen = document.getElementById('qrFullscreen');
-    let timer = null;
-
-    function stop() {
-      clearInterval(timer);
-      qrImg.closest('div').remove();
-      scanUrlText.remove();
-      stage.querySelectorAll('.qr-hint').forEach(function (el) { el.remove(); });
-      if (fullscreen) fullscreen.closest('div').remove();
-      if (document.fullscreenElement) document.exitFullscreen();
-      ended.hidden = false;
-    }
-
-    // Show the code large on a projector; Esc leaves full screen.
-    if (fullscreen && stage.requestFullscreen) {
-      fullscreen.addEventListener('click', function () { stage.requestFullscreen(); });
-    } else if (fullscreen) {
-      fullscreen.closest('div').remove();
-    }
-
-    function attendanceSection() {
-      return document.getElementById('qr-attendance');
-    }
-
-    // Never replace the list under someone typing a reason or using a dialog.
-    function staffIsEditing() {
-      const active = document.activeElement;
-      const editingForm = active && attendanceSection().contains(active) && active.matches('input, select, textarea');
-      return Boolean(editingForm || document.querySelector('#removeAttendanceModal[open], #deleteSessionModal[open], #confirm-dialog[open]'));
-    }
-
-    let reloadingAttendance = false;
-
-    // When the number present changes, fetch this page again and swap in its attendance section,
-    // so new scans appear without a manual reload.
-    function refreshAttendance(present) {
-      if (reloadingAttendance || String(present) === attendanceSection().dataset.present || staffIsEditing()) return;
-      reloadingAttendance = true;
-      fetch(window.location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
-        .then(function (response) { return response.ok ? response.text() : Promise.reject(response.status); })
-        .then(function (html) {
-          const fresh = new DOMParser().parseFromString(html, 'text/html').getElementById('qr-attendance');
-          if (!fresh || staffIsEditing()) return;
-          attendanceSection().replaceWith(document.importNode(fresh, true));
-        })
-        .catch(function () { /* try again on the next refresh */ })
-        .then(function () { reloadingAttendance = false; });
-    }
-
-    function refreshQR() {
-      AttendQR.getJSON(AttendQR.url('sessionQr', sessionId))
-        .then(function (data) {
-          qrImg.src = data.image;
-          scanUrlText.textContent = data.scan_url;
-          refreshAttendance(data.present);
-        })
-        .catch(function (err) {
-          if (err.status === 410 || err.status === 403 || err.status === 404) stop();
-        });
-    }
-
-    timer = setInterval(refreshQR, {{ (refresh_seconds * 1000)|tojson }});
-  });
-</script>
-{% endif %}
-
-{% if not view_session %}
-<script nonce="{{ csp_nonce() }}">
-  (function () {
-    const classMode = document.getElementById('class_mode');
-    const deptSelect = document.getElementById('dept_select');
-    const semSelect = document.getElementById('sem_select');
-    const subjectSelect = document.getElementById('sub_select');
-    const teacherSelect = document.getElementById('teacher_select');
-    const groupSelect = document.getElementById('group_select');
-    const specialTitle = document.getElementById('special_title');
-    let departmentTeachers = [];
-
-    function loadDepartmentTeachers() {
-      if (!teacherSelect) return Promise.resolve();
-      return AttendQR.loadTeachers(teacherSelect, deptSelect.value).then(function (items) {
-        departmentTeachers = items;
-        syncTeacherToSubject();
-      });
-    }
-
-    // A subject with an assigned teacher limits the choice to that teacher and its co-teachers.
-    function syncTeacherToSubject() {
-      const option = subjectSelect.options[subjectSelect.selectedIndex];
-      const isSpecial = classMode.value === 'special';
-      if (option && option.dataset.groupId && !isSpecial && groupSelect.querySelector('option[value="' + option.dataset.groupId + '"]')) {
-        groupSelect.value = option.dataset.groupId;  // the subject's own group (an elective, one lab batch)
-      }
-      if (!teacherSelect) return;
-      const assignedId = option ? option.dataset.teacherId : '';
-      if (assignedId && !isSpecial) {
-        const choices = [{ id: assignedId, name: option.dataset.teacherName }].concat(JSON.parse(option.dataset.coTeachers || '[]'));
-        AttendQR.fillSelect(teacherSelect, choices, { selected: assignedId });
-      } else {
-        const current = teacherSelect.value;
-        AttendQR.fillSelect(teacherSelect, departmentTeachers, { placeholder: 'Select teacher', selected: current });
-      }
-    }
-
-    function toggleClassMode() {
-      const isSpecial = classMode.value === 'special';
-      document.getElementById('subjectField').hidden = isSpecial;
-      document.getElementById('specialTitleField').hidden = !isSpecial;
-      subjectSelect.required = !isSpecial;
-      specialTitle.required = isSpecial;
-      if (isSpecial) subjectSelect.value = '';
-      if (teacherSelect) teacherSelect.required = !isSpecial;
-      syncTeacherToSubject();
-    }
-
-    deptSelect.addEventListener('change', function () {
-      AttendQR.loadSemesters(semSelect, deptSelect.value);
-      AttendQR.fillSelect(subjectSelect, [], { placeholder: 'Select subject' });
-      AttendQR.fillSelect(groupSelect, [], { placeholder: 'Whole class' });
-      loadDepartmentTeachers();
-    });
-    semSelect.addEventListener('change', function () {
-      Promise.all([AttendQR.loadSubjects(subjectSelect, semSelect.value), AttendQR.loadGroups(groupSelect, semSelect.value)])
-        .then(syncTeacherToSubject);
-    });
-    subjectSelect.addEventListener('change', syncTeacherToSubject);
-    classMode.addEventListener('change', toggleClassMode);
-    toggleClassMode();
-  })();
-</script>
-{% endif %}
+<script src="{{ static_url('js/pages/generate-qr.js') }}" defer></script>
 {% endblock %}

@@ -54,7 +54,7 @@ operator detail.
 | Attack | What stops it |
 | --- | --- |
 | Cross-site request forgery | A per-session token on every POST (form field or `X-CSRFToken` header). |
-| Cross-site scripting | Jinja autoescaping. The CSP allows only same-origin scripts and nonce-tagged inline blocks, and no inline styles. Chart tooltips set text with `textContent`. |
+| Cross-site scripting | Jinja autoescaping. The CSP allows only same-origin script files (no inline scripts or handlers) and no inline styles. Chart tooltips set text with `textContent`. |
 | Open redirect after sign-in | `next` must be a same-site path (`is_safe_redirect_target`). |
 | Seeing or changing another department's data | Every view checks role and scope (`access.py`: `can_access_*`, scoped queries). Tests cover each role against each page. |
 | Formula injection in Excel exports | Cells starting with `= + - @` are escaped (`_excel_safe`). |
