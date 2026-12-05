@@ -60,7 +60,7 @@ def _form_error(message):
 
 # ── Teacher side ─────────────────────────────────────────────
 
-@bp.route('/generate_qr', methods=['GET', 'POST'])
+@bp.route('/sessions', methods=['GET', 'POST'])
 @login_required
 @role_required('principal', 'hod', 'teacher')
 def generate_qr():
@@ -156,7 +156,7 @@ def _locked(class_session, back):
     return None
 
 
-@bp.route('/deactivate_session/<int:id>', methods=['POST'])
+@bp.route('/sessions/<int:id>/deactivate', methods=['POST'])
 @login_required
 @role_required('principal', 'hod', 'teacher')
 def deactivate_session(id):
@@ -175,7 +175,7 @@ def deactivate_session(id):
     return _redirect_after_session_action()
 
 
-@bp.route('/reactivate_session/<int:id>', methods=['POST'])
+@bp.route('/sessions/<int:id>/reactivate', methods=['POST'])
 @login_required
 @role_required('principal', 'hod', 'teacher')
 def reactivate_session(id):
@@ -194,7 +194,7 @@ def reactivate_session(id):
     return _redirect_after_session_action()
 
 
-@bp.route('/delete_session/<int:id>', methods=['POST'])
+@bp.route('/sessions/<int:id>/delete', methods=['POST'])
 @login_required
 @role_required('principal', 'hod', 'teacher')
 def delete_session(id):

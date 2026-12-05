@@ -98,7 +98,7 @@ def test_marked_attendance_is_counted(app, data):
     client = app.test_client()
     client.get(f'/scan/{make_qr_token(class_session.id)}')
     login(client, data.student)
-    assert post_json(client, '/mark_attendance').get_json()['success']
+    assert post_json(client, '/attend/mark').get_json()['success']
     assert metrics.value('attendqr_scans_total', outcome='granted') == 1
     assert metrics.value('attendqr_scans_total', outcome='marked') == 1
 

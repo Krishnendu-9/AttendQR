@@ -167,7 +167,7 @@ def test_a_teacher_starts_the_session_of_a_routine_class(data, client_for, live)
     occurrence = today_occurrence(data)
     response = post(teacher, '/routine/occurrences/start', {'key': occurrence.key})
     session = ClassSession.query.one()
-    assert response.headers['Location'].endswith(f'/generate_qr?session_id={session.id}')
+    assert response.headers['Location'].endswith(f'/sessions?session_id={session.id}')
     assert (session.timetable_entry_id, session.occurrence_date, session.teacher_id) == (
         occurrence.entry.id, occurrence.original_day, data.teacher_id)
     assert 20 <= (session.expires_at - session.created_at).total_seconds() / 60 <= 41
@@ -204,24 +204,24 @@ def test_a_class_far_ahead_cannot_be_started_yet(app, data, client_for, every_da
 def test_a_session_started_by_hand_holds_the_class_under_way(data, client_for, live):
     form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
             'subject_id': data.subject_id, 'duration': 30}
-    post(client_for(data.teacher), '/generate_qr', form)
+    post(client_for(data.teacher), '/sessions', form)
     session = ClassSession.query.one()
     assert session.timetable_entry_id == today_occurrence(data).entry.id
     assert '(the routine class)' in ActivityLog.query.filter_by(action='qr_session_created').one().description
 
     # Another subject is not in the routine now: unscheduled.
     form['subject_id'] = data.subject2_id
-    post(client_for(data.teacher), '/generate_qr', form)
+    post(client_for(data.teacher), '/sessions', form)
     networks = ClassSession.query.filter_by(subject_id=data.subject2_id).one()
     assert networks.timetable_entry_id is None
-    assert 'Unscheduled' in page(client_for(data.teacher).get('/generate_qr'))
+    assert 'Unscheduled' in page(client_for(data.teacher).get('/sessions'))
 
 
 def test_unscheduled_is_only_said_where_a_routine_exists(data, client_for):
     form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
             'subject_id': data.subject_id, 'duration': 30}
-    post(client_for(data.teacher), '/generate_qr', form)
-    assert 'Unscheduled' not in page(client_for(data.teacher).get('/generate_qr'))
+    post(client_for(data.teacher), '/sessions', form)
+    assert 'Unscheduled' not in page(client_for(data.teacher).get('/sessions'))
 
 
 # ── My routine ───────────────────────────────────────────────

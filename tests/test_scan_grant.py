@@ -22,7 +22,7 @@ def mark_with_copy(app, phone, email):
     browser = app.test_client()
     copy_cookies(phone, browser, 'session', 'device_id')
     login(browser, email)
-    return post_json(browser, '/mark_attendance')
+    return post_json(browser, '/attend/mark')
 
 
 def test_a_copied_grant_marks_only_one_attendance(app, data):
@@ -60,7 +60,7 @@ def test_a_grant_cannot_be_confirmed_off_campus(app, data):
 
     page = remote.get('/attend')
     assert page.status_code == 403 and 'Campus Network Required' in page.get_data(as_text=True)
-    response = post_json(remote, '/mark_attendance')
+    response = post_json(remote, '/attend/mark')
     assert response.status_code == 403
     assert 'campus network' in response.get_json()['message']
     assert Attendance.query.count() == 0
@@ -75,7 +75,7 @@ def test_a_grant_only_works_on_the_phone_that_scanned(app, data):
 
     page = other_browser.get('/attend')
     assert page.status_code == 403 and 'Scan Again on This Phone' in page.get_data(as_text=True)
-    assert post_json(other_browser, '/mark_attendance').status_code == 403
+    assert post_json(other_browser, '/attend/mark').status_code == 403
     assert Attendance.query.count() == 0
 
 
@@ -83,7 +83,7 @@ def test_attendance_records_the_grant_it_used(app, data):
     class_session = add_session(data)
     phone = open_scan_without_logging_in(app, class_session)
     login(phone, data.student)
-    assert post_json(phone, '/mark_attendance').get_json()['success'] is True
+    assert post_json(phone, '/attend/mark').get_json()['success'] is True
     entry = Attendance.query.filter_by(session_id=class_session.id).one()
     assert entry.scan_grant and len(entry.scan_grant) == 32
 
@@ -92,14 +92,14 @@ def test_scans_that_register_a_device_are_flagged_for_staff(app, data, client_fo
     class_session = add_session(data)
     phone = open_scan_without_logging_in(app, class_session)
     login(phone, data.student)
-    assert post_json(phone, '/mark_attendance').get_json()['success'] is True
+    assert post_json(phone, '/attend/mark').get_json()['success'] is True
     assert Attendance.query.filter_by(session_id=class_session.id).one().new_device is True
 
-    page = client_for(data.teacher).get(f'/generate_qr?session_id={class_session.id}').get_data(as_text=True)
+    page = client_for(data.teacher).get(f'/sessions?session_id={class_session.id}').get_data(as_text=True)
     assert 'New device' in page and '1 scan in this session registered a new device' in page
 
     # The same phone in the next session is the registered device, not a new one.
     second = add_session(data, subject_id=data.subject2_id)
     assert phone.get(f'/scan/{make_qr_token(second.id)}').status_code == 302
-    assert post_json(phone, '/mark_attendance').get_json()['success'] is True
+    assert post_json(phone, '/attend/mark').get_json()['success'] is True
     assert Attendance.query.filter_by(session_id=second.id).one().new_device is False

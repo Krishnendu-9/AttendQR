@@ -26,23 +26,23 @@ def test_a_class_gets_different_automatic_colours(app, data):
 def test_the_hod_chooses_a_colour_and_the_list_shows_it(data, client_for):
     client = client_for(data.hod)
     subject = db.session.get(Subject, data.subject_id)
-    post(client, f'/subjects/edit/{subject.id}', subject_form(data, subject, color='magenta'))
+    post(client, f'/subjects/{subject.id}/edit', subject_form(data, subject, color='magenta'))
     db.session.refresh(subject)
     assert subject.color == 'magenta' and subject_color(subject) == 'magenta'
     html = client.get('/subjects').get_data(as_text=True)
     assert 'subject-chip subject-magenta' in html and 'Colour in the routine: Magenta' in html
 
-    post(client, f'/subjects/edit/{subject.id}', subject_form(data, subject))  # no colour field: kept
+    post(client, f'/subjects/{subject.id}/edit', subject_form(data, subject))  # no colour field: kept
     db.session.refresh(subject)
     assert subject.color == 'magenta'
-    post(client, f'/subjects/edit/{subject.id}', subject_form(data, subject, color=''))  # back to automatic
+    post(client, f'/subjects/{subject.id}/edit', subject_form(data, subject, color=''))  # back to automatic
     db.session.refresh(subject)
     assert subject.color is None
 
 
 def test_an_unknown_colour_is_refused(data, client_for):
     subject = db.session.get(Subject, data.subject_id)
-    response = post(client_for(data.hod), f'/subjects/edit/{subject.id}',
+    response = post(client_for(data.hod), f'/subjects/{subject.id}/edit',
                     subject_form(data, subject, color='#ff0000'), follow_redirects=True)
     assert 'Choose a colour from the list.' in response.get_data(as_text=True)
     db.session.refresh(subject)

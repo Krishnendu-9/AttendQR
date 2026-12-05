@@ -25,14 +25,14 @@ def test_login_redirects_to_requested_page(app, data):
 
 @pytest.mark.parametrize('who, pages', [
     ('principal', {'/': 200, '/account': 200, '/students': 200, '/students/import-template': 200,
-                   '/accounts': 200, '/generate_qr': 200, '/reports': 200, '/departments': 200,
+                   '/accounts': 200, '/sessions': 200, '/reports': 200, '/departments': 200,
                    '/semesters': 200, '/subjects': 200, '/teachers': 200}),
-    ('hod', {'/': 200, '/students': 200, '/accounts': 200, '/generate_qr': 200, '/reports': 200,
+    ('hod', {'/': 200, '/students': 200, '/accounts': 200, '/sessions': 200, '/reports': 200,
              '/departments': 200, '/teachers': 200}),
-    ('teacher', {'/': 200, '/students': 200, '/generate_qr': 200, '/reports': 200, '/subjects': 200,
+    ('teacher', {'/': 200, '/students': 200, '/sessions': 200, '/reports': 200, '/subjects': 200,
                  '/accounts': 403, '/departments': 403, '/teachers': 403}),
     ('student', {'/': 200, '/student/attendance': 200, '/account': 200, '/students': 403,
-                 '/generate_qr': 403, '/reports': 403, '/subjects': 403}),
+                 '/sessions': 403, '/reports': 403, '/subjects': 403}),
 ])
 def test_page_access_by_role(data, client_for, who, pages):
     client = client_for(getattr(data, who))
@@ -67,7 +67,7 @@ def test_student_accounts_cannot_be_created_or_deleted_from_accounts(data, clien
     assert 'Invalid role selected' in response.get_data(as_text=True)
 
     student_account = User.query.filter_by(username=data.student).one()
-    assert post(client, f'/delete_admin/{student_account.id}').status_code == 403
+    assert post(client, f'/accounts/{student_account.id}/delete').status_code == 403
 
 
 def test_hod_only_offers_teacher_accounts(data, client_for):
@@ -86,10 +86,10 @@ def test_principal_account_rules(data, client_for):
     assert "Principal account 'second.principal@gmail.com' added" in html.unescape(response.get_data(as_text=True))
 
     me = User.query.filter_by(username=data.principal).one()
-    assert post(client, f'/delete_admin/{me.id}').status_code == 403
+    assert post(client, f'/accounts/{me.id}/delete').status_code == 403
 
     extra = User.query.filter_by(username='second.principal@gmail.com').one()
-    assert post(client, f'/delete_admin/{extra.id}').status_code == 302
+    assert post(client, f'/accounts/{extra.id}/delete').status_code == 302
     assert db.session.get(User, extra.id) is None
 
 
@@ -118,7 +118,7 @@ def test_account_creation_enforces_password_policy(data, client_for):
 
 def test_hod_cannot_edit_principal(data, client_for):
     principal = User.query.filter_by(username=data.principal).one()
-    response = post(client_for(data.hod), f'/edit_admin/{principal.id}', {'username': 'x@gmail.com'})
+    response = post(client_for(data.hod), f'/accounts/{principal.id}/edit', {'username': 'x@gmail.com'})
     assert response.status_code == 403
 
 
@@ -155,7 +155,7 @@ def test_hod_cannot_see_other_department_students(data, client_for):
     db.session.commit()
     client = client_for(data.hod)
     assert 'Outsider' not in client.get('/students').get_data(as_text=True)
-    assert post(client, f'/students/reset-device/{other_student.id}').status_code == 403
+    assert post(client, f'/students/{other_student.id}/reset-device').status_code == 403
 
 
 def test_without_staff_domains_no_staff_account_can_be_created(app, data, client_for):
@@ -214,11 +214,11 @@ def test_teacher_account_without_a_profile_sees_nothing(app, data, client_for):
 
     client = client_for('ghost@college.example')
     assert 'Hidden Workshop' not in client.get('/').get_data(as_text=True)
-    assert 'Hidden Workshop' not in client.get('/generate_qr').get_data(as_text=True)
-    assert client.get(f'/generate_qr?session_id={orphan.id}').status_code == 403
-    assert client.get(f'/api/session_attendance/{orphan.id}').status_code == 403
-    assert client.get(f'/api/teachers/{data.mca_id}').status_code == 403
-    response = post(client, '/generate_qr', {
+    assert 'Hidden Workshop' not in client.get('/sessions').get_data(as_text=True)
+    assert client.get(f'/sessions?session_id={orphan.id}').status_code == 403
+    assert client.get(f'/api/sessions/{orphan.id}/attendance').status_code == 403
+    assert client.get(f'/api/departments/{data.mca_id}/teachers').status_code == 403
+    response = post(client, '/sessions', {
         'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
         'subject_id': data.subject_id, 'duration': 30,
     })
@@ -235,6 +235,6 @@ def test_hod_without_a_department_manages_no_accounts(app, data, client_for):
     page = client.get('/accounts').get_data(as_text=True)
     assert data.principal not in page and 'loose-teacher@college.example' not in page
     loose = User.query.filter_by(username='loose-teacher@college.example').one()
-    assert post(client, f'/toggle_admin_status/{loose.id}').status_code == 403
-    assert post(client, f'/reset_admin_password/{loose.id}').status_code == 403
+    assert post(client, f'/accounts/{loose.id}/toggle-active').status_code == 403
+    assert post(client, f'/accounts/{loose.id}/reset-password').status_code == 403
     assert client.get('/').status_code == 200

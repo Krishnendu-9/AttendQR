@@ -67,7 +67,7 @@ def test_a_passed_spot_check_says_nothing(data, client_for):
 
 def test_everyone_whose_record_goes_with_a_deleted_session_hears_why(data, client_for):
     class_session = add_session(data, present=[data.student_id, data.student2_id])
-    post(client_for(data.hod), f'/delete_session/{class_session.id}', {'note': 'Started for the wrong class'})
+    post(client_for(data.hod), f'/sessions/{class_session.id}/delete', {'note': 'Started for the wrong class'})
 
     for username in (data.student, data.student2):
         (notice,) = notices(username)

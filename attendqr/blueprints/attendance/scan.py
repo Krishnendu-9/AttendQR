@@ -247,7 +247,7 @@ def _refusal_json(refusal):
     return _json_error(refusal.message, refusal.status)
 
 
-@bp.route('/mark_attendance', methods=['POST'])
+@bp.route('/attend/mark', methods=['POST'])
 def mark_attendance():
     if not current_user.is_authenticated:
         return _json_error('Please log in with your student account before marking attendance.', 401)

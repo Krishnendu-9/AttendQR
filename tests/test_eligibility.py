@@ -124,7 +124,7 @@ def test_promoting_a_class_after_the_lock_keeps_it_in_the_final_eligibility(app,
     post(client_for(data.hod), f'/semesters/{data.sem1_id}/lock')
     for student_id, name, roll_no, email in ((data.student_id, 'Rahul Das', 'MCA001', data.student),
                                              (data.student2_id, 'Priya Sen', 'MCA002', data.student2)):
-        post(client_for(data.principal), f'/students/edit/{student_id}', {
+        post(client_for(data.principal), f'/students/{student_id}/edit', {
             'name': name, 'roll_no': roll_no, 'email': email, 'department_id': data.mca_id,
             'semester_id': data.sem2_id})
     db.session.expire_all()
@@ -133,7 +133,7 @@ def test_promoting_a_class_after_the_lock_keeps_it_in_the_final_eligibility(app,
 
 
 def test_a_student_moved_out_before_the_lock_is_judged_in_their_new_class(app, data, held, client_for):
-    post(client_for(data.principal), f'/students/edit/{data.student_id}', {
+    post(client_for(data.principal), f'/students/{data.student_id}/edit', {
         'name': 'Rahul Das', 'roll_no': 'MCA001', 'email': data.student, 'department_id': data.mca_id,
         'semester_id': data.sem2_id})
     post(client_for(data.hod), f'/semesters/{data.sem1_id}/lock')

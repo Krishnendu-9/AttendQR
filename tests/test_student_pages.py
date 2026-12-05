@@ -37,7 +37,7 @@ def test_teachers_can_add_but_not_edit(data, client_for):
 
 def test_edit_page_is_prefilled_and_posts_to_the_existing_route(data, client_for):
     html = client_for(data.principal).get(f'/students/{data.student_id}/edit').get_data(as_text=True)
-    assert f'action="/students/edit/{data.student_id}"' in html
+    assert f'action="/students/{data.student_id}/edit"' in html
     assert 'value="Rahul Das"' in html and 'value="MCA001"' in html
     assert f'<option value="{data.sem1_id}" selected>' in html
 
@@ -58,36 +58,36 @@ def test_failed_save_keeps_the_input(data, client_for):
 def test_actions_return_to_the_student_page_or_the_list(data, client_for):
     client = client_for(data.principal)
     page = f'/students/{data.student_id}'
-    response = post(client, f'/students/reset-device/{data.student_id}', {'return_to': page})
+    response = post(client, f'/students/{data.student_id}/reset-device', {'return_to': page})
     assert response.headers['Location'] == page
-    response = post(client, f'/students/reset-device/{data.student_id}', {'return_to': '/students?q=rahul&page=2'})
+    response = post(client, f'/students/{data.student_id}/reset-device', {'return_to': '/students?q=rahul&page=2'})
     assert response.headers['Location'] == '/students?q=rahul&page=2'
     for unsafe in ('/accounts', '//evil.example/students', f'/students/{data.student_id}/edit', 'https://evil.example/'):
-        response = post(client, f'/students/reset-device/{data.student_id}', {'return_to': unsafe})
+        response = post(client, f'/students/{data.student_id}/reset-device', {'return_to': unsafe})
         assert response.headers['Location'] == '/students', unsafe
 
 
 def test_edit_and_delete_confirm_with_the_name(data, client_for):
     client = client_for(data.principal)
-    response = post(client, f'/students/edit/{data.student_id}', {
+    response = post(client, f'/students/{data.student_id}/edit', {
         'name': 'Rahul Kumar Das', 'roll_no': 'MCA001', 'email': 'rahul@example.com',
         'department_id': data.mca_id, 'semester_id': data.sem1_id, 'return_to': f'/students/{data.student_id}',
     }, follow_redirects=True)
     assert 'Updated Rahul Kumar Das.' in response.get_data(as_text=True)
-    response = post(client, f'/students/delete/{data.student2_id}', follow_redirects=True)
+    response = post(client, f'/students/{data.student2_id}/delete', follow_redirects=True)
     assert 'Deleted Priya Sen.' in response.get_data(as_text=True)
 
 
 def test_deleting_a_student_with_attendance_needs_a_reason(data, client_for):
     add_session(data, present=[data.student2_id])
     client = client_for(data.principal)
-    response = post(client, f'/students/delete/{data.student2_id}')
+    response = post(client, f'/students/{data.student2_id}/delete')
     assert response.headers['Location'] == f'/students/{data.student2_id}'
     assert db.session.get(Student, data.student2_id) is not None
     view = client.get(response.headers['Location']).get_data(as_text=True)
     assert 'give a reason' in view and 'id="delete-student-dialog"' in view
 
-    post(client, f'/students/delete/{data.student2_id}', {'note': 'Added twice by mistake'})
+    post(client, f'/students/{data.student2_id}/delete', {'note': 'Added twice by mistake'})
     db.session.expire_all()
     assert db.session.get(Student, data.student2_id) is None
     entry = ActivityLog.query.filter_by(action='student_deleted').one()
@@ -120,7 +120,7 @@ def test_changing_a_students_email_moves_their_login_and_says_so(app, data, clie
         login(app.test_client(), data.student, 'wrong-pass1', expect_success=False)
     assert LoginThrottle.query.filter_by(username=data.student).count()
 
-    response = post(client_for(data.principal), f'/students/edit/{data.student_id}', {
+    response = post(client_for(data.principal), f'/students/{data.student_id}/edit', {
         'name': 'Rahul Das', 'roll_no': 'MCA001', 'email': 'rahul.das@example.com',
         'department_id': data.mca_id, 'semester_id': data.sem1_id,
     }, follow_redirects=True)

@@ -19,7 +19,7 @@ def scan_and_mark(app, data, scan_ip=SCAN_IP, mark_ip='127.0.0.9'):
     phone = app.test_client()
     login(phone, data.student)
     phone.get(f'/scan/{make_qr_token(class_session.id)}', environ_base={'REMOTE_ADDR': scan_ip})
-    result = phone.post('/mark_attendance', json={}, environ_base={'REMOTE_ADDR': mark_ip},
+    result = phone.post('/attend/mark', json={}, environ_base={'REMOTE_ADDR': mark_ip},
                         headers={'X-CSRFToken': _csrf(phone)})
     assert result.get_json()['success'] is True
     return class_session, Attendance.query.filter_by(session_id=class_session.id).one()
@@ -44,7 +44,7 @@ def test_ipv4_mapped_addresses_are_stored_as_ipv4(app, data):
 
 def test_staff_see_the_address_in_the_session_view(app, data, client_for):
     class_session, _ = scan_and_mark(app, data)
-    page = client_for(data.teacher).get(f'/generate_qr?session_id={class_session.id}').get_data(as_text=True)
+    page = client_for(data.teacher).get(f'/sessions?session_id={class_session.id}').get_data(as_text=True)
     assert SCAN_IP in page
     assert 'deleted 30 days after the scan' in page
 
@@ -52,9 +52,9 @@ def test_staff_see_the_address_in_the_session_view(app, data, client_for):
 def test_address_is_not_shown_to_students_or_in_the_reports_api(app, data, client_for):
     class_session, _ = scan_and_mark(app, data)
     student = client_for(data.student)
-    assert student.get(f'/generate_qr?session_id={class_session.id}').status_code in (302, 403)
+    assert student.get(f'/sessions?session_id={class_session.id}').status_code in (302, 403)
     assert SCAN_IP not in student.get('/dashboard', follow_redirects=True).get_data(as_text=True)
-    api = client_for(data.teacher).get(f'/api/session_attendance/{class_session.id}')
+    api = client_for(data.teacher).get(f'/api/sessions/{class_session.id}/attendance')
     assert api.status_code == 200 and SCAN_IP not in api.get_data(as_text=True)
 
 
@@ -71,7 +71,7 @@ def test_zero_retention_records_nothing(app, data):
     assert entry.scan_ip is None
     page = app.test_client()
     login(page, data.teacher)
-    assert 'Scan IP addresses' not in page.get(f'/generate_qr?session_id={class_session.id}').get_data(as_text=True)
+    assert 'Scan IP addresses' not in page.get(f'/sessions?session_id={class_session.id}').get_data(as_text=True)
 
 
 def _entry_with_ip(data, days_ago, ip):

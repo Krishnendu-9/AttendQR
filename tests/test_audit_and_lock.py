@@ -68,7 +68,7 @@ def test_deleting_an_account_does_not_look_like_tampering(data, client_for):
     assert written >= 3
 
     # Deleting the account sets actor_user_id to NULL on its entries (a foreign key cascade).
-    post(client_for(data.principal), f'/delete_admin/{hod_id}')
+    post(client_for(data.principal), f'/accounts/{hod_id}/delete')
     db.session.expire_all()
     assert db.session.get(User, hod_id) is None
     assert ActivityLog.query.filter_by(actor_username=data.hod, actor_user_id=None).count() == written
@@ -208,14 +208,14 @@ def test_nothing_in_a_locked_semester_can_change(data, client_for):
     lock(hod, data)
 
     refused = 'is locked'
-    assert refused in page(post(hod, '/generate_qr', {'department_id': data.mca_id, 'semester_id': data.sem1_id,
+    assert refused in page(post(hod, '/sessions', {'department_id': data.mca_id, 'semester_id': data.sem1_id,
                                                       'subject_id': data.subject_id, 'teacher_id': data.teacher_id,
                                                       'duration': 10}, follow_redirects=True))
     assert refused in page(post(hod, f'/sessions/{class_session.id}/attendance',
                                 {'student_id': data.student2_id, 'note': 'phone died'}, follow_redirects=True))
     assert refused in page(post(hod, f'/sessions/{class_session.id}/attendance/{entry_id}/remove',
                                 {'note': 'mistake'}, follow_redirects=True))
-    assert refused in page(post(hod, f'/delete_session/{class_session.id}', {'note': 'x'}, follow_redirects=True))
+    assert refused in page(post(hod, f'/sessions/{class_session.id}/delete', {'note': 'x'}, follow_redirects=True))
     assert refused in page(post(hod, f'/sessions/{class_session.id}/spot-checks', follow_redirects=True))
     assert refused in page(post(client_for(data.principal), f'/leave/{leave.id}/decide', {'decision': 'approve'},
                                 follow_redirects=True))
@@ -239,7 +239,7 @@ def test_a_lock_after_the_scan_is_shown_before_the_student_confirms(data, client
     text = page(attend)
     assert 'Attendance Locked' in text and 'Mark My Attendance' not in text
     # The scan grant is spent: confirming afterwards asks for a new scan.
-    confirm = post_json(student, '/mark_attendance')
+    confirm = post_json(student, '/attend/mark')
     assert confirm.status_code == 410 and 'Scan the QR code' in confirm.get_json()['message']
     db.session.expire_all()
     assert class_session.attendances == []
@@ -249,7 +249,7 @@ def test_the_session_view_shows_the_lock_instead_of_corrections(data, client_for
     class_session = add_session(data, present=[data.student_id])
     hod = client_for(data.hod)
     lock(hod, data)
-    text = page(hod.get(f'/generate_qr?session_id={class_session.id}'))
+    text = page(hod.get(f'/sessions?session_id={class_session.id}'))
     assert 'Attendance locked' in text and 'Mark a student present' not in text
 
 
@@ -257,7 +257,7 @@ def test_the_session_view_shows_the_lock_instead_of_corrections(data, client_for
 
 def move_to_sem2(data, student_id, name='Priya Sen', roll_no='MCA002', email='priya@example.com'):
     """Move a student to Semester 2 as the Principal does from the edit page (keeps the class history)."""
-    post(data.principal_client, f'/students/edit/{student_id}', {
+    post(data.principal_client, f'/students/{student_id}/edit', {
         'name': name, 'roll_no': roll_no, 'email': email, 'department_id': data.mca_id, 'semester_id': data.sem2_id,
     })
 
@@ -265,12 +265,12 @@ def move_to_sem2(data, student_id, name='Priya Sen', roll_no='MCA002', email='pr
 def test_a_student_of_a_locked_semester_cannot_be_deleted(data, client_for):
     hod = client_for(data.hod)
     lock(hod, data)
-    text = page(post(hod, f'/students/delete/{data.student2_id}', follow_redirects=True))
+    text = page(post(hod, f'/students/{data.student2_id}/delete', follow_redirects=True))
     assert 'cannot be deleted' in text and 'is locked' in text
     assert db.session.get(Student, data.student2_id) is not None
     # The student's page says why, and offers no Delete.
     view = page(hod.get(f'/students/{data.student2_id}'))
-    assert 'This student cannot be deleted' in view and '/students/delete/' not in view
+    assert 'This student cannot be deleted' in view and f'/students/{data.student2_id}/delete' not in view
 
 
 def test_a_student_moved_out_of_a_locked_semester_cannot_be_deleted(data, client_for):
@@ -278,12 +278,12 @@ def test_a_student_moved_out_of_a_locked_semester_cannot_be_deleted(data, client
     move_to_sem2(data, data.student2_id)
     lock(client_for(data.hod), data)  # Semester 1, which the student has left
 
-    text = page(post(client_for(data.hod), f'/students/delete/{data.student2_id}', follow_redirects=True))
+    text = page(post(client_for(data.hod), f'/students/{data.student2_id}/delete', follow_redirects=True))
     assert 'cannot be deleted' in text
     assert db.session.get(Student, data.student2_id) is not None
     # Once Semester 1 is unlocked again, the student can be deleted.
     post(data.principal_client, f'/semesters/{data.sem1_id}/unlock', {'note': 'Correction'})
-    post(client_for(data.hod), f'/students/delete/{data.student2_id}')
+    post(client_for(data.hod), f'/students/{data.student2_id}/delete')
     db.session.expire_all()
     assert db.session.get(Student, data.student2_id) is None
 

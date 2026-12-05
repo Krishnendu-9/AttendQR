@@ -101,9 +101,9 @@ def test_a_route_that_forgets_the_check_is_stopped_with_the_usual_message(data, 
     hod = client_for(data.hod)
     response = post(hod, f'/sessions/{class_session.id}/attendance',
                     {'student_id': data.student2_id, 'note': 'phone died'},
-                    headers={'Referer': f'http://localhost/generate_qr?session_id={class_session.id}'})
+                    headers={'Referer': f'http://localhost/sessions?session_id={class_session.id}'})
     assert response.status_code == 302
-    assert response.headers['Location'] == f'/generate_qr?session_id={class_session.id}'
+    assert response.headers['Location'] == f'/sessions?session_id={class_session.id}'
     assert 'is locked' in html.unescape(hod.get(response.headers['Location']).get_data(as_text=True))
     db.session.expire_all()
     assert Attendance.query.filter_by(session_id=class_session.id).count() == 1
@@ -115,7 +115,7 @@ def test_students_cannot_be_added_to_a_locked_semester(data, locked, client_for)
                                        'department_id': data.mca_id, 'semester_id': data.sem1_id},
                     follow_redirects=True)
     assert 'cannot be added to a locked semester' in html.unescape(response.get_data(as_text=True))
-    response = post(hod, f'/students/edit/{db.session.query(Student.id).filter_by(roll_no="MCA201").scalar()}', {
+    response = post(hod, f'/students/{db.session.query(Student.id).filter_by(roll_no="MCA201").scalar()}/edit', {
         'name': 'Late Joiner', 'roll_no': 'MCA201', 'email': 'late@example.com',
         'department_id': data.mca_id, 'semester_id': data.sem1_id,
     }, follow_redirects=True)

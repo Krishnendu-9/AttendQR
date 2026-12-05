@@ -105,5 +105,5 @@ def test_only_staff_who_can_open_the_session_can_check(data, client_for):
 def test_deleting_a_session_removes_its_checks(data, client_for):
     class_session, _ = class_of(data, 0)
     post(client_for(data.teacher), f'/sessions/{class_session.id}/spot-checks')
-    post(client_for(data.hod), f'/delete_session/{class_session.id}', {'note': 'Created by mistake'})
+    post(client_for(data.hod), f'/sessions/{class_session.id}/delete', {'note': 'Created by mistake'})
     assert SpotCheck.query.count() == 0

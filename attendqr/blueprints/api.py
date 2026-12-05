@@ -37,7 +37,7 @@ def _subject_json(subject, include_semester=False):
     return data
 
 
-@bp.route('/semesters/<int:department_id>')
+@bp.route('/departments/<int:department_id>/semesters')
 @login_required
 @role_required(*STAFF_ROLES)
 def semesters(department_id):
@@ -47,7 +47,7 @@ def semesters(department_id):
     return jsonify([{'id': r.id, 'name': r.name} for r in rows])
 
 
-@bp.route('/subjects/<int:semester_id>')
+@bp.route('/semesters/<int:semester_id>/subjects')
 @login_required
 @role_required(*STAFF_ROLES)
 def subjects(semester_id):
@@ -64,7 +64,7 @@ def subjects(semester_id):
     return jsonify([_subject_json(r) for r in rows])
 
 
-@bp.route('/department-subjects/<int:department_id>')
+@bp.route('/departments/<int:department_id>/subjects')
 @login_required
 @role_required('principal', 'hod')
 def department_subjects(department_id):
@@ -79,7 +79,7 @@ def department_subjects(department_id):
     return jsonify([_subject_json(r, include_semester=True) for r in rows])
 
 
-@bp.route('/groups/<int:semester_id>')
+@bp.route('/semesters/<int:semester_id>/groups')
 @login_required
 @role_required(*STAFF_ROLES)
 def groups(semester_id):
@@ -90,7 +90,7 @@ def groups(semester_id):
                     for s in group_summaries(semester_id)])
 
 
-@bp.route('/teachers/<int:department_id>')
+@bp.route('/departments/<int:department_id>/teachers')
 @login_required
 @role_required(*STAFF_ROLES)
 def teachers(department_id):
@@ -102,7 +102,7 @@ def teachers(department_id):
     return jsonify([{'id': r.id, 'name': r.name} for r in rows.order_by(Teacher.name)])
 
 
-@bp.route('/session/<int:id>/qr')
+@bp.route('/sessions/<int:id>/qr')
 @login_required
 @role_required(*STAFF_ROLES)
 def session_qr(id):
@@ -124,7 +124,7 @@ def session_qr(id):
     })
 
 
-@bp.route('/session_attendance/<int:session_id>')
+@bp.route('/sessions/<int:session_id>/attendance')
 @login_required
 @role_required(*STAFF_ROLES)
 def session_attendance(session_id):

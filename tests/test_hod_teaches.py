@@ -14,7 +14,7 @@ from conftest import post
 def edit_hod(client, account, data, **values):
     form = {'username': account.username, 'department_id': data.mca_id}
     form.update(values)
-    return post(client, f'/edit_admin/{account.id}', form, follow_redirects=True)
+    return post(client, f'/accounts/{account.id}/edit', form, follow_redirects=True)
 
 
 def hod_account(data):

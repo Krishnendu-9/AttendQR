@@ -19,7 +19,7 @@ from conftest import add_session, post
 def move(client, student, semester_id, **changes):
     form = {'name': student.name, 'roll_no': student.roll_no, 'email': student.email, 'semester_id': semester_id}
     form.update(changes)
-    return post(client, f'/students/edit/{student.id}', form)
+    return post(client, f'/students/{student.id}/edit', form)
 
 
 def report_filters(data, semester_id=None):
@@ -94,7 +94,7 @@ def test_old_session_can_still_be_corrected_for_moved_student(data, client_for):
     move(client, db.session.get(Student, data.student_id), data.sem2_id)
     after = add_session(data)
 
-    page = client.get(f'/generate_qr?session_id={before.id}').get_data(as_text=True)
+    page = client.get(f'/sessions?session_id={before.id}').get_data(as_text=True)
     assert 'Rahul Das' in page
     post(client, f'/sessions/{before.id}/attendance', {'student_id': data.student_id, 'note': 'Was in class'})
     assert Attendance.query.filter_by(session_id=before.id, student_id=data.student_id).count() == 1

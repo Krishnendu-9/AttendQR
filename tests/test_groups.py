@@ -131,19 +131,19 @@ def test_only_members_can_scan_into_a_groups_session(data, client_for, labs):
     priya = client_for(data.student2)
     attend = priya.get(f'/scan/{make_qr_token(live.id)}', follow_redirects=True)
     assert attend.status_code == 403 and 'only for Gr-1 of' in page(attend)
-    result = post_json(priya, '/mark_attendance')
+    result = post_json(priya, '/attend/mark')
     assert result.status_code == 403 and 'only for Gr-1' in result.get_json()['message']
 
     rahul = client_for(data.student)
     rahul.get(f'/scan/{make_qr_token(live.id)}')
-    assert post_json(rahul, '/mark_attendance').get_json()['success'] is True
+    assert post_json(rahul, '/attend/mark').get_json()['success'] is True
 
 
 def test_staff_can_mark_only_members_present(data, client_for, labs):
     gr1, _, _ = labs
     live = add_session(data, subject_id=data.subject2_id, group_id=gr1.id)
     teacher = client_for(data.teacher)
-    shown = page(teacher.get(f'/generate_qr?session_id={live.id}'))
+    shown = page(teacher.get(f'/sessions?session_id={live.id}'))
     assert 'Rahul Das' in shown and 'Priya Sen' not in shown.split('manual_student')[1].split('</select>')[0]
 
     response = post(teacher, f'/sessions/{live.id}/attendance', {'student_id': data.student2_id, 'note': 'x'},
@@ -174,13 +174,13 @@ def test_a_session_can_be_started_for_a_group(data, client_for, labs):
     teacher = client_for(data.teacher)
     form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
             'subject_id': data.subject2_id, 'duration': 30, 'group_id': gr1.id}
-    assert post(teacher, '/generate_qr', form).status_code == 302
+    assert post(teacher, '/sessions', form).status_code == 302
     created = ClassSession.query.order_by(ClassSession.id.desc()).first()
     assert created.group_id == gr1.id
-    assert 'MCA102 - Networks · Gr-1' in page(teacher.get(f'/generate_qr?session_id={created.id}'))
+    assert 'MCA102 - Networks · Gr-1' in page(teacher.get(f'/sessions?session_id={created.id}'))
     assert "for Gr-1." in ActivityLog.query.filter_by(action='qr_session_created').one().description
 
-    groups = teacher.get(f'/api/groups/{data.sem1_id}').get_json()
+    groups = teacher.get(f'/api/semesters/{data.sem1_id}/groups').get_json()
     assert [(g['name'], g['members']) for g in groups] == [('Gr-1', 1), ('Gr-2', 1)]
 
 
@@ -190,7 +190,7 @@ def test_a_group_from_another_class_is_refused(data, client_for):
     db.session.commit()
     form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
             'subject_id': data.subject_id, 'duration': 30, 'group_id': other.id}
-    response = post(client_for(data.teacher), '/generate_qr', form, follow_redirects=True)
+    response = post(client_for(data.teacher), '/sessions', form, follow_redirects=True)
     assert 'does not belong to the selected semester' in page(response)
     assert ClassSession.query.count() == 0
 
@@ -265,7 +265,7 @@ def test_range_parsing_and_matching():
 
 def test_moving_a_student_ends_their_groups_in_the_old_class(data, client_for, labs):
     hod = client_for(data.hod)
-    post(hod, f'/students/edit/{data.student_id}', {
+    post(hod, f'/students/{data.student_id}/edit', {
         'name': 'Rahul Das', 'roll_no': 'MCA001', 'email': 'rahul@example.com', 'semester_id': data.sem2_id,
     })
     assert ClassGroupMember.query.filter_by(student_id=data.student_id).one().left_at is not None
@@ -285,7 +285,7 @@ def test_scope_of_the_groups_pages(data, client_for, labs):
     other_hod = client_for(data.other_teacher)
     assert other_hod.get(f'/semesters/{data.sem1_id}/groups').status_code == 403
     assert client_for(data.student).get(f'/semesters/{data.sem1_id}/groups').status_code == 403
-    assert client_for(data.other_teacher).get(f'/api/groups/{data.sem1_id}').status_code == 403
+    assert client_for(data.other_teacher).get(f'/api/semesters/{data.sem1_id}/groups').status_code == 403
 
 
 def test_another_departments_hod_cannot_manage_groups(data, client_for, labs):

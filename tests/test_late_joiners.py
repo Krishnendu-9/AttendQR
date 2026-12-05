@@ -83,7 +83,7 @@ def test_a_class_attended_before_joining_still_counts(app, data):
 def test_late_joiner_can_be_marked_for_an_earlier_session(data, client_for):
     before = add_session(data, days_ago=3)
     late_joiner(data, days_ago=2)
-    html = client_for(data.hod).get(f'/generate_qr?session_id={before.id}').get_data(as_text=True)
+    html = client_for(data.hod).get(f'/sessions?session_id={before.id}').get_data(as_text=True)
     assert 'Neha Roy' in html
 
 
@@ -115,7 +115,7 @@ def test_moving_keeps_when_they_joined_the_old_class(app, data, client_for):
     db.session.commit()
 
     form = {'name': student.name, 'roll_no': student.roll_no, 'email': student.email, 'semester_id': data.sem2_id}
-    post(client_for(data.hod), f'/students/edit/{student.id}', form)
+    post(client_for(data.hod), f'/students/{student.id}/edit', form)
 
     history = StudentClassHistory.query.one()
     assert history.joined_at == joined and history.left_at is not None

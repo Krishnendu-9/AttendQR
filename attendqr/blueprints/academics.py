@@ -93,7 +93,7 @@ def departments():
     return render_template('departments.html', departments=ordered_departments_query().all())
 
 
-@bp.route('/departments/edit/<int:id>', methods=['POST'])
+@bp.route('/departments/<int:id>/edit', methods=['POST'])
 @login_required
 @role_required('principal')
 def edit_department(id):
@@ -117,7 +117,7 @@ def edit_department(id):
     return redirect(url_for('academics.departments'))
 
 
-@bp.route('/departments/delete/<int:id>', methods=['POST'])
+@bp.route('/departments/<int:id>/delete', methods=['POST'])
 @login_required
 @role_required('principal')
 def delete_department(id):
@@ -182,7 +182,7 @@ def semesters():
     return render_template('semesters.html', semesters=semester_rows, departments=ordered_departments_query().all())
 
 
-@bp.route('/semesters/edit/<int:id>', methods=['POST'])
+@bp.route('/semesters/<int:id>/edit', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def edit_semester(id):
@@ -266,7 +266,7 @@ def unlock_semester(id):
     return redirect(url_for('academics.semesters'))
 
 
-@bp.route('/semesters/delete/<int:id>', methods=['POST'])
+@bp.route('/semesters/<int:id>/delete', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def delete_semester(id):
@@ -406,7 +406,7 @@ def subjects():
     )
 
 
-@bp.route('/subjects/edit/<int:id>', methods=['POST'])
+@bp.route('/subjects/<int:id>/edit', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def edit_subject(id):
@@ -452,7 +452,7 @@ def edit_subject(id):
     return redirect(url_for('academics.subjects'))
 
 
-@bp.route('/subjects/delete/<int:id>', methods=['POST'])
+@bp.route('/subjects/<int:id>/delete', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def delete_subject(id):
@@ -491,7 +491,7 @@ def _teacher_links_block(teacher, label):
     return describe_delete_block(label, links) if any(links.values()) else None
 
 
-@bp.route('/teachers/edit/<int:id>', methods=['POST'])
+@bp.route('/teachers/<int:id>/edit', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def edit_teacher(id):
@@ -557,7 +557,7 @@ def edit_teacher(id):
     return redirect(url_for('academics.teachers'))
 
 
-@bp.route('/teachers/delete/<int:id>', methods=['POST'])
+@bp.route('/teachers/<int:id>/delete', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def delete_teacher(id):

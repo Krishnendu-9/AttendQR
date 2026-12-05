@@ -63,8 +63,8 @@ AttendQR/
                         views.py (My routine, a class's week), changes.py (starting a class, one-date changes,
                         extra classes); common.py holds who may see or edit what
       students.py       Student records, import, password and device resets, leaving the college
-      attendance/       QR attendance, one blueprint: sessions.py (/generate_qr, corrections, spot checks) and
-                        scan.py (the student's /scan, /attend, /mark_attendance)
+      attendance/       QR attendance, one blueprint: sessions.py (/sessions, corrections, spot checks) and
+                        scan.py (the student's /scan, /attend, /attend/mark)
       reports.py        Reports, detailed view, exports, analytics, integrity, exam eligibility
       leave.py          Leave requests: students apply, the HOD or Principal decides (/leave)
       accounts.py       Staff account management (/accounts)

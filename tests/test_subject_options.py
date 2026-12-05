@@ -43,7 +43,7 @@ def test_a_subject_can_be_created_that_does_not_count(data, client_for):
     assert subject.counts_towards_attendance is False
     assert 'does not count towards attendance' in ActivityLog.query.filter_by(action='subject_created').one().description
 
-    post(hod, f'/subjects/edit/{subject.id}', subject_form(data, counts_towards_attendance=['0', '1']))
+    post(hod, f'/subjects/{subject.id}/edit', subject_form(data, counts_towards_attendance=['0', '1']))
     assert db.session.get(Subject, subject.id).counts_towards_attendance is True
 
 
@@ -98,18 +98,18 @@ def co_teacher(data):
 
 def test_hod_adds_a_co_teacher_and_it_is_logged(data, client_for):
     mitali = co_teacher(data)
-    post(client_for(data.hod), f'/subjects/edit/{data.subject2_id}', subject_form(
+    post(client_for(data.hod), f'/subjects/{data.subject2_id}/edit', subject_form(
         data, paper_code='MCA102', name='Networks', co_teacher_ids=[mitali.id, data.teacher_id]))
     subject = db.session.get(Subject, data.subject2_id)
     assert [t.name for t in subject.co_teachers] == ['Mitali Ghosh']  # the main teacher is not repeated
     assert 'co-teachers: Mitali Ghosh' in ActivityLog.query.filter_by(action='subject_updated').one().description
-    assert client_for(data.hod).get(f'/api/subjects/{data.sem1_id}').get_json()[1]['co_teachers'] == [
+    assert client_for(data.hod).get(f'/api/semesters/{data.sem1_id}/subjects').get_json()[1]['co_teachers'] == [
         {'id': mitali.id, 'name': 'Mitali Ghosh'}]
 
 
 def test_a_co_teacher_from_another_department_is_refused(data, client_for):
     other = Teacher.query.filter_by(email='ravi@college.example').one()
-    response = post(client_for(data.principal), f'/subjects/edit/{data.subject2_id}', subject_form(
+    response = post(client_for(data.principal), f'/subjects/{data.subject2_id}/edit', subject_form(
         data, paper_code='MCA102', name='Networks', co_teacher_ids=[other.id]), follow_redirects=True)
     assert "Co-teachers must be teachers of the subject's department." in page(response)
     assert db.session.get(Subject, data.subject2_id).co_teachers == []
@@ -125,10 +125,10 @@ def test_a_co_teacher_runs_and_corrects_the_shared_class(data, client_for):
 
     form = {'class_mode': 'regular', 'department_id': data.mca_id, 'semester_id': data.sem1_id,
             'subject_id': subject.id, 'duration': 30}
-    assert post(client, '/generate_qr', form).status_code == 302
+    assert post(client, '/sessions', form).status_code == 302
     assert ClassSession.query.order_by(ClassSession.id.desc()).first().teacher_id == mitali.id
 
-    assert client.get(f'/generate_qr?session_id={main_teachers_session.id}').status_code == 200
+    assert client.get(f'/sessions?session_id={main_teachers_session.id}').status_code == 200
     post(client, f'/sessions/{main_teachers_session.id}/attendance', {'student_id': data.student_id, 'note': 'Dead phone'})
     assert Attendance.query.filter_by(session_id=main_teachers_session.id).count() == 1
     reports = page(client.get(f'/reports?department_id={data.mca_id}&semester_id={data.sem1_id}'))
@@ -136,9 +136,9 @@ def test_a_co_teacher_runs_and_corrects_the_shared_class(data, client_for):
 
     # But not DBMS, which she does not teach.
     dbms = add_session(data)
-    assert client.get(f'/generate_qr?session_id={dbms.id}').status_code == 403
+    assert client.get(f'/sessions?session_id={dbms.id}').status_code == 403
     form['subject_id'] = data.subject_id
-    assert post(client, '/generate_qr', form).status_code == 403
+    assert post(client, '/sessions', form).status_code == 403
 
 
 def test_co_teaching_counts_as_teaching_the_class(data, client_for):
@@ -148,7 +148,7 @@ def test_co_teaching_counts_as_teaching_the_class(data, client_for):
     db.session.get(Subject, data.subject2_id).co_teachers = [mitali]
     db.session.commit()
     assert client.get(f'/semesters/{data.sem1_id}/groups').status_code == 200
-    assert post(client, f'/students/reset-device/{data.student_id}').status_code == 302  # may reset in a taught class
+    assert post(client, f'/students/{data.student_id}/reset-device').status_code == 302  # may reset in a taught class
 
 
 # ── Default group ────────────────────────────────────────────
@@ -160,12 +160,12 @@ def test_a_subject_can_be_only_for_one_group(data, client_for):
     db.session.commit()
     hod = client_for(data.hod)
 
-    post(hod, f'/subjects/edit/{data.subject2_id}', subject_form(data, paper_code='MCA102', name='Networks',
+    post(hod, f'/subjects/{data.subject2_id}/edit', subject_form(data, paper_code='MCA102', name='Networks',
                                                                 group_id=group.id))
     assert db.session.get(Subject, data.subject2_id).group_id == group.id
-    assert hod.get(f'/api/subjects/{data.sem1_id}').get_json()[1]['group_id'] == group.id
+    assert hod.get(f'/api/semesters/{data.sem1_id}/subjects').get_json()[1]['group_id'] == group.id
 
-    response = post(hod, f'/subjects/edit/{data.subject2_id}', subject_form(
+    response = post(hod, f'/subjects/{data.subject2_id}/edit', subject_form(
         data, paper_code='MCA102', name='Networks', group_id=other_semester_group.id), follow_redirects=True)
     assert "The group must belong to the subject's semester." in page(response)
 
@@ -181,9 +181,9 @@ def test_teacher_short_names_default_to_initials():
 
 def test_hod_sets_a_teacher_short_name(data, client_for):
     form = {'name': 'Asha Teacher', 'email': 'asha@college.example', 'department_id': data.mca_id, 'short_name': 'AT'}
-    post(client_for(data.hod), f'/teachers/edit/{data.teacher_id}', form)
+    post(client_for(data.hod), f'/teachers/{data.teacher_id}/edit', form)
     assert db.session.get(Teacher, data.teacher_id).short_name == 'AT'
-    response = post(client_for(data.hod), f'/teachers/edit/{data.teacher_id}', dict(form, short_name='TOO-LONG-NAME'),
+    response = post(client_for(data.hod), f'/teachers/{data.teacher_id}/edit', dict(form, short_name='TOO-LONG-NAME'),
                     follow_redirects=True)
     assert 'Keep the short name to 10 characters' in page(response)
 
@@ -194,6 +194,6 @@ def test_the_short_name_is_edited_with_the_teachers_account(data, client_for):
     account = User.query.filter_by(username=data.teacher).one()
     form = {'username': data.teacher, 'teacher_name': 'Asha Teacher', 'department_id': data.mca_id,
             'teacher_short_name': 'AKT'}
-    post(client_for(data.hod), f'/edit_admin/{account.id}', form)
+    post(client_for(data.hod), f'/accounts/{account.id}/edit', form)
     assert db.session.get(Teacher, data.teacher_id).short_name == 'AKT'
     assert 'AKT' in page(client_for(data.hod).get('/teachers'))

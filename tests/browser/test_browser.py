@@ -84,7 +84,7 @@ def sign_in(page: Page, base_url, username):
 
 def start_session(page: Page, base_url):
     """As the teacher: start a 30-minute C101 session from the form; returns the scan link shown."""
-    page.goto(f'{base_url}/generate_qr')
+    page.goto(f'{base_url}/sessions')
     department = page.locator('#dept_select option', has_text='MCA').first.get_attribute('value')
     page.locator('#dept_select').select_option(department)
     # The semesters and subjects come from the API after each choice.
@@ -167,7 +167,7 @@ PAGES = [
     (STUDENT, '/leave'),
     (STUDENT, '/routine/me?week={cancelled}'),
     (TEACHER, '/'),
-    (TEACHER, '/generate_qr'),
+    (TEACHER, '/sessions'),
     (TEACHER, '/students'),
     (TEACHER, '/routine/me?week={cancelled}'),
     (HOD, '/'),

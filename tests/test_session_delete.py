@@ -6,7 +6,7 @@ from conftest import add_session, post
 
 def delete(client, class_session, note=None):
     data = {'note': note} if note is not None else {}
-    return post(client, f'/delete_session/{class_session.id}', data)
+    return post(client, f'/sessions/{class_session.id}/delete', data)
 
 
 def test_teacher_deletes_session_without_attendance(data, client_for):
@@ -52,8 +52,8 @@ def test_session_view_hides_delete_from_teacher_once_attendance_exists(data, cli
     empty = add_session(data)
     taken = add_session(data, present=[data.student_id])
     teacher = client_for(data.teacher)
-    assert f'/delete_session/{empty.id}' in teacher.get(f'/generate_qr?session_id={empty.id}').get_data(as_text=True)
-    assert f'/delete_session/{taken.id}' not in teacher.get(f'/generate_qr?session_id={taken.id}').get_data(as_text=True)
+    assert f'/sessions/{empty.id}/delete' in teacher.get(f'/sessions?session_id={empty.id}').get_data(as_text=True)
+    assert f'/sessions/{taken.id}/delete' not in teacher.get(f'/sessions?session_id={taken.id}').get_data(as_text=True)
 
-    hod_page = client_for(data.hod).get(f'/generate_qr?session_id={taken.id}').get_data(as_text=True)
-    assert f'data-action="/delete_session/{taken.id}"' in hod_page and 'deleteSessionModal' in hod_page
+    hod_page = client_for(data.hod).get(f'/sessions?session_id={taken.id}').get_data(as_text=True)
+    assert f'data-action="/sessions/{taken.id}/delete"' in hod_page and 'deleteSessionModal' in hod_page

@@ -85,7 +85,7 @@ def index():
     )
 
 
-@bp.route('/edit_admin/<int:id>', methods=['POST'])
+@bp.route('/accounts/<int:id>/edit', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def edit(id):
@@ -106,7 +106,7 @@ def edit(id):
     return redirect(url_for('accounts.index'))
 
 
-@bp.route('/delete_admin/<int:id>', methods=['POST'])
+@bp.route('/accounts/<int:id>/delete', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def delete(id):
@@ -123,7 +123,7 @@ def delete(id):
     return redirect(url_for('accounts.index'))
 
 
-@bp.route('/toggle_admin_status/<int:id>', methods=['POST'])
+@bp.route('/accounts/<int:id>/toggle-active', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def toggle_status(id):
@@ -161,7 +161,7 @@ def _own_password_error(account):
     return None
 
 
-@bp.route('/reset_admin_password/<int:id>', methods=['POST'])
+@bp.route('/accounts/<int:id>/reset-password', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def reset_password(id):

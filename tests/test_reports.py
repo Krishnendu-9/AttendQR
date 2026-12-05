@@ -87,7 +87,7 @@ def test_teacher_cannot_export_other_department(data, client_for):
 def test_semesters_sort_naturally(data, client_for):
     db.session.add(Semester(name='Semester 10', department_id=data.mca_id))
     db.session.commit()
-    names = [s['name'] for s in client_for(data.principal).get(f'/api/semesters/{data.mca_id}').get_json()]
+    names = [s['name'] for s in client_for(data.principal).get(f'/api/departments/{data.mca_id}/semesters').get_json()]
     assert names == ['Semester 1', 'Semester 2', 'Semester 10']
     assert sorted(['Sem 10', 'Sem 2', 'Sem 1'], key=natural_key) == ['Sem 1', 'Sem 2', 'Sem 10']
 

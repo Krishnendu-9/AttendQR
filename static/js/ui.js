@@ -181,7 +181,7 @@
   });
 
   // ── Add / edit dialogs ────────────────────────────────────
-  /* <button data-record-dialog="subject-dialog" data-action="/subjects/edit/3" data-title="Edit subject"
+  /* <button data-record-dialog="subject-dialog" data-action="/subjects/3/edit" data-title="Edit subject"
    *         data-submit="Save changes" data-values='{"name": "DBMS", "semester_id": 2}'>
    * opens <dialog id="subject-dialog"> with its form reset, pointed at data-action and filled by field name.
    * The form then receives a "record:filled" event (detail = values) for dependent selects. */

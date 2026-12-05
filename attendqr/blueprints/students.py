@@ -394,7 +394,7 @@ def import_template():
     )
 
 
-@bp.route('/students/edit/<int:id>', methods=['POST'])
+@bp.route('/students/<int:id>/edit', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def edit(id):
@@ -431,7 +431,7 @@ def edit(id):
     return back_to_list()
 
 
-@bp.route('/students/delete/<int:id>', methods=['POST'])
+@bp.route('/students/<int:id>/delete', methods=['POST'])
 @login_required
 @role_required('principal', 'hod')
 def delete(id):
@@ -463,7 +463,7 @@ def delete(id):
     return back_to_list()
 
 
-@bp.route('/students/reset-password/<int:id>', methods=['POST'])
+@bp.route('/students/<int:id>/reset-password', methods=['POST'])
 @login_required
 @role_required('principal', 'hod', 'teacher')
 def reset_password(id):
@@ -498,7 +498,7 @@ def reset_password(id):
                                    f"The password for {student.name} was reset, and every device they used is signed out.")
 
 
-@bp.route('/students/reset-device/<int:id>', methods=['POST'])
+@bp.route('/students/<int:id>/reset-device', methods=['POST'])
 @login_required
 @role_required('principal', 'hod', 'teacher')
 def reset_device(id):

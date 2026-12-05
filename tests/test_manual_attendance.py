@@ -17,7 +17,7 @@ def test_teacher_marks_student_present_with_reason(data, client_for):
     class_session = add_session(data)
     response = mark(client_for(data.teacher), class_session, data.student_id)
     assert response.status_code == 302
-    assert response.headers['Location'].endswith(f'/generate_qr?session_id={class_session.id}#qr-attendance')
+    assert response.headers['Location'].endswith(f'/sessions?session_id={class_session.id}#qr-attendance')
 
     entry = Attendance.query.filter_by(session_id=class_session.id, student_id=data.student_id).one()
     teacher_account = User.query.filter_by(username=data.teacher).one()
@@ -35,7 +35,7 @@ def test_reason_is_required(data, client_for):
     response = mark(client_for(data.teacher), class_session, data.student_id, note='   ')
     assert response.status_code == 302
     assert Attendance.query.count() == 0
-    page = client_for(data.teacher).get(f'/generate_qr?session_id={class_session.id}')
+    page = client_for(data.teacher).get(f'/sessions?session_id={class_session.id}')
     assert page.status_code == 200
 
 
@@ -105,7 +105,7 @@ def test_remove_rejects_entry_from_another_session(data, client_for):
 
 def test_session_page_offers_only_unmarked_students(data, client_for):
     class_session = add_session(data, present=[data.student_id])
-    html = client_for(data.teacher).get(f'/generate_qr?session_id={class_session.id}').get_data(as_text=True)
+    html = client_for(data.teacher).get(f'/sessions?session_id={class_session.id}').get_data(as_text=True)
     picker = html.split('id="manual_student"')[1].split('</select>')[0]
     assert 'Priya Sen' in picker and 'Rahul Das' not in picker and 'Late Joiner' not in picker
 
@@ -118,7 +118,7 @@ def test_manual_entries_are_labelled_in_reports(data, client_for):
     detailed = teacher.get(f'/reports/detailed?department_id={data.mca_id}&semester_id={data.sem1_id}')
     assert '>P*</span>' in detailed.get_data(as_text=True)
 
-    api = teacher.get(f'/api/session_attendance/{class_session.id}').get_json()
+    api = teacher.get(f'/api/sessions/{class_session.id}/attendance').get_json()
     sources = {a['student_name']: (a['source'], a['marked_by']) for a in api['attendances']}
     assert sources == {'Rahul Das': ('manual', data.teacher), 'Priya Sen': ('scan', '')}
 
@@ -151,10 +151,10 @@ def test_deleting_staff_account_keeps_their_manual_entries(data, client_for):
     class_session = add_session(data)
     mark(client_for(data.hod), class_session, data.student_id)
     hod = User.query.filter_by(username=data.hod).one()
-    assert post(client_for(data.principal), f'/delete_admin/{hod.id}').status_code == 302
+    assert post(client_for(data.principal), f'/accounts/{hod.id}/delete').status_code == 302
 
     db.session.expire_all()
     entry = Attendance.query.one()
     assert entry.source == 'manual' and entry.marked_by_user_id is None
-    page = client_for(data.teacher).get(f'/generate_qr?session_id={class_session.id}').get_data(as_text=True)
+    page = client_for(data.teacher).get(f'/sessions?session_id={class_session.id}').get_data(as_text=True)
     assert 'Deleted account' in page

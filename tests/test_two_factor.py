@@ -127,7 +127,7 @@ def test_the_code_step_expires_and_ends_with_a_password_reset(app, data, client_
     assert client.get('/login/two-step').headers['Location'].endswith('/login')
 
     client, _ = password_step(app, data.hod)
-    post(client_for(data.principal), f"/reset_admin_password/{User.query.filter_by(username=data.hod).one().id}")
+    post(client_for(data.principal), f"/accounts/{User.query.filter_by(username=data.hod).one().id}/reset-password")
     assert post(client, '/login/two-step', {'code': code(secret, 1)}).headers['Location'].endswith('/login')
 
 
@@ -143,7 +143,7 @@ def test_required_roles_must_set_it_up_before_anything_else(required, data, clie
     response = hod.get('/students')
     assert response.headers['Location'].endswith('/account/two-step')
     assert hod.get('/account/two-step').status_code == 200
-    assert hod.get('/api/teachers/1', headers={'Accept': 'application/json'}).status_code == 403
+    assert hod.get('/api/departments/1/teachers', headers={'Accept': 'application/json'}).status_code == 403
     # Teachers are not required to.
     assert client_for(data.teacher).get('/students').status_code == 200
 

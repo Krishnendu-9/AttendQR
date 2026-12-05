@@ -40,7 +40,7 @@ def test_new_student_logs_in_with_the_one_time_password_not_the_roll_number(app,
 
 def test_reset_gives_a_new_one_time_password(app, data, client_for):
     teacher = client_for(data.teacher)
-    response = post(teacher, f'/students/reset-password/{data.student_id}', follow_redirects=True)
+    response = post(teacher, f'/students/{data.student_id}/reset-password', follow_redirects=True)
     password = ONE_TIME.search(response.get_data(as_text=True)).group(1)
 
     assert login(app.test_client(), data.student, 'MCA001', expect_success=False).status_code == 200
@@ -56,12 +56,12 @@ def test_teacher_resets_passwords_only_in_classes_they_teach(app, data, client_f
 
     assert 'Reset password' not in teacher.get(f'/students/{other_class.student_id}').get_data(as_text=True)
     assert 'Reset password' in teacher.get(f'/students/{data.student_id}').get_data(as_text=True)
-    assert post(teacher, f'/students/reset-password/{other_class.student_id}').status_code == 403
+    assert post(teacher, f'/students/{other_class.student_id}/reset-password').status_code == 403
     db.session.expire_all()
     assert db.session.get(User, other_class.id).password == old_hash
     login(app.test_client(), data.sem2_student)  # the student's own password still works
 
-    response = post(client_for(data.hod), f'/students/reset-password/{other_class.student_id}', follow_redirects=True)
+    response = post(client_for(data.hod), f'/students/{other_class.student_id}/reset-password', follow_redirects=True)
     assert ONE_TIME.search(response.get_data(as_text=True))
 
 
@@ -134,7 +134,7 @@ def test_a_password_reset_does_not_reactivate_a_deactivated_student(data, client
     account = User.query.filter_by(username=data.student).one()
     account.is_active = False
     db.session.commit()
-    post(client_for(data.hod), f'/students/reset-password/{data.student_id}')
+    post(client_for(data.hod), f'/students/{data.student_id}/reset-password')
     db.session.expire_all()
     assert db.session.get(User, account.id).is_active is False
 
@@ -147,8 +147,8 @@ def test_one_time_passwords_never_travel_in_the_session_cookie(data, client_for)
         'added': (hod, post(hod, '/students', {'name': 'New Student', 'roll_no': 'MCA050',
                                                'email': 'new.student@example.com', 'department_id': data.mca_id,
                                                'semester_id': data.sem1_id})),
-        'student reset': (hod, post(hod, f'/students/reset-password/{data.student_id}')),
-        'staff reset': (principal, post(principal, f'/reset_admin_password/{teacher_account.id}')),
+        'student reset': (hod, post(hod, f'/students/{data.student_id}/reset-password')),
+        'staff reset': (principal, post(principal, f'/accounts/{teacher_account.id}/reset-password')),
     }
     for what, (client, response) in responses.items():
         assert response.status_code == 200, what

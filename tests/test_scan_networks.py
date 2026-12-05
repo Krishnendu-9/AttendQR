@@ -79,16 +79,16 @@ def test_scan_from_outside_the_allowed_ranges_is_refused_and_grants_nothing(app,
     token = make_qr_token(class_session.id)
 
     assert refused(scan(phone, token, HOME))
-    result = post_json(phone, '/mark_attendance')
+    result = post_json(phone, '/attend/mark')
     assert result.status_code == 410
     assert Attendance.query.filter_by(session_id=class_session.id).count() == 0
 
     allowed = scan(phone, token, CAMPUS)
     assert allowed.status_code == 302 and allowed.headers['Location'].endswith('/attend')
     # Confirming is checked against the allowed ranges too.
-    assert post_json(phone, '/mark_attendance').status_code == 403
+    assert post_json(phone, '/attend/mark').status_code == 403
     phone.environ_base['REMOTE_ADDR'] = CAMPUS
-    assert post_json(phone, '/mark_attendance').get_json()['success'] is True
+    assert post_json(phone, '/attend/mark').get_json()['success'] is True
 
 
 def test_refusal_happens_before_the_token_is_checked(app):

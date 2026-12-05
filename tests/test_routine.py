@@ -315,7 +315,7 @@ def test_a_subject_or_group_in_a_routine_cannot_be_deleted(data, hod):
     db.session.commit()
     draft = open_draft(hod, data)
     add(hod, draft, subject_id=data.subject2_id, group_id=group.id)
-    assert 'routine classes: 1' in page(post(hod, f'/subjects/delete/{data.subject2_id}', follow_redirects=True))
+    assert 'routine classes: 1' in page(post(hod, f'/subjects/{data.subject2_id}/delete', follow_redirects=True))
     assert 'class(es) in a routine' in page(post(hod, f'/groups/{group.id}/delete', follow_redirects=True))
 
 

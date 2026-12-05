@@ -72,7 +72,7 @@ def test_password_reset_by_admin_unlocks_account(app, data, client_for):
     hod = client_for(data.hod)
     assert 'Locked' in hod.get('/accounts').get_data(as_text=True)
     target = User.query.filter_by(username=data.teacher).one()
-    post(hod, f'/reset_admin_password/{target.id}')
+    post(hod, f'/accounts/{target.id}/reset-password')
     assert 'Locked' not in hod.get('/accounts').get_data(as_text=True)
 
 
@@ -177,14 +177,14 @@ def test_admin_reset_and_deactivation_end_existing_sessions(data, client_for):
     hod = client_for(data.hod)
     account = User.query.filter_by(username=data.teacher).one()
 
-    post(hod, f'/reset_admin_password/{account.id}')
-    assert teacher.get('/generate_qr').status_code == 302
+    post(hod, f'/accounts/{account.id}/reset-password')
+    assert teacher.get('/sessions').status_code == 302
     assert hod.get('/accounts').status_code == 200  # the HOD's own session is unaffected
 
     teacher = client_for(data.other_teacher)
     other = User.query.filter_by(username=data.other_teacher).one()
-    post(client_for(data.principal), f'/toggle_admin_status/{other.id}')
-    assert teacher.get('/generate_qr').status_code == 302
+    post(client_for(data.principal), f'/accounts/{other.id}/toggle-active')
+    assert teacher.get('/sessions').status_code == 302
 
 
 def test_must_change_password_is_enforced(app, data):
@@ -197,7 +197,7 @@ def test_must_change_password_is_enforced(app, data):
     response = client.get('/reports?department_id=1')
     assert response.status_code == 302
     assert '/account?next=' in response.headers['Location']
-    assert client.get('/api/teachers/1').status_code == 403
+    assert client.get('/api/departments/1/teachers').status_code == 403
     assert client.get('/account').status_code == 200
 
     response = post(client, '/account', {
@@ -224,7 +224,7 @@ def test_security_headers(data, client_for):
 
 
 def test_inline_scripts_carry_the_request_nonce(data, client_for):
-    response = client_for(data.principal).get('/generate_qr')
+    response = client_for(data.principal).get('/sessions')
     nonce = response.headers['Content-Security-Policy'].split("'nonce-")[1].split("'")[0]
     html = response.get_data(as_text=True)
     assert html.count('<script nonce="') == html.count(f'<script nonce="{nonce}"') >= 1
@@ -358,7 +358,7 @@ def test_secret_key_written_by_another_worker_a_moment_later_is_used(tmp_path):
 def test_styles_come_from_stylesheets_only(app, data, client_for):
     import pathlib
 
-    csp = client_for(data.teacher).get('/generate_qr').headers['Content-Security-Policy']
+    csp = client_for(data.teacher).get('/sessions').headers['Content-Security-Policy']
     style_src = next(part for part in csp.split(';') if part.strip().startswith('style-src'))
     assert style_src.strip() == "style-src 'self'"
     # The CSP would silently ignore these, so keep them out of the templates.
@@ -390,7 +390,7 @@ def test_idle_session_is_signed_out(app, data, client_for):
 def test_idle_api_call_gets_json(app, data, client_for):
     client = client_for(data.teacher)
     _pretend_idle_for(client, 61)
-    response = client.get(f'/api/semesters/{data.mca_id}')
+    response = client.get(f'/api/departments/{data.mca_id}/semesters')
     assert response.status_code == 401 and 'inactivity' in response.get_json()['message']
 
 
@@ -445,7 +445,7 @@ def test_error_pages_are_friendly_and_keep_their_status(app, data, client_for):
 
 
 def test_api_errors_stay_json(data, client_for):
-    response = client_for(data.teacher).get('/api/semesters/999999')
+    response = client_for(data.teacher).get('/api/departments/999999/semesters')
     assert response.status_code == 403 and response.get_json()['success'] is False
 
 
@@ -511,13 +511,13 @@ def test_resetting_another_principals_password_needs_your_own_password(data, cli
     principal = client_for(data.principal)
     accounts_page = principal.get('/accounts').get_data(as_text=True)
     assert 'principal-reset-dialog' in accounts_page and 'Your password' in accounts_page
-    response = post(principal, f'/reset_admin_password/{other.id}', {'current_password': 'wrong'},
+    response = post(principal, f'/accounts/{other.id}/reset-password', {'current_password': 'wrong'},
                     follow_redirects=True)
     assert 'Enter your own password' in response.get_data(as_text=True)
     db.session.expire_all()
     assert db.session.get(User, other.id).password == old_hash
 
-    post(principal, f'/reset_admin_password/{other.id}', {'current_password': PASSWORD})
+    post(principal, f'/accounts/{other.id}/reset-password', {'current_password': PASSWORD})
     db.session.expire_all()
     assert db.session.get(User, other.id).password != old_hash
 
@@ -538,7 +538,7 @@ def test_resetting_another_principals_two_step_needs_your_own_password(data, cli
 def test_resetting_a_teacher_password_needs_no_extra_password(data, client_for):
     teacher = User.query.filter_by(username=data.teacher).one()
     old_hash = teacher.password
-    post(client_for(data.principal), f'/reset_admin_password/{teacher.id}')
+    post(client_for(data.principal), f'/accounts/{teacher.id}/reset-password')
     db.session.expire_all()
     assert db.session.get(User, teacher.id).password != old_hash
 

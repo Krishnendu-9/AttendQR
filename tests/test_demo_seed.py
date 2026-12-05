@@ -48,7 +48,7 @@ def test_demo_has_students_in_shortage_and_pages_render(app, client_for):
                           f'{department.semesters[0].id}')
     assert shortage.status_code == 200
     assert b'MCA2024' in shortage.data  # roll numbers of the MCA class appear in the shortage table
-    for url in ('/', '/reports', '/students', '/generate_qr'):
+    for url in ('/', '/reports', '/students', '/sessions'):
         assert client.get(url).status_code == 200, url
 
 
