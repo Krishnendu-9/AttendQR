@@ -34,6 +34,8 @@ static/qrcodes/
 chat_*.md
 # Private interview and working notes, never committed
 dev_docs/
+# The changelog is kept locally, not in the repository
+/CHANGELOG.md
 
 # OS Files
 .DS_Store

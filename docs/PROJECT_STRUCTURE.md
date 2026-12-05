@@ -93,7 +93,6 @@ AttendQR/
   docs/                 DEPLOYMENT.md, GUIDE.md, THREAT_MODEL.md, RBAC.md, media/ (the README GIFs)
   scripts/tailwind.py   Builds static/css/app.css with the pinned Tailwind standalone CLI (no Node.js);
                         `--check` only compares it with a fresh build (CI)
-  CHANGELOG.md          Notable changes, newest first
   scripts/lucide_icons.py  Copies the Lucide icons the templates use into templates/components/icons/
                         (attendqr-mark.svg, the logo, is drawn by hand and not written by it)
 ```
