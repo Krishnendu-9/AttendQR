@@ -3,9 +3,10 @@
 By default that is a temporary SQLite file. Set TEST_DATABASE_URL (for example
 postgresql+psycopg://postgres:test@localhost:5432/attendqr_test) to run the suite against
 PostgreSQL instead: each test then starts from an emptied `public` schema. Tests marked
-`sqlite_only` cover SQLite features (WAL, file backups, pre-migration upgrades) and are skipped.
+`sqlite_only` cover SQLite features (WAL, file backups) and are skipped.
 """
 import os
+import shutil
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -13,6 +14,7 @@ import pytest
 import sqlalchemy as sa
 from flask import g
 from flask.testing import FlaskClient
+from flask_migrate import upgrade
 from werkzeug.security import generate_password_hash as _generate_password_hash
 
 from attendqr import create_app
@@ -44,10 +46,32 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
-def fresh_database_uri(tmp_path):
-    """An empty database for one test."""
+@pytest.fixture(scope='session')
+def migrated_sqlite_template(tmp_path_factory):
+    """A SQLite file with every migration applied and no rows, built once per test run.
+
+    Running all the migrations takes most of a second or more; each test copies this file instead.
+    """
+    path = tmp_path_factory.mktemp('template') / 'migrated.db'
+    template_app = create_app({
+        'TESTING': True,
+        'SECRET_KEY': 'test-secret-key-for-the-suite-only',
+        'SQLALCHEMY_DATABASE_URI': f"sqlite:///{path.as_posix()}",
+        'AUTO_MIGRATE': False,
+    })
+    with template_app.app_context():
+        upgrade()
+        db.session.remove()
+        db.engine.dispose()  # closing the last connection folds the WAL file into the database
+    return path
+
+
+def fresh_database_uri(tmp_path, template):
+    """An empty, fully migrated database for one test."""
     if not TEST_DATABASE_URL:
-        return f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+        path = tmp_path / 'test.db'
+        shutil.copyfile(template, path)
+        return f"sqlite:///{path.as_posix()}"
     engine = sa.create_engine(TEST_DATABASE_URL)
     with engine.begin() as connection:
         connection.exec_driver_sql('DROP SCHEMA IF EXISTS public CASCADE')
@@ -63,16 +87,13 @@ def generate_password_hash(password):
 
 class IsolatedClient(FlaskClient):
     """Tests hold an app context open so they can use db.session directly. Requests then
-    share that context's `g`, where Flask-Login caches the current user, so clear the
-    per-request values before each request to keep clients independent."""
+    share that context's `g`, where Flask-Login caches the current user and the app caches
+    per-request values (settings, a teacher's subjects...), so empty it before each request
+    to keep clients independent."""
 
     def open(self, *args, **kwargs):
-        g.pop('_login_user', None)
-        g.pop('csp_nonce', None)
-        g.pop('institution_settings', None)  # services/settings.py keeps the saved settings per context
-        g.pop('taught_classes', None)  # access.taught_classes() keeps the current teacher's classes
-        g.pop('taught_subject_ids', None)  # and access.taught_subject_ids() their subjects
-        g.pop('subject_color_order', None)  # services/subject_colors.py keeps each class's subject order
+        for name in list(g):
+            g.pop(name)
         return super().open(*args, **kwargs)
 
 
@@ -85,11 +106,13 @@ def initial_password_file(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def app(tmp_path):
+def app(tmp_path, request):
+    # Only SQLite copies the template; on PostgreSQL every test still migrates an emptied schema.
+    template = None if TEST_DATABASE_URL else request.getfixturevalue('migrated_sqlite_template')
     app = create_app({
         'TESTING': True,
         'SECRET_KEY': 'test-secret-key-for-the-suite-only',
-        'SQLALCHEMY_DATABASE_URI': fresh_database_uri(tmp_path),
+        'SQLALCHEMY_DATABASE_URI': fresh_database_uri(tmp_path, template),
         'DEFAULT_PRINCIPAL_EMAIL': 'principal@example.com',
         'DEFAULT_PRINCIPAL_PASSWORD': 'Initial123',
         'ALLOWED_STAFF_DOMAINS': ['@college.example', '@gmail.com'],
