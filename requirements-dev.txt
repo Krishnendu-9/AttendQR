@@ -9,4 +9,4 @@ pyright==1.1.414
 # Browser tests (tests/browser, run with `pytest -m browser`); then `python -m playwright install chromium`.
 playwright~=1.65.2
 pytest-playwright~=0.10.0
-axe-playwright-python==0.1.8
+axe-playwright-python==0.1.10
