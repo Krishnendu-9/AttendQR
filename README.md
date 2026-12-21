@@ -5,9 +5,39 @@
 
 College attendance by QR code, built so that marking attendance for an absent friend is hard. The teacher's screen shows a code that changes every 10 seconds. A student scans it with their own phone, on the campus network, and confirms with their own account. Departments, roles, leave, reports, shortage lists and analytics are built around it, and every record can be audited: random spot checks in class, an integrity report that flags proxy patterns, and a tamper-evident activity log.
 
-Flask · SQLAlchemy · PostgreSQL or SQLite · server-rendered pages with htmx and Alpine.js · Docker · 600+ tests (92% coverage) in CI on two databases, plus browser tests
+Flask · SQLAlchemy · PostgreSQL or SQLite · server-rendered pages with htmx and Alpine.js · Docker · 700 tests (93% coverage) in CI on two databases, plus browser tests
 
 ![A class session: the HOD, who also teaches, starts today's RDBMS class from the routine, the QR code changes, a student signs in and confirms on their phone, the name appears on the teacher's screen, a forwarded code has expired, and a spot check removes a student who was not in the room](docs/media/attendance-flow.gif)
+
+## Start here (a 15-minute review)
+
+1. **What it defends against:** [What stops proxy attendance](#what-stops-proxy-attendance) below, then the [threat model](docs/THREAT_MODEL.md), which also lists what it does not stop.
+2. **The attendance path in code:** [`blueprints/attendance/scan.py`](attendqr/blueprints/attendance/scan.py) from `scan()` to `mark_attendance()`, with the token, scan grant and device lock in [`services/qr.py`](attendqr/services/qr.py) and passkeys in [`services/passkeys.py`](attendqr/services/passkeys.py).
+3. **The rule every percentage uses:** [`services/counting.py`](attendqr/services/counting.py).
+4. **Tests that check the claims:** two phones confirming at the same moment ([`test_scan_races.py`](tests/test_scan_races.py), on SQLite and PostgreSQL), generated classes where the dashboard, the report and the shortage list must agree ([`test_properties.py`](tests/test_properties.py)), and passkeys against copied cookies and replayed signatures ([`test_passkeys.py`](tests/test_passkeys.py)).
+5. **What it can handle:** [Measured performance](#measured-performance), including what did not help.
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        TS[Teacher's screen<br>QR every 10 s]
+        PH[Student's phone<br>device cookie, passkey]
+        ST[Staff browsers]
+    end
+    subgraph App[Flask app: waitress, or gunicorn workers]
+        BP[Blueprints<br>routes, access checks]
+        SV[Services<br>QR, counting, reports, leave,<br>spot checks, integrity, routine]
+        GD[On every write<br>semester lock, hash-chained log]
+    end
+    DB[(PostgreSQL<br>or SQLite)]
+    TS --> BP
+    PH --> BP
+    ST --> BP
+    BP --> SV --> DB
+    SV -.-> GD -.-> DB
+```
+
+Pages are rendered on the server with htmx and Alpine.js; there is no separate frontend. Blueprints check who is asking and call services, which hold every rule; SQLAlchemy events refuse changes to a locked semester and chain every activity log entry to the one before.
 
 ## Try it in two minutes
 
@@ -124,7 +154,8 @@ attendqr/
                   groups, routine, settings, api
   services/       QR tokens, the counting rule, reports, analytics, leave, spot checks, integrity, eligibility,
                   audit chain, two-step sign-in, semester locks, enrollment history, groups, the class routine
-                  and its one-date changes, settings, imports, backups, demo data
+                  and its one-date changes, settings, imports, backups, passkeys, demo data and the
+                  public demo mode
   access.py       roles and department scope        security.py   CSRF, CSP, passwords, throttling
   models.py       SQLAlchemy models                  observability.py   request ids, logs, metrics
 migrations/       Alembic migrations                 templates/, static/   pages, Tailwind CSS, vendored JS
