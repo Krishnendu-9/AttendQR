@@ -91,7 +91,8 @@ AttendQR/
                         runs it on PostgreSQL)
     browser/            Playwright tests in Chromium against a live server: the QR class flow and an
                         axe-core accessibility check (`pytest -m browser tests/browser`)
-  run.py                Local/LAN server (waitress; debug server on localhost with FLASK_DEBUG=1)
+  run.py                Local/LAN server (waitress; debug server on localhost with FLASK_DEBUG=1; gunicorn
+                        workers with WEB_WORKERS, after migrating once)
   wsgi.py               WSGI entry point; also used by the `flask` CLI
   Dockerfile            Production image: lock-file dependencies, non-root, waitress via run.py
   compose.yaml          Runs the image with a data volume; requires APP_BASE_URL

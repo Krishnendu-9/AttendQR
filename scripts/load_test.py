@@ -3,8 +3,11 @@
     python scripts/load_test.py                               # 120 students within 10 s, SQLite
     python scripts/load_test.py --students 240 --window 15
     python scripts/load_test.py --database-url postgresql+psycopg://user:pass@localhost/loadtest --reset-database
+    python scripts/load_test.py --returning                   # students already signed in on their phone
+    python scripts/load_test.py --workers 4 --database-url ... --reset-database   # gunicorn, Linux/Docker
 
-What it does, against the real server (run.py under waitress, in its own process):
+What it does, against the real server (run.py, in its own process: waitress, or gunicorn
+with --workers):
 
 1. Builds a throwaway database: a SQLite file in a temporary folder, or the
    --database-url you give (its `public` schema is emptied; --reset-database is
@@ -15,6 +18,9 @@ What it does, against the real server (run.py under waitress, in its own process
 3. N students arrive at random moments within --window seconds, each with their own
    cookies (their own phone), and go through the whole flow: open the scan link,
    sign in, open the confirmation page, confirm.
+   With --returning they are already signed in on their registered phone, as on any day
+   after their first class (STUDENT_SESSION_DAYS): a warm-up class, not measured, signs
+   each one in and registers their phone first, and the measured flow has no sign-in.
 4. Checks that the server recorded exactly N attendances, and prints latency
    percentiles per step. --json writes the numbers to a file.
 
@@ -133,15 +139,17 @@ def seed(database_url, students):
         teacher = Teacher(name='Load Teacher', email='teacher@loadtest.example', department_id=department.id)
         db.session.add_all([semester, teacher])
         db.session.flush()
-        db.session.add(
-            Subject(
-                name='Load',
-                paper_code='LT101',
-                department_id=department.id,
-                semester_id=semester.id,
-                teacher_id=teacher.id,
+        # Subject 1 holds the measured class; subject 2 the warm-up class of --returning.
+        for name, paper_code in (('Load', 'LT101'), ('Warm-up', 'LT102')):
+            db.session.add(
+                Subject(
+                    name=name,
+                    paper_code=paper_code,
+                    department_id=department.id,
+                    semester_id=semester.id,
+                    teacher_id=teacher.id,
+                )
             )
-        )
         db.session.add(
             User(
                 username=teacher.email,
@@ -178,7 +186,7 @@ def seed(database_url, students):
     return teacher_email
 
 
-def start_server(database_url, port, threads, log_path):
+def start_server(database_url, port, threads, workers, log_path):
     env = {
         **os.environ,
         'DATABASE_URL': database_url,
@@ -190,6 +198,7 @@ def start_server(database_url, port, threads, log_path):
         'SECRET_KEY': secrets.token_hex(32),
         'ACCESS_LOG': '0',
         'WAITRESS_THREADS': str(threads),
+        'WEB_WORKERS': str(workers),
     }
     # Server output goes to a file: an unread pipe fills up and then blocks the server.
     with open(log_path, 'wb') as log:
@@ -224,21 +233,25 @@ def expect(condition, message):
 # ── The class ────────────────────────────────────────────────
 
 
-def start_session(base_url, teacher_email):
+def sign_in_teacher(base_url, teacher_email):
     teacher = Phone(base_url, defaultdict(list))
     teacher.request(None, '/login')
-    status, location, _ = teacher.request(None, '/login', {'username': teacher_email, 'password': PASSWORD})
+    status, _, _ = teacher.request(None, '/login', {'username': teacher_email, 'password': PASSWORD})
     expect(status == 302, f'teacher sign-in failed ({status})')
+    return teacher
+
+
+def start_session(teacher, subject_id):
     teacher.request(None, '/sessions')
     status, location, _ = teacher.request(
         None,
         '/sessions',
-        {'class_mode': 'regular', 'department_id': 1, 'semester_id': 1, 'subject_id': 1, 'duration': 30},
+        {'class_mode': 'regular', 'department_id': 1, 'semester_id': 1, 'subject_id': subject_id, 'duration': 30},
     )
     match = re.search(r'session_id=(\d+)', location)
     if status != 302 or not match:
         raise FlowError(f'could not start a session ({status} {location})')
-    return teacher, int(match.group(1))
+    return int(match.group(1))
 
 
 class Projector(threading.Thread):
@@ -260,18 +273,20 @@ class Projector(threading.Thread):
             self.refresh()
 
 
-def student_flow(base_url, number, projector, delay, timings, errors):
+def student_flow(phone, number, projector, delay, timings, errors, signed_in=False):
+    """One student through the flow on `phone`; signed_in: their phone is already signed in."""
     time.sleep(delay)
-    phone = Phone(base_url, timings)
+    phone.timings = timings
     started = time.perf_counter()
     try:
         status, location, _ = phone.request('open scan link', projector.scan_url)
         expect(status == 302 and location.endswith('/attend'), f'scan -> {status} {location}')
-        phone.request('sign-in page', '/login?next=/attend')
-        status, location, _ = phone.request(
-            'sign in', '/login?next=/attend', {'username': f's{number}@loadtest.example', 'password': PASSWORD}
-        )
-        expect(status == 302, f'sign in -> {status}')
+        if not signed_in:
+            phone.request('sign-in page', '/login?next=/attend')
+            status, location, _ = phone.request(
+                'sign in', '/login?next=/attend', {'username': f's{number}@loadtest.example', 'password': PASSWORD}
+            )
+            expect(status == 302, f'sign in -> {status}')
         status, _, text = phone.request('confirmation page', '/attend')
         expect(status == 200 and 'Mark Attendance' in text, f'attend -> {status}')
         status, _, text = phone.request('confirm attendance', '/attend/mark', json_body={})
@@ -290,7 +305,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--students', type=int, default=120)
     parser.add_argument('--window', type=float, default=10.0, help='seconds over which students arrive')
-    parser.add_argument('--threads', type=int, default=8, help='waitress worker threads (WAITRESS_THREADS)')
+    parser.add_argument('--threads', type=int, default=8, help='threads per server process (WAITRESS_THREADS)')
+    parser.add_argument('--workers', type=int, default=1, help='gunicorn processes (WEB_WORKERS; PostgreSQL)')
+    parser.add_argument('--returning', action='store_true', help='students already signed in on their phone')
     parser.add_argument('--database-url', help='default: a SQLite file in a temporary folder')
     parser.add_argument('--reset-database', action='store_true', help='allow emptying --database-url')
     parser.add_argument('--seed', type=int, default=1, help='random seed for arrival times')
@@ -307,20 +324,44 @@ def main():
     print(f'Seeding {args.students} students ...')
     teacher_email = seed(database_url, args.students)
     port = free_port()
-    server = start_server(database_url, port, args.threads, Path(workdir, 'server.log'))
+    server = start_server(database_url, port, args.threads, args.workers, Path(workdir, 'server.log'))
     base_url = f'http://127.0.0.1:{port}'
     try:
-        teacher, session_id = start_session(base_url, teacher_email)
+        teacher = sign_in_teacher(base_url, teacher_email)
+        phones = {number: Phone(base_url, defaultdict(list)) for number in range(1, args.students + 1)}
+        if args.returning:
+            print('Warm-up class: every student signs in and registers their phone (not measured) ...')
+            warm_up = Projector(teacher, start_session(teacher, subject_id=2))
+            warm_up_errors = []
+            with ThreadPoolExecutor(max_workers=16) as pool:
+                for number, phone in phones.items():
+                    pool.submit(student_flow, phone, number, warm_up, 0, defaultdict(list), warm_up_errors)
+            if warm_up_errors:
+                raise SystemExit('The warm-up class failed: ' + '; '.join(warm_up_errors[:5]))
+
+        session_id = start_session(teacher, subject_id=1)
         projector = Projector(teacher, session_id)
         projector.start()
 
         rng = random.Random(args.seed)  # noqa: S311 - arrival times, not security
         timings, errors = defaultdict(list), []
-        print(f'{args.students} students arriving within {args.window:g} s ({args.threads} server threads) ...')
+        print(
+            f'{args.students} students arriving within {args.window:g} s '
+            f'({args.workers} x {args.threads} server threads) ...'
+        )
         started = time.perf_counter()
         with ThreadPoolExecutor(max_workers=args.students) as pool:
-            for number in range(1, args.students + 1):
-                pool.submit(student_flow, base_url, number, projector, rng.uniform(0, args.window), timings, errors)
+            for number, phone in phones.items():
+                pool.submit(
+                    student_flow,
+                    phone,
+                    number,
+                    projector,
+                    rng.uniform(0, args.window),
+                    timings,
+                    errors,
+                    signed_in=args.returning,
+                )
         elapsed = time.perf_counter() - started
         projector.stop.set()
 
@@ -332,7 +373,11 @@ def main():
 
     database = 'PostgreSQL' if database_url.startswith('postgresql') else 'SQLite'
     requests = sum(len(timings[step]) for step in STEPS)
-    print(f'\n{database}, {args.students} students, arrivals over {args.window:g} s, {args.threads} threads')
+    who = 'returning (signed in)' if args.returning else 'signing in'
+    print(
+        f'\n{database}, {args.students} students {who}, arrivals over {args.window:g} s, '
+        f'{args.workers} x {args.threads} threads'
+    )
     print(
         f'Marked: {recorded}/{args.students}   errors: {len(errors)}   wall time: {elapsed:.1f} s   '
         f'requests: {requests} ({requests / elapsed:.0f}/s)\n'
@@ -343,13 +388,17 @@ def main():
         'students': args.students,
         'window_s': args.window,
         'threads': args.threads,
+        'workers': args.workers,
+        'returning': args.returning,
         'marked': recorded,
         'errors': errors,
         'wall_time_s': round(elapsed, 2),
         'steps': {},
     }
     for step in (*STEPS, 'whole flow'):
-        values = timings.get(step) or [0]
+        values = timings.get(step)
+        if not values:
+            continue  # sign-in steps with --returning
         row = {
             'p50': percentile(values, 50),
             'p95': percentile(values, 95),

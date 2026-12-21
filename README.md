@@ -85,20 +85,28 @@ Each rule has tests. What is *not* covered, such as registering a friend's phone
 
 ## Measured performance
 
-`scripts/load_test.py` runs the real server (waitress, one process, 8 threads) and sends a whole class through the flow: open the scan link, sign in with real scrypt password hashes, open the confirmation page, confirm. Each simulated phone has its own cookies. Measured on a Windows 11 PC with 12 logical CPUs, with the server and the phones on the same machine. Bursts were run 2-3 times; the table gives the range.
+`scripts/load_test.py` runs the real server and sends a whole class through the flow at once, each simulated phone with its own cookies: open the scan link, sign in with real scrypt password hashes, open the confirmation page, confirm. With `--returning` the students are already signed in on their registered phone, as on any day after their first class: since students stay signed in there for 14 idle days (`STUDENT_SESSION_DAYS`), that is the usual case, and the sign-in steps drop out. The server and the phones share one machine, so the phones' work competes with the server's. Each scenario was run twice with different arrival times on 19 December 2026; the tables give the range of the two runs, per student, for the whole flow.
 
-| Scenario | Recorded | Median per student | 95th percentile |
-| --- | --- | --- | --- |
-| 120 students arriving over 60 s | 120 / 120 | 0.25 s | 0.38 s |
-| 120 students within 10 s, SQLite | 120 / 120 | 5.0 - 9.3 s | 7.6 - 12.3 s |
-| 120 students within 10 s, PostgreSQL | 120 / 120 | 4.9 - 7.3 s | 6.3 - 9.1 s |
-| 240 students within 10 s, SQLite | 240 / 240 | 19.7 s | 26.0 s |
+**Windows 11 PC, 12 logical CPUs, SQLite, one process (waitress, 8 threads):**
+
+| Students arriving within 10 s | Signing in: median | 95th percentile | Already signed in: median | 95th percentile |
+| --- | --- | --- | --- | --- |
+| 120 (a class) | 0.22 - 1.18 s | 0.27 - 1.71 s | 0.04 - 0.07 s | 0.08 - 0.27 s |
+| 240 (several classes at once) | 0.52 - 4.51 s | 1.68 - 5.14 s | 0.09 - 0.20 s | 0.18 - 0.60 s |
+
+**Linux (the Docker image) with 4 CPUs, PostgreSQL 16, 240 students within 10 s:**
+
+| Server | Signing in: median | 95th percentile | Already signed in: median | 95th percentile |
+| --- | --- | --- | --- | --- |
+| One process (waitress, 8 threads) | 0.85 - 4.17 s | 1.68 - 6.08 s | 0.08 - 0.11 s | 0.27 - 0.56 s |
+| 4 worker processes (`WEB_WORKERS=4`, gunicorn) | 2.28 - 7.34 s | 4.11 - 10.95 s | 0.05 s | 0.09 - 0.12 s |
 
 **What this shows:**
 
-- **Correctness holds under load.** No attendance was lost or recorded twice in any run.
-- **One process handles about 35 requests per second, roughly 7 students per second.** A class scanning over a minute sees quarter-second responses. A whole class within 10 seconds queues, and students wait several seconds.
-- **The limit is CPU in one process, not the database.** PostgreSQL gives the same result as SQLite. About two thirds of each student's server time is the scrypt password check at sign-in, which is deliberately slow. The fix is more worker processes (`gunicorn -w 4` on PostgreSQL; SQLite allows one writer at a time), not a cheaper password hash.
+- **Correctness holds under load.** All 24 runs recorded every attendance exactly once.
+- **The sign-in is the peak's cost.** Its scrypt password check is deliberately slow, and a burst of them queues: with 240 students signing in at once, some wait several seconds. Students who are already signed in skip it, and 240 of them within 10 seconds get a median under a quarter of a second. Keeping students signed in on their own phone did more than any server change.
+- **More processes did not help here.** On 4 CPUs that also run the database and 240 simulated phones, 4 workers made sign-in bursts slower: more password checks ran at once on the same cores. Workers help only with cores to spare, so on a real server, measure before adding them (`scripts/load_test.py --workers`).
+- **Sign-in bursts vary a lot from run to run** (up to 8 times between the two runs), with how closely the arrivals bunch up. That is why each figure is a range.
 
 ## Engineering
 

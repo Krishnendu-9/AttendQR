@@ -32,7 +32,7 @@ $env:FLASK_DEBUG="1"; .\venv\Scripts\python.exe run.py
 
 In debug mode the server binds to `127.0.0.1` only. Werkzeug's debugger can run arbitrary code, so it is never exposed to the network.
 
-On Linux you can also use `gunicorn wsgi:app`. With several worker processes, set `AUTO_MIGRATE=0` and run `flask init-db` once per deployment.
+On Linux you can also use `gunicorn wsgi:app`. With several worker processes, set `AUTO_MIGRATE=0` and run `flask init-db` once per deployment. `WEB_WORKERS=4 python run.py` does both: it migrates once, then starts 4 gunicorn workers of `WAITRESS_THREADS` threads each (Linux, macOS and the Docker image; PostgreSQL only, see [PostgreSQL](#postgresql)).
 
 ### Docker
 
@@ -205,7 +205,7 @@ Times are stored in UTC and shown in the college's time zone: the one chosen on 
 
 ## PostgreSQL
 
-SQLite suits one server process. For several worker processes, use PostgreSQL: the driver (`psycopg`) is installed with the other dependencies and in the Docker image, which can run it from compose (see [Docker](#docker)). Set `DATABASE_URL=postgresql+psycopg://user:password@host/attendqr`, run `flask --app wsgi init-db` once, and start the workers with `AUTO_MIGRATE=0`, for example `gunicorn -w 4 wsgi:app`. CI runs the whole test suite and the migration check on PostgreSQL as well as SQLite.
+SQLite suits one server process. For several worker processes, use PostgreSQL: the driver (`psycopg`) is installed with the other dependencies and in the Docker image, which can run it from compose (see [Docker](#docker)). Set `DATABASE_URL=postgresql+psycopg://user:password@host/attendqr` and `WEB_WORKERS` to about the number of CPU cores (in `.env` for the Docker image); `run.py` migrates once and starts the workers. Without `run.py`, run `flask --app wsgi init-db` once and start the workers with `AUTO_MIGRATE=0`, for example `gunicorn -w 4 wsgi:app`. Each worker runs the hourly scan IP clean-up (harmless; `flask purge-scan-ips` from cron does the same) and keeps its own metrics counters. The README's *Measured performance* compares one process with four. CI runs the whole test suite and the migration check on PostgreSQL as well as SQLite.
 
 ## Logs, request ids and metrics
 
@@ -221,6 +221,14 @@ SQLite suits one server process. For several worker processes, use PostgreSQL: t
 ```powershell
 python scripts/load_test.py --students 120 --window 10
 python scripts/load_test.py --students 120 --database-url postgresql+psycopg://... --reset-database
+python scripts/load_test.py --students 240 --returning     # already signed in on their phone: no sign-in step
+```
+
+`--workers 4` runs the server with `WEB_WORKERS=4` (gunicorn, so Linux or the Docker image, and PostgreSQL). To run it in the image, mount `scripts/` into a container on the same Docker network as the database:
+
+```sh
+docker run --rm --network <network> -v "$PWD/scripts:/app/scripts:ro" attendqr:local \
+  python scripts/load_test.py --students 240 --workers 4 --database-url postgresql+psycopg://... --reset-database
 ```
 
 The README lists the results and what limits them.
