@@ -62,7 +62,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.lock
-        pip install pytest==9.2.0 ruff==0.17.5 pytest-cov==7.1.0 pyright==1.1.414
+        pip install pytest==9.2.0 ruff==0.17.5 pytest-cov==7.1.0 pyright==1.1.414 hypothesis==6.177.1
 
     # The app's metadata takes its requirements from requirements.txt, so `pip check` fails when
     # a pin in requirements.lock falls outside those ranges (a range raised without the lock).
@@ -176,7 +176,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.lock
-        pip install pytest==9.2.0
+        pip install pytest==9.2.0 hypothesis==6.177.1
 
     - name: Check migrations match the models on PostgreSQL
       env:

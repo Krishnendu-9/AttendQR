@@ -2,6 +2,8 @@
 # CI pins the exact versions (see .github/workflows/ci.yml).
 pytest~=9.2.0
 pytest-cov~=7.1.0
+# Property-based tests (tests/test_properties.py).
+hypothesis~=6.177.1
 # Ruff adds and changes rules between minor releases; CI pins the exact version.
 ruff~=0.17.5
 # Type checker; settings in pyproject.toml.
