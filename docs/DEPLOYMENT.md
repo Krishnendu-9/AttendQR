@@ -304,6 +304,12 @@ docker run --rm --network <network> -v "$PWD/scripts:/app/scripts:ro" attendqr:l
 
 The README lists the results and what limits them.
 
+## Passkeys
+
+`PASSKEYS=1` asks students to confirm attendance with a passkey on their phone: the first scan registers one, unlocked with the phone's fingerprint or screen lock, and every later confirmation is signed with it (docs/GUIDE.md, "QR Attendance Flow"). Browsers allow passkeys only on a secure origin, so `APP_BASE_URL` must be on HTTPS (or `http://localhost` for development); the app refuses to start otherwise. The passkeys belong to that host name: changing the domain later makes every student register again, after a device lock reset.
+
+Phones without passkey support keep using the device cookie until a passkey is registered for that student. Turning passkeys off again returns everyone to the device cookie; the stored passkeys stay unused.
+
 ## Two-step sign-in
 
 - `TOTP_REQUIRED_ROLES` (default `principal,hod`): roles that must set up two-step sign-in at their next sign-in. `none` requires nobody (for a quick demo); `principal,hod,teacher` requires all staff.

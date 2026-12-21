@@ -149,6 +149,9 @@ def _check_settings(app):
     idle = cfg['SESSION_IDLE_MINUTES']
     if idle and idle < 5:
         problems.append(f"SESSION_IDLE_MINUTES must be 0 (never sign out) or at least 5 (got {idle}).")
+    from .services.passkeys import check_config as passkey_problems
+
+    problems.extend(passkey_problems(cfg))
     if not 0 <= cfg['STUDENT_SESSION_DAYS'] <= 90:
         problems.append(f"STUDENT_SESSION_DAYS must be from 0 (like staff) to 90 (got {cfg['STUDENT_SESSION_DAYS']}).")
     if cfg['TRUSTED_PROXY_COUNT'] < 0:

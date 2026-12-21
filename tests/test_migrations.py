@@ -720,3 +720,23 @@ def test_special_subject_flag_migration_round_trip(app, data):
             connection.execute(sa.text("SELECT COUNT(*) FROM subject WHERE name = '__SPECIAL_CLASS__'")).scalar() == 1
         )
     upgrade()
+
+
+def test_passkey_migration_round_trip(app, data):
+    """0033 adds the passkey table, removed with its student; down drops it and keeps the students."""
+    from flask_migrate import downgrade, upgrade
+
+    from attendqr.extensions import db
+    from attendqr.models import Passkey
+
+    db.session.add(Passkey(student_id=data.student_id, credential_id='credential', public_key=b'key', sign_count=0))
+    db.session.commit()
+    db.session.remove()
+    downgrade(revision='0032_special_subject_flag')
+    with db.engine.connect() as connection:
+        assert 'passkey' not in sa.inspect(connection).get_table_names()
+        assert connection.exec_driver_sql('SELECT COUNT(*) FROM student').scalar() == 3
+    upgrade()
+    with db.engine.connect() as connection:
+        assert 'ix_passkey_student' in {index['name'] for index in sa.inspect(connection).get_indexes('passkey')}
+        assert connection.exec_driver_sql('SELECT COUNT(*) FROM passkey').scalar() == 0

@@ -43,6 +43,8 @@ Columns: `name, roll_no, email, semester`. Principal uploads also need `departme
 
 Device rules: a student's first successful attendance registers that phone, and each phone can belong to only one student. The HOD and the Principal can reset a student's device lock from the Students page (for example after a phone change), and so can a teacher, for students in a class where they teach a subject. The same rule applies to resetting a student's password, which shows the staff member a working one-time password. The device lock is a browser cookie, so a student who has not registered a phone yet could register any browser; scans that register a device are labelled **New device** in the session view, with a count, so several at once (especially from one address) stand out.
 
+Passkeys (`PASSKEYS=1`, HTTPS only): on a student's first scan, the confirmation page asks the phone to make a passkey, unlocked with its fingerprint or screen lock, and every later confirmation is signed with it. A copied device cookie is then not enough to mark attendance, and whoever holds the student's unlocked phone still needs its fingerprint or screen lock. Each student has one passkey; resetting the device lock removes it, and the next scan registers the new phone's. Registering is in the activity log. A phone whose browser has no passkey support keeps using the device cookie until a passkey is registered for that student.
+
 Sessions deactivated before anyone marked attendance are treated as void (created by mistake) and do not count as classes held. Deactivating after attendance was taken still counts the class.
 
 ### Manual Corrections

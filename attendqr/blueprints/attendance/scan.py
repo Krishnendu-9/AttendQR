@@ -1,5 +1,6 @@
 """QR attendance, student side: the scan link in the QR, the confirmation page, and marking."""
 
+import json
 from dataclasses import dataclass
 
 from flask import (
@@ -8,6 +9,8 @@ from flask import (
     make_response,
     redirect,
     render_template,
+    request,
+    session,
     url_for,
 )
 from flask_login import current_user, login_required
@@ -17,8 +20,10 @@ from sqlalchemy.exc import IntegrityError
 from ...access import user_role
 from ...display import session_display_name
 from ...extensions import db
-from ...models import Attendance, ClassSession
+from ...models import Attendance, ClassSession, Student
 from ...observability import count_scan
+from ...services import passkeys
+from ...services.audit import log_activity
 from ...services.groups import describe_group, may_attend
 from ...services.locks import session_lock_error
 from ...services.network import client_ip, scan_network_error
@@ -245,6 +250,7 @@ def attend():
             session_info=info,
             student=student,
             can_mark_attendance=True,
+            passkeys_enabled=passkeys.enabled(),
         )
     )
     return ensure_device_cookie(response)
@@ -281,6 +287,13 @@ def mark_attendance():
     if refusal:
         return _refusal_json(refusal)
 
+    payload = request.get_json(silent=True)
+    passkey = payload.get('passkey') if isinstance(payload, dict) else None
+    passkey_error = passkeys.confirmation_error(student, grant, passkey)
+    if passkey_error:
+        count_scan('passkey_refused')
+        return _json_error(passkey_error, 403)
+
     device_id = read_device_cookie()
     registers_device = not student.device_id
     if registers_device:
@@ -311,5 +324,79 @@ def mark_attendance():
         return _json_error(DEVICE_TAKEN_MESSAGE, 403)
 
     clear_scan_grant()
+    passkeys.forget_registration()
     count_scan('marked')
     return jsonify({'success': True, 'message': f'Attendance marked for {student.name}'})
+
+
+# ── Passkeys (PASSKEYS=1) ────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class PasskeyScan:
+    """A signed-in student who may mark attendance with this scan now, and its grant."""
+
+    student: Student
+    grant: dict
+
+
+def _passkey_scan():
+    """A PasskeyScan, or the JSON error reply saying why there is none."""
+    if not passkeys.enabled():
+        return _json_error('Passkeys are not in use here.', 404)
+    if not current_user.is_authenticated:
+        return _json_error('Please log in with your student account first.', 401)
+    student = _current_student()
+    if student is None:
+        return _json_error('Attendance marking is only available for student accounts.', 403)
+    grant = current_scan_grant()
+    if not grant:
+        return _json_error('Your scan has expired. Scan the QR code shown in class again.', 410)
+    class_session = db.session.get(ClassSession, grant['session_id'])
+    if class_session is None or class_session.subject is None:
+        return _refusal_json(SESSION_GONE)
+    refusal = _marking_refusal(student, class_session, grant)
+    if refusal:
+        return _refusal_json(refusal)
+    return PasskeyScan(student, grant)
+
+
+@bp.route('/attend/passkey')
+def passkey_options():
+    """What this phone must do before confirming: register a passkey, sign the scan with one, or nothing."""
+    scan_now = _passkey_scan()
+    if not isinstance(scan_now, PasskeyScan):
+        return scan_now
+    student, grant = scan_now.student, scan_now.grant
+    if session.get(passkeys.REGISTERED_FOR_GRANT_KEY) == grant['id']:
+        return jsonify({'mode': 'none'})
+    if passkeys.has_passkey(student):
+        return jsonify({'mode': 'confirm', 'options': json.loads(passkeys.authentication_options(student, grant))})
+    return jsonify({'mode': 'register', 'options': json.loads(passkeys.registration_options(student, grant))})
+
+
+@bp.route('/attend/passkey', methods=['POST'])
+def register_passkey():
+    """Store the passkey this phone just made. Only during a valid scan, and only a student's first one:
+    a new phone needs staff to reset the device lock first."""
+    scan_now = _passkey_scan()
+    if not isinstance(scan_now, PasskeyScan):
+        return scan_now
+    student, grant = scan_now.student, scan_now.grant
+    if passkeys.has_passkey(student):
+        return _json_error(passkeys.ALREADY_REGISTERED_MESSAGE, 409)
+    payload = request.get_json(silent=True)
+    credential = payload.get('credential') if isinstance(payload, dict) else None
+    problem = passkeys.register(student, grant, credential)
+    if problem:
+        count_scan('passkey_refused')
+        return _json_error(problem, 400)
+    log_activity(
+        'passkey_registered',
+        f"Passkey registered for student '{student.name}' ({student.roll_no}) while scanning in class.",
+        'student',
+        student.id,
+        student.department_id,
+    )
+    db.session.commit()
+    return jsonify({'success': True})

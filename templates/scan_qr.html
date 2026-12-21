@@ -31,9 +31,15 @@
   {% endif %}
 
   {% if can_mark_attendance %}
-  <button class="{{ btn('primary', extra='mt-6 h-12 w-full') }}" id="submitBtn" type="button" data-url="{{ url_for('attendance.mark_attendance') }}">
+  <button class="{{ btn('primary', extra='mt-6 h-12 w-full') }}" id="submitBtn" type="button" data-url="{{ url_for('attendance.mark_attendance') }}"
+    {%- if passkeys_enabled %} data-passkey-url="{{ url_for('attendance.passkey_options') }}"{% endif %}>
     {{ icon('loader-circle', 'btn-spinner') }}<span class="btn-icon-idle">{{ icon('square-check') }}</span><span>Mark My Attendance</span>
   </button>
+  {% if passkeys_enabled %}
+  <p class="mt-3 text-center text-body-sm text-muted-foreground">
+    Your phone asks for your fingerprint or screen lock: a passkey on this phone confirms it is you.
+  </p>
+  {% endif %}
   {% if config.SCAN_IP_RETENTION_DAYS %}
   <p class="mt-3 text-center text-body-sm text-muted-foreground">
     Your IP address is saved with this attendance so staff can check it was marked from the campus network. It is deleted after {{ config.SCAN_IP_RETENTION_DAYS }} days.

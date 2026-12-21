@@ -99,14 +99,16 @@ def demo_sign_ins():
 
 
 def _visitor_student_username():
-    """A demo student whose phone is not registered yet: the example student while free, then the
-    rest of the MCA class by roll number. Falls back to the example student when all are taken."""
+    """A demo student whose phone is not registered yet (no device lock and no passkey): the example
+    student while free, then the rest of the MCA class by roll number. Falls back to the example
+    student when all are taken."""
     example = example_student_email()
     free = (
         Student.query.join(User, User.student_id == Student.id)
         .filter(
             Student.email.like(f'{MCA_ROLL_PREFIX.lower()}%@{STAFF_DOMAIN}'),
             Student.device_id.is_(None),
+            ~Student.passkeys.any(),
             Student.left_at.is_(None),
             User.is_active.is_(True),
         )

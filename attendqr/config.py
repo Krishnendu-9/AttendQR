@@ -82,6 +82,10 @@ class Config:
     # A public demo over `flask seed-demo` data: every page says so, the sign-in page offers the
     # demo accounts, and visitors cannot lock each other out (services/demo_mode.py). Never with real records.
     DEMO_MODE = env_bool('DEMO_MODE', False)
+    # Students confirm attendance with a passkey on their phone, unlocked with its fingerprint or
+    # screen lock, instead of only the device cookie (services/passkeys.py). Needs APP_BASE_URL on
+    # HTTPS (or http://localhost); the app refuses to start otherwise.
+    PASSKEYS = env_bool('PASSKEYS', False)
     SESSION_COOKIE_SAMESITE = 'Lax'
     # Turn on once the app is served over HTTPS.
     SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', False)

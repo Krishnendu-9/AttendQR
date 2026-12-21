@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     Time,
@@ -242,6 +243,9 @@ class Student(Model):
     attendances: Mapped[list[Attendance]] = relationship(back_populates='student', cascade='all, delete-orphan')
     leave_requests: Mapped[list[LeaveRequest]] = relationship(back_populates='student', cascade='all, delete-orphan')
     spot_checks: Mapped[list[SpotCheck]] = relationship(back_populates='student', cascade='all, delete-orphan')
+    passkeys: Mapped[list[Passkey]] = relationship(
+        back_populates='student', cascade='all, delete-orphan', passive_deletes=True
+    )
     condonations: Mapped[list[Condonation]] = relationship(back_populates='student', cascade='all, delete-orphan')
 
 
@@ -764,3 +768,26 @@ class Notification(Model):
     link: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     read_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Passkey(Model):
+    """A passkey (WebAuthn credential) on a student's phone, which confirms their attendance
+    (services/passkeys.py, PASSKEYS=1). The private key never leaves the phone; this is the public half."""
+
+    __table_args__ = (
+        UniqueConstraint('credential_id', name='uq_passkey_credential_id'),
+        Index('ix_passkey_student', 'student_id'),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Goes with the student: deleting one deletes their passkeys (the database cascades).
+    student_id: Mapped[int] = mapped_column(ForeignKey('student.id', ondelete='CASCADE', name='fk_passkey_student'))
+    # As the browser sends it (base64url). At most 1,023 bytes, so 1,364 characters.
+    credential_id: Mapped[str] = mapped_column(String(1400))
+    # COSE-encoded public key, as verify_registration_response returns it.
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    # The authenticator's signature counter: a cloned key shows up as a counter that goes back.
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    student: Mapped[Student] = relationship(back_populates='passkeys')

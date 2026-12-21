@@ -38,6 +38,8 @@ AttendQR/
                         refuses any change to a locked semester's records
       sessions.py       Starting a QR session (from the Generate form or the routine) and who is absent from one
       two_factor.py     Two-step sign-in (TOTP) and recovery codes
+      passkeys.py       Passkeys (WebAuthn, PASSKEYS=1): registering one on a student's phone, and confirming
+                        attendance by signing the scan grant's id with it
       accounts.py       Staff accounts: adding, editing, deleting, activating, resetting passwords and two-step
       corrections.py    Staff corrections to attendance (mark present, remove, delete a session), each with a reason
       roster.py         Student login accounts and bulk import
@@ -72,7 +74,7 @@ AttendQR/
       accounts.py       Staff account management (/accounts)
       settings.py       The Principal's Settings page (/settings)
       api.py            JSON endpoints used by the pages (/api/...)
-  migrations/           Alembic environment and versions (Flask-Migrate), 0001_baseline to 0032_special_subject_flag
+  migrations/           Alembic environment and versions (Flask-Migrate), 0001_baseline to 0033_passkey
   templates/            Jinja2 templates (see "Frontend" below)
     layouts/            app.html (sidebar, header, content) and auth.html (sign in, errors)
     components/         Shared macros (ui.html, forms.html), navigation (nav.html), shell parts, Lucide icons

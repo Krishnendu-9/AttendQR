@@ -30,7 +30,7 @@ from ..security import (
     hash_temporary_password,
     is_safe_redirect_target,
 )
-from ..services import enrollment
+from ..services import enrollment, passkeys
 from ..services.audit import log_activity
 from ..services.enrollment import record_class_change
 from ..services.groups import student_groups
@@ -546,9 +546,12 @@ def reset_device(id):
         abort(403)
 
     student.device_id = None
+    # A passkey is the stronger form of the same lock: a new phone needs both gone.
+    removed = passkeys.remove_for(student)
     log_activity(
         'student_device_reset',
-        f"Reset registered device for student '{student.name}' ({student.roll_no}).",
+        f"Reset registered device for student '{student.name}' ({student.roll_no})"
+        + (f", and removed {removed} passkey{'s' if removed != 1 else ''}." if removed else "."),
         'student',
         student.id,
         student.department_id,
