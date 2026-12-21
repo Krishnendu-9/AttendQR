@@ -7,7 +7,7 @@ from flask import Flask
 from werkzeug.security import check_password_hash
 
 from attendqr.extensions import db
-from attendqr.models import ActivityLog, User
+from attendqr.models import ActivityLog, Student, User
 from attendqr.security import configure_secret_key, is_safe_redirect_target, password_policy_error
 from conftest import PASSWORD, login, post
 
@@ -457,6 +457,81 @@ def test_activity_keeps_the_session_and_zero_disables_the_limit(app, data, clien
     app.config['SESSION_IDLE_MINUTES'] = 0
     _pretend_idle_for(client, 600)
     assert client.get('/students').status_code == 200
+
+
+# ── Students on their registered phone (STUDENT_SESSION_DAYS) ──
+
+STUDENT_PHONE = '6f1d2c3b-0a9e-4c8d-8b7a-123456789abc'
+
+
+def _student_on_registered_phone(data, client_for):
+    student = db.session.get(Student, data.student_id)
+    student.device_id = STUDENT_PHONE
+    db.session.commit()
+    client = client_for(data.student)
+    client.set_cookie('device_id', STUDENT_PHONE)
+    return client
+
+
+def _session_cookie(response):
+    return next(header for header in response.headers.getlist('Set-Cookie') if header.startswith('session='))
+
+
+def test_a_student_on_their_registered_phone_stays_signed_in_for_days(app, data, client_for):
+    client = _student_on_registered_phone(data, client_for)
+    response = client.get('/')
+    assert response.status_code == 200
+    # A dated cookie survives closing the browser.
+    assert 'Expires=' in _session_cookie(response)
+
+    _pretend_idle_for(client, 3 * 24 * 60)
+    assert client.get('/').status_code == 200
+    _pretend_idle_for(client, (app.config['STUDENT_SESSION_DAYS'] + 1) * 24 * 60)
+    response = client.get('/')
+    assert response.status_code == 302 and '/login' in response.headers['Location']
+
+
+def test_a_student_on_any_other_browser_is_signed_out_like_staff(app, data, client_for):
+    student = db.session.get(Student, data.student_id)
+    student.device_id = STUDENT_PHONE
+    db.session.commit()
+    client = client_for(data.student)
+    client.set_cookie('device_id', '00000000-0000-4000-8000-000000000000')
+
+    response = client.get('/')
+    assert response.status_code == 200 and 'Expires=' not in _session_cookie(response)
+    _pretend_idle_for(client, 61)
+    assert client.get('/').status_code == 302
+
+
+def test_staff_sessions_never_outlive_the_browser(app, data, client_for):
+    client = client_for(data.teacher)
+    client.set_cookie('device_id', STUDENT_PHONE)
+    response = client.get('/students')
+    assert response.status_code == 200 and 'Expires=' not in _session_cookie(response)
+
+
+def test_resetting_the_device_lock_ends_the_long_session(app, data, client_for):
+    client = _student_on_registered_phone(data, client_for)
+    _pretend_idle_for(client, 2 * 60)
+    student = db.session.get(Student, data.student_id)
+    student.device_id = None  # staff reset the device lock
+    db.session.commit()
+    assert client.get('/').status_code == 302
+
+
+def test_zero_student_session_days_treats_students_like_staff(app, data, client_for):
+    app.config['STUDENT_SESSION_DAYS'] = 0
+    client = _student_on_registered_phone(data, client_for)
+    assert 'Expires=' not in _session_cookie(client.get('/'))
+    _pretend_idle_for(client, 61)
+    assert client.get('/').status_code == 302
+
+
+@pytest.mark.parametrize('days', [-1, 91])
+def test_student_session_days_out_of_range_stops_the_app_starting(tmp_path, days):
+    with pytest.raises(ValueError, match='STUDENT_SESSION_DAYS must be from 0'):
+        _app_with(tmp_path, STUDENT_SESSION_DAYS=days)
 
 
 def test_sign_ins_are_audited(app, data, client_for):

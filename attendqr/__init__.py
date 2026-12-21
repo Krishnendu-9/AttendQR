@@ -4,6 +4,7 @@ import mimetypes
 import os
 import re
 import secrets
+from datetime import timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
@@ -74,6 +75,8 @@ def create_app(overrides=None):
 
     configure_secret_key(app)
     _check_settings(app)
+    # Only a student's session on their registered phone is permanent (security.session_idle_expired).
+    app.permanent_session_lifetime = timedelta(days=app.config['STUDENT_SESSION_DAYS'] or 1)
     _check_scan_networks(app)
     proxies = app.config['TRUSTED_PROXY_COUNT']
     if proxies:
@@ -145,6 +148,8 @@ def _check_settings(app):
     idle = cfg['SESSION_IDLE_MINUTES']
     if idle and idle < 5:
         problems.append(f"SESSION_IDLE_MINUTES must be 0 (never sign out) or at least 5 (got {idle}).")
+    if not 0 <= cfg['STUDENT_SESSION_DAYS'] <= 90:
+        problems.append(f"STUDENT_SESSION_DAYS must be from 0 (like staff) to 90 (got {cfg['STUDENT_SESSION_DAYS']}).")
     if cfg['TRUSTED_PROXY_COUNT'] < 0:
         problems.append(f"TRUSTED_PROXY_COUNT cannot be negative (got {cfg['TRUSTED_PROXY_COUNT']}).")
     for domain in cfg['ALLOWED_STAFF_DOMAINS']:

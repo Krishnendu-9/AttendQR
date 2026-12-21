@@ -12,6 +12,7 @@ The rules the app enforces, for staff and students. Installing and running it is
 - New and reset accounts must change their password before using the app
 - Changing or resetting a password, deactivating an account, or logging out signs out all of that account's existing sessions, on every device. A copied login cookie stops working too.
 - A login ends when the browser is closed, or after 60 minutes without activity (`SESSION_IDLE_MINUTES`), so a session left open on a shared lab computer does not stay usable
+- The exception is a student on the phone their attendance is locked to: they stay signed in for 14 days without activity (`STUDENT_SESSION_DAYS`), even after closing the browser, so they do not type a password before every class. On any other browser the 60-minute rule applies, and resetting the student's device lock ends the long login at once
 - After 5 failed logins from one device, that device is paused for 10 minutes for that account. Other devices are unaffected, so classmates cannot lock each other out. An account-wide limit (30 failures per hour) still bounds brute force. Resetting the password clears the lock. A wrong current password on the Account page counts the same way.
 - One address that fails 100 logins in 10 minutes, across any accounts, is paused for 10 minutes (`LOGIN_IP_TOTAL_FAILURE_LIMIT`). On a LAN each phone has its own address. On a public deployment where the whole campus shares one public address, raise it or set it to `0`, or a burst of failures there pauses everyone.
 

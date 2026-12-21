@@ -9,12 +9,14 @@ from typing import TypeGuard
 from urllib.parse import urlsplit
 
 from flask import abort, current_app, jsonify, request, session
+from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from .extensions import db
 from .models import LoginThrottle
 from .services.network import client_ip as network_client_ip
+from .services.qr import read_device_cookie
 from .utils import utc_now
 
 # Values that have been published in this repository or are common placeholders.
@@ -353,16 +355,43 @@ def mark_session_active():
     session[LAST_SEEN_KEY] = int(time.time())
 
 
+def on_registered_phone(user):
+    """Whether `user` is a student on the phone their attendance is locked to (its device cookie).
+
+    Off when STUDENT_SESSION_DAYS is 0. A staff reset of the device lock ends it at once.
+    """
+    if not current_app.config['STUDENT_SESSION_DAYS'] or getattr(user, 'role', None) != 'student':
+        return False
+    student = user.student
+    device = read_device_cookie()
+    return bool(student and student.device_id and device and secrets.compare_digest(device, student.device_id))
+
+
+def idle_limit_seconds(user):
+    """How long `user`'s session may go without a request (0: no limit).
+
+    STUDENT_SESSION_DAYS for a student on their registered phone, SESSION_IDLE_MINUTES otherwise.
+    """
+    config = current_app.config
+    if on_registered_phone(user):
+        return config['STUDENT_SESSION_DAYS'] * 24 * 3600
+    return config['SESSION_IDLE_MINUTES'] * 60
+
+
 def session_idle_expired():
-    """True when the signed-in session has been idle longer than SESSION_IDLE_MINUTES (0 disables the check).
+    """True when the signed-in session has been idle longer than its limit (idle_limit_seconds).
 
     Updates the last-activity time otherwise. The session cookie is signed, so
-    the time cannot be changed by the browser.
+    the time cannot be changed by the browser. A student's session on their registered
+    phone is also made permanent, so it outlives closing the browser; any other session
+    ends with the browser.
     """
-    minutes = current_app.config['SESSION_IDLE_MINUTES']
+    long_lived = on_registered_phone(current_user)
+    limit = idle_limit_seconds(current_user)
     last_seen = session.get(LAST_SEEN_KEY)
-    if minutes and isinstance(last_seen, int) and time.time() - last_seen > minutes * 60:
+    if limit and isinstance(last_seen, int) and time.time() - last_seen > limit:
         return True
+    session.permanent = long_lived
     mark_session_active()
     return False
 

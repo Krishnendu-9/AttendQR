@@ -74,6 +74,11 @@ class Config:
     # Sign out a session after this many minutes without a request (0 = never). The
     # cookie also ends when the browser closes. Staff often use shared lab machines.
     SESSION_IDLE_MINUTES = env_int('SESSION_IDLE_MINUTES', 60)
+    # A student signed in on the phone their attendance is locked to stays signed in for this
+    # many days without activity, closing the browser included (0: like staff). That phone is
+    # already what marks their attendance; signing in again before every class only put the
+    # slow password check at the moment the whole class scans.
+    STUDENT_SESSION_DAYS = env_int('STUDENT_SESSION_DAYS', 14)
     SESSION_COOKIE_SAMESITE = 'Lax'
     # Turn on once the app is served over HTTPS.
     SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', False)
