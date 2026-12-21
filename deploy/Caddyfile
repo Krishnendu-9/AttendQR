@@ -1,0 +1,8 @@
+# Caddy in front of AttendQR (deploy/compose.https.yaml). Caddy gets and renews the
+# Let's Encrypt certificate for DOMAIN by itself, and redirects HTTP to HTTPS.
+{$DOMAIN} {
+	encode zstd gzip
+	# AttendQR sets its own security headers (CSP, HSTS under HTTPS); Caddy adds the client
+	# address in X-Forwarded-For, which the app trusts with TRUSTED_PROXY_COUNT=1.
+	reverse_proxy attendqr:5000
+}

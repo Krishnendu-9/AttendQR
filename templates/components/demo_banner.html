@@ -1,0 +1,8 @@
+{#- Shown on every page of a public demo (DEMO_MODE; services/demo_mode.py). -#}
+{%- if demo_mode %}
+<div class="border-b border-warning/30 bg-warning-soft px-4 py-2 text-center text-body-sm text-foreground print:hidden" role="note">
+  <span class="text-label-md">Public demo:</span> sample data, put back every night.
+  {%- if demo_scans_anywhere %} QR scans are accepted from any network here; a college server accepts only its campus network.{% endif %}
+  <a class="text-link underline" href="https://github.com/Krishnendu-9/AttendQR">Source code</a>
+</div>
+{%- endif %}

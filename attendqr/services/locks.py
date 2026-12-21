@@ -202,19 +202,24 @@ def refuse_locked_changes(session, flush_context, instances):
         raise SemesterLocked(error)
 
 
-def init_app(app):
-    @app.errorhandler(SemesterLocked)
-    def semester_locked(error):
-        """A change that only the guard caught: undo it and say why, like the routes' own checks."""
-        from ..security import is_safe_redirect_target, wants_json_response
+def refuse_with_message(error):
+    """A change that only a guard caught: undo it and say why, like the routes' own checks.
 
-        db.session.rollback()
-        message = str(error)
-        if wants_json_response():
-            return {'success': False, 'message': message}, 403
-        flash(message, 'warning')
-        # Back to the page the change was made from, when it is one of ours.
-        referrer = urlsplit(request.referrer or '')
-        back = referrer.path + (f'?{referrer.query}' if referrer.query else '')
-        same_site = referrer.netloc == request.host and is_safe_redirect_target(back)
-        return redirect(back if same_site else url_for('main.dashboard'))
+    The error handler for SemesterLocked, and for the demo's guard (services/demo_mode.py).
+    """
+    from ..security import is_safe_redirect_target, wants_json_response
+
+    db.session.rollback()
+    message = str(error)
+    if wants_json_response():
+        return {'success': False, 'message': message}, 403
+    flash(message, 'warning')
+    # Back to the page the change was made from, when it is one of ours.
+    referrer = urlsplit(request.referrer or '')
+    back = referrer.path + (f'?{referrer.query}' if referrer.query else '')
+    same_site = referrer.netloc == request.host and is_safe_redirect_target(back)
+    return redirect(back if same_site else url_for('main.dashboard'))
+
+
+def init_app(app):
+    app.register_error_handler(SemesterLocked, refuse_with_message)

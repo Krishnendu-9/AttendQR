@@ -27,6 +27,8 @@ AttendQR/
       analytics.py      Weekly trend, per-subject rates and students at risk, from the report matrix
       leave.py          Approved-leave windows used by every percentage, and leave request validation
       demo.py           Sample college for demonstrations (`flask seed-demo`)
+      demo_mode.py      A public demo (DEMO_MODE): the banner, one-click sign-ins, and the guard that keeps
+                        visitors from changing sign-in details or locking each other out
       spot_checks.py    Random in-class checks of students marked present
       integrity.py      The integrity report: failed checks, buddy pairs, new phones, manual entries
       eligibility.py    Exam eligibility and condonation
@@ -96,6 +98,8 @@ AttendQR/
   wsgi.py               WSGI entry point; also used by the `flask` CLI
   Dockerfile            Production image: lock-file dependencies, non-root, waitress via run.py
   compose.yaml          Runs the image with a data volume; requires APP_BASE_URL
+  deploy/               HTTPS with Caddy over compose.yaml (compose.https.yaml, Caddyfile) and the public
+                        demo's settings (demo.env.example)
   scripts/docker_smoke.py  End-to-end QR attendance check that CI runs against the image
   scripts/lock_hashes.py  Adds the published files' hashes to each pin in requirements.lock (--check in CI)
   scripts/load_test.py  A whole class through the attendance flow against the real server, with latency percentiles

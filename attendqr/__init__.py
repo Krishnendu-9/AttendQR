@@ -95,11 +95,12 @@ def create_app(overrides=None):
         app.register_blueprint(blueprint)
 
     from . import observability
-    from .services import audit, locks
+    from .services import audit, demo_mode, locks
 
     observability.init_app(app)
     audit.init_app(app)
     locks.init_app(app)
+    demo_mode.init_app(app)
     _register_request_hooks(app)
     _register_error_pages(app)
     register_scan_ip_purge(app)

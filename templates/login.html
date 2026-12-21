@@ -28,5 +28,27 @@
     {{ submit_button('Sign in', 'Signing in...', icon_name='log-in', extra='w-full') }}
   </form>
 </div>
+{% if demo_mode %}
+<section class="card mt-6 p-6 sm:p-8" aria-labelledby="demo-heading">
+  <h2 id="demo-heading" class="text-headline-sm text-foreground">Try the demo</h2>
+  <p class="mt-1 text-body-sm text-muted-foreground">Sign in with one click. On another device, every demo account uses the password <span class="text-label-md text-foreground">{{ demo_password }}</span>.</p>
+  <ul class="mt-4 space-y-2">
+    {% for account in demo_sign_ins() %}
+    <li>
+      <form method="POST" action="{{ url_for('auth.login') }}" class="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_url or '' }}">
+        <input type="hidden" name="demo_account" value="{{ account.key }}">
+        <div class="min-w-0">
+          <p class="text-label-lg text-foreground">{{ account.role }}</p>
+          <p class="text-body-sm text-muted-foreground">{{ account.hint }}</p>
+        </div>
+        {{ submit_button('Sign in', 'Signing in...', variant='outline', attrs={'aria-label': 'Sign in as the demo ' ~ account.role}) }}
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <p class="mt-6 text-center text-body-sm text-muted-foreground">Forgot your password? Ask your department office to reset it.</p>
 {% endblock %}

@@ -1,0 +1,35 @@
+# HTTPS for AttendQR with Caddy, on a server with a domain name. Use it on top of compose.yaml:
+#
+#   docker compose -f compose.yaml -f deploy/compose.https.yaml up -d --build
+#
+# In .env (see deploy/demo.env.example and docs/DEPLOYMENT.md, "Public demo with HTTPS"):
+#   DOMAIN=attendqr.example.com          its DNS A record points at this server
+#   APP_BASE_URL=https://attendqr.example.com
+# Only Caddy is reachable from outside (ports 80 and 443); the app's own port is not published.
+services:
+  attendqr:
+    ports: !reset []
+    environment:
+      SESSION_COOKIE_SECURE: "1"
+      TRUSTED_PROXY_COUNT: "1"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to the site's domain name, e.g. attendqr.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificate and Caddy's state; keep them, or Let's Encrypt's rate limits may apply.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - attendqr
+
+volumes:
+  caddy-data:
+  caddy-config:

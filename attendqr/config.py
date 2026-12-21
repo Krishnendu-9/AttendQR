@@ -79,6 +79,9 @@ class Config:
     # already what marks their attendance; signing in again before every class only put the
     # slow password check at the moment the whole class scans.
     STUDENT_SESSION_DAYS = env_int('STUDENT_SESSION_DAYS', 14)
+    # A public demo over `flask seed-demo` data: every page says so, the sign-in page offers the
+    # demo accounts, and visitors cannot lock each other out (services/demo_mode.py). Never with real records.
+    DEMO_MODE = env_bool('DEMO_MODE', False)
     SESSION_COOKIE_SAMESITE = 'Lax'
     # Turn on once the app is served over HTTPS.
     SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', False)

@@ -7,6 +7,7 @@
 {% include 'components/head.html' %}
 </head>
 <body class="min-h-dvh bg-background text-foreground antialiased">
+  {% include 'components/demo_banner.html' %}
   <div class="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
     <a href="{{ url_for('main.dashboard') }}" class="mb-8 flex items-center gap-3 rounded-lg focus-visible:shadow-focus focus-visible:outline-none">
       <span class="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">{{ icon('attendqr-mark', 'size-5') }}</span>

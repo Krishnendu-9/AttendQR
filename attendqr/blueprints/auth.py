@@ -24,7 +24,7 @@ from ..security import (
     password_policy_error,
     register_login_failure,
 )
-from ..services import two_factor
+from ..services import demo_mode, two_factor
 from ..services.audit import SIGN_IN_ATTEMPT_ACTOR, log_activity
 from ..services.qr import SCAN_GRANT_KEY, qr_data_uri
 from ..utils import normalize_email
@@ -106,6 +106,10 @@ def login():
     if request.method == 'POST':
         username = normalize_email(request.form.get('username'))
         password = request.form.get('password', '')
+        demo_key = request.form.get('demo_account')
+        if demo_key and demo_mode.enabled():
+            # The published demo password, checked like any other (throttle, hash, active).
+            username, password = demo_mode.sign_in_for(demo_key) or ('', '')
         ip = client_ip()
 
         if not username or not password:
@@ -320,9 +324,10 @@ def two_step_setup():
 
 @bp.route('/logout', methods=['POST'])
 def logout():
-    if current_user.is_authenticated:
+    if current_user.is_authenticated and not demo_mode.enabled():
         # The login lives in a cookie, so clearing it here would leave any copy of it
-        # usable. A new session token makes every copy, on any device, invalid.
+        # usable. A new session token makes every copy, on any device, invalid. Not in a
+        # public demo, where every visitor shares the account: it would sign them all out.
         current_user.rotate_session_token()
         db.session.commit()
     logout_user()

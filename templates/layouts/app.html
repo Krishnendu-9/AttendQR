@@ -16,6 +16,7 @@
     <div x-show="sidebarOpen" x-cloak x-transition.opacity.duration.200ms class="fixed inset-0 z-40 bg-overlay md:hidden" @click="closeSidebar" aria-hidden="true"></div>
     {% include 'components/sidebar.html' %}
     <div class="md:pl-rail lg:pl-sidebar print:pl-0">
+      {% include 'components/demo_banner.html' %}
       {% include 'components/header.html' %}
       <main id="main" class="mx-auto w-full max-w-content px-4 pb-16 pt-2 md:px-6 lg:px-8">
         {% block content %}{% endblock %}

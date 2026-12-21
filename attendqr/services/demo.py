@@ -287,11 +287,11 @@ def seed_demo(password=DEFAULT_DEMO_PASSWORD, weeks=6, seed=2026, reset=False):
         department = Department(name=dept_name, branch=branch or None)
         db.session.add(department)
         db.session.flush()
-        _staff_account(_staff_email(hod_name, prefix='hod'), 'hod', password_hash, department_id=department.id)
+        _staff_account(staff_email(hod_name, prefix='hod'), 'hod', password_hash, department_id=department.id)
 
         teachers = []
         for name in teacher_names:
-            teacher = Teacher(name=f'Dr. {name}', email=_staff_email(name), department_id=department.id)
+            teacher = Teacher(name=f'Dr. {name}', email=staff_email(name), department_id=department.id)
             db.session.add(teacher)
             db.session.flush()
             teachers.append(
@@ -382,7 +382,7 @@ def _principal_account(password_hash):
     return principal
 
 
-def _staff_email(name, prefix=None):
+def staff_email(name, prefix=None):
     local = name.split()[0].lower() + '.' + name.split()[-1].lower()
     return f'{prefix}.{local}@{STAFF_DOMAIN}' if prefix else f'{local}@{STAFF_DOMAIN}'
 
@@ -675,7 +675,7 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
     db.session.add(department)
     db.session.flush()
 
-    hod_teacher = Teacher(name=f'Dr. {MCA_HOD}', email=_staff_email(MCA_HOD), department_id=department.id)
+    hod_teacher = Teacher(name=f'Dr. {MCA_HOD}', email=staff_email(MCA_HOD), department_id=department.id)
     db.session.add(hod_teacher)
     db.session.flush()
     hod = _staff_account(
@@ -684,7 +684,7 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
     summary.logins.append(('HOD', hod.username, 'MCA, and teaches RDBMS: integrity, eligibility, analytics, leave'))
     staff = []
     for index, name in enumerate(MCA_TEACHERS):
-        teacher = Teacher(name=f'Dr. {name}', email=_staff_email(name), department_id=department.id)
+        teacher = Teacher(name=f'Dr. {name}', email=staff_email(name), department_id=department.id)
         db.session.add(teacher)
         db.session.flush()
         account = _staff_account(

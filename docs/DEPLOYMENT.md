@@ -113,6 +113,77 @@ It creates two departments, three classes and 68 students. The MCA class (Semest
 - `--weeks 10` creates more history, `--password ...` sets a different password, and `--seed N` changes the attendance pattern (the same seed always gives the same data).
 - It refuses to run on a database that already has records. `--reset` deletes **everything** first and asks for confirmation. Never use it on real data.
 
+## Public demo with HTTPS
+
+A demo anyone can open, for example to show the project. It runs the Docker image behind
+[Caddy](https://caddyserver.com/), which gets and renews a Let's Encrypt certificate by itself,
+with the sample data from `seed-demo` put back every night. **Demo data only**: the demo's
+accounts share a published password, and the settings below open the scan network.
+
+What `DEMO_MODE=1` changes (`attendqr/services/demo_mode.py`):
+
+- Every page has a banner saying it is a public demo, and the sign-in page offers the Principal,
+  HOD, Teacher and Student accounts with one click. "Student" picks a student whose phone is not
+  registered yet, so each visitor's phone can mark attendance as its own student.
+- Visitors cannot lock each other out. Nobody can change an account's sign-in details (email,
+  password, role, active state, two-step sign-in) or remove the offered accounts; signing out
+  does not sign out other visitors of the same account; and failed sign-ins never pause an
+  account for everyone (the per-device and per-address pauses still apply).
+- No security setting. The demo's `.env` opens the scan network and turns off two-step sign-in,
+  openly, and the banner says scans are accepted from any network.
+
+### What you need
+
+- A Linux server with Docker and Docker Compose 2.24 or newer (any small VPS: 1 CPU and 1 GB
+  of memory are enough for a demo). Open ports 22, 80 and 443 only.
+- A domain name with a DNS `A` record pointing at the server's address. Check it with
+  `nslookup attendqr.example.com` before the first start, or the certificate request fails.
+
+### Steps
+
+1. Copy the project to the server, for example with `git clone` into `/opt/attendqr`.
+2. Create `.env` from the example and set your domain in `DOMAIN` and `APP_BASE_URL`:
+
+   ```sh
+   cp deploy/demo.env.example .env
+   nano .env
+   ```
+
+3. Start it. Caddy asks Let's Encrypt for the certificate on the first start:
+
+   ```sh
+   docker compose -f compose.yaml -f deploy/compose.https.yaml up -d --build
+   ```
+
+4. Load the demo data once:
+
+   ```sh
+   docker compose -f compose.yaml -f deploy/compose.https.yaml exec attendqr flask --app wsgi seed-demo
+   ```
+
+5. Put it back every night with cron (`crontab -e`). Pick a time when nobody is likely to be
+   using it: a reset signs everyone out. Server clocks usually run on UTC, so `30 21 * * *` is
+   03:00 in India:
+
+   ```sh
+   30 21 * * * cd /opt/attendqr && docker compose -f compose.yaml -f deploy/compose.https.yaml exec -T attendqr flask --app wsgi seed-demo --reset --yes >> /var/log/attendqr-demo-reset.log 2>&1
+   ```
+
+### Check it
+
+- `https://<your domain>` shows the sign-in page with the demo banner and a valid certificate,
+  and `http://` redirects to it.
+- `http://<server address>:5000` does not answer: only Caddy is published.
+- Sign in as the Teacher on a computer, start today's class, and scan the QR with a phone on
+  mobile data: "Student" on the phone's sign-in page, then confirm. The name appears on the
+  teacher's screen.
+- `https://<your domain>/metrics` is a 404 (no `METRICS_TOKEN`).
+- `docker compose -f compose.yaml -f deploy/compose.https.yaml logs attendqr` shows the
+  `DEMO_MODE is on` warning, and no errors.
+
+To update the demo later: `git pull`, then step 3 again. The data stays in the `attendqr-data`
+volume; the next nightly reset reloads it with the new version's demo.
+
 ## QR Scan URL and Network Notes
 
 Scan links use this computer's LAN IP unless overridden:

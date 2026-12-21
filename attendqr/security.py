@@ -419,14 +419,18 @@ def _throttle_rules(username, ip):
             timedelta(minutes=cfg['LOGIN_IP_WINDOW_MINUTES']),
             timedelta(minutes=cfg['LOGIN_IP_LOCK_MINUTES']),
         ),
-        (
-            f"acct:{username}",
-            username,
-            cfg['LOGIN_ACCOUNT_FAILURE_LIMIT'],
-            timedelta(minutes=cfg['LOGIN_ACCOUNT_WINDOW_MINUTES']),
-            timedelta(minutes=cfg['LOGIN_ACCOUNT_LOCK_MINUTES']),
-        ),
     ]
+    # In a public demo everyone shares the demo accounts; one visitor must not pause them for all.
+    if not cfg['DEMO_MODE']:
+        rules.append(
+            (
+                f"acct:{username}",
+                username,
+                cfg['LOGIN_ACCOUNT_FAILURE_LIMIT'],
+                timedelta(minutes=cfg['LOGIN_ACCOUNT_WINDOW_MINUTES']),
+                timedelta(minutes=cfg['LOGIN_ACCOUNT_LOCK_MINUTES']),
+            )
+        )
     if cfg['LOGIN_IP_TOTAL_FAILURE_LIMIT'] > 0:
         rules.append(
             (

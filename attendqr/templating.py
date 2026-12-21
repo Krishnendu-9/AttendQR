@@ -17,7 +17,7 @@ from .display import (
 )
 from .emails import staff_email_html_pattern
 from .security import get_csrf_token
-from .services import notifications
+from .services import demo_mode, notifications
 from .services.settings import get_setting, institution_name, term, terms
 from .utils import compact_number, format_12h, full_number, to_local, utc_now
 
@@ -100,4 +100,9 @@ def register_template_helpers(app):
             'static_url': static_url,
             # Called by the header for students only, so other pages make no query for it.
             'unread_notifications': lambda: notifications.unread_count(current_user),
+            # A public demo (DEMO_MODE): the banner on every page and the one-click sign-ins.
+            'demo_mode': demo_mode.enabled(),
+            'demo_scans_anywhere': demo_mode.enabled() and demo_mode.scans_from_anywhere(),
+            'demo_sign_ins': demo_mode.demo_sign_ins if demo_mode.enabled() else list,
+            'demo_password': demo_mode.DEFAULT_DEMO_PASSWORD if demo_mode.enabled() else '',
         }
