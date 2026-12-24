@@ -37,8 +37,16 @@ jobs:
     # Fails on any known advisory in requirements.lock, the dependencies that ship.
     # Dev tools are not audited. See "Dependency auditing" in SECURITY.md before
     # adding an --ignore-vuln.
+    #
+    # CVE-2026-137940 (ignored 2026-12-24): Pillow's ImageMath crashes on INT32_MIN divided by -1
+    # in a mode "I" image. No fixed release yet (13.0.0 is the latest). Not reachable here: the app
+    # never imports Pillow or calls ImageMath; qrcode, reportlab and openpyxl only use it to write
+    # PNGs, draw PDFs and open images. Check again in January 2027, and remove the ignore once a
+    # fixed Pillow is in requirements.lock.
     - name: Audit pinned production dependencies
-      run: pip-audit -r requirements.lock --no-deps --disable-pip --desc on --progress-spinner off
+      run: >-
+        pip-audit -r requirements.lock --no-deps --disable-pip --desc on --progress-spinner off
+        --ignore-vuln CVE-2026-137940
 
   test:
     runs-on: ubuntu-latest
