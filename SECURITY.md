@@ -21,6 +21,10 @@ Please provide:
 
 We will acknowledge receipt within 48 hours and work with you to release a fix promptly.
 
+## Sign-in throttling
+
+Failed sign-ins are counted per account and address (5 in 10 minutes), per account (30 an hour, except from a browser that has signed in to that account before, so nobody can lock the owner out), and per address across all accounts (100 in 10 minutes). Behind campus NAT on a public deployment the whole campus shares one address, so the last limit can pause every sign-in from campus; raise `LOGIN_IP_TOTAL_FAILURE_LIMIT` or set it to `0` there. Details are in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
 ## Dependency auditing
 
 CI runs `pip-audit` against `requirements.lock` on every push, on every pull request, and every Monday, because new advisories appear without any change here.

@@ -121,7 +121,7 @@ def test_wrong_codes_count_towards_the_sign_in_pause(app, data, client_for):
     client, _ = password_step(app, data.teacher)
     for _ in range(5):
         post(client, '/login/two-step', {'code': '000000'})
-    assert 'Too many failed attempts' in page(post(client, '/login/two-step', {'code': '000000'}))
+    assert 'Too many failed sign-in attempts' in page(post(client, '/login/two-step', {'code': '000000'}))
 
 
 def test_the_code_step_expires_and_ends_with_a_password_reset(app, data, client_for):

@@ -152,9 +152,11 @@ class Config:
     MAX_QR_DURATION = 180
     MIN_PASSWORD_LENGTH = 8
 
-    # Failed logins are throttled per (account, client IP) so that one person
-    # cannot lock another user out from a different device, with a higher
-    # account-wide ceiling to bound brute force from many addresses.
+    # Failed logins are throttled per (account, client address) so that one person
+    # cannot lock another user out from a different address, with a higher
+    # account-wide ceiling to bound brute force from many addresses. That ceiling
+    # does not apply to a browser that has signed in to the account before
+    # (security.is_known_browser), so it cannot be used to lock the owner out.
     LOGIN_IP_FAILURE_LIMIT = 5
     LOGIN_IP_WINDOW_MINUTES = 10
     LOGIN_IP_LOCK_MINUTES = 10

@@ -1,5 +1,7 @@
 """Security primitives: secret key, CSRF, redirects, passwords, headers, login throttling."""
 
+import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -8,7 +10,7 @@ from datetime import timedelta
 from typing import TypeGuard
 from urllib.parse import urlsplit
 
-from flask import abort, current_app, jsonify, request, session
+from flask import abort, after_this_request, current_app, has_request_context, jsonify, request, session
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
@@ -404,11 +406,59 @@ def client_ip():
     return network_client_ip() or 'unknown'
 
 
+# A browser that has signed in to an account before carries a mark for it: an HMAC of the account
+# name under the secret key, so it cannot be made up, and it names no account to whoever reads it.
+KNOWN_BROWSER_COOKIE = 'known_browser'
+KNOWN_BROWSER_MAX_AGE = 180 * 24 * 3600
+KNOWN_BROWSER_ACCOUNTS = 5  # the most recent accounts a browser is remembered for (a shared lab PC)
+_KNOWN_BROWSER_MARK = re.compile(r'^[0-9a-f]{32}$')
+
+
+def _known_browser_mark(username):
+    key = str(current_app.config['SECRET_KEY']).encode()
+    return hmac.new(key, b'attendqr-known-browser:' + username.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _known_browser_marks():
+    marks = request.cookies.get(KNOWN_BROWSER_COOKIE, '').split('.')
+    return [mark for mark in marks if _KNOWN_BROWSER_MARK.fullmatch(mark)][:KNOWN_BROWSER_ACCOUNTS]
+
+
+def is_known_browser(username):
+    """True when this browser has signed in to `username` before."""
+    if not has_request_context() or not username:
+        return False
+    mark = _known_browser_mark(username)
+    return any(hmac.compare_digest(mark, seen) for seen in _known_browser_marks())
+
+
+def remember_browser(username):
+    """After a successful sign-in: mark this browser as known for `username` on the response."""
+    mark = _known_browser_mark(username)
+    marks = [mark] + [seen for seen in _known_browser_marks() if seen != mark]
+
+    @after_this_request
+    def set_cookie(response):
+        response.set_cookie(
+            KNOWN_BROWSER_COOKIE,
+            '.'.join(marks[:KNOWN_BROWSER_ACCOUNTS]),
+            max_age=KNOWN_BROWSER_MAX_AGE,
+            httponly=True,
+            samesite='Lax',
+            secure=current_app.config['SESSION_COOKIE_SECURE'],
+        )
+        return response
+
+
 def _throttle_rules(username, ip):
     """(key, row username, failure limit, window, lock) for each throttle a failed login counts against.
 
     The address-wide row has no username, so one account's successful login or
     password reset does not clear it.
+
+    The account-wide rule leaves out a browser that has signed in to the account before, so
+    nobody can lock a teacher out of their own browser by failing from other addresses. Guessing
+    from new browsers stays bounded by it, and every browser by the per-address rules.
     """
     cfg = current_app.config
     rules = [
@@ -421,7 +471,7 @@ def _throttle_rules(username, ip):
         ),
     ]
     # In a public demo everyone shares the demo accounts; one visitor must not pause them for all.
-    if not cfg['DEMO_MODE']:
+    if not cfg['DEMO_MODE'] and not is_known_browser(username):
         rules.append(
             (
                 f"acct:{username}",

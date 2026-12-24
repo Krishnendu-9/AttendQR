@@ -128,7 +128,7 @@ What `DEMO_MODE=1` changes (`attendqr/services/demo_mode.py`):
 - Visitors cannot lock each other out. Nobody can change an account's sign-in details (email,
   password, role, active state, two-step sign-in) or remove the offered accounts; signing out
   does not sign out other visitors of the same account; and failed sign-ins never pause an
-  account for everyone (the per-device and per-address pauses still apply).
+  account for everyone (the per-address pauses still apply).
 - No security setting. The demo's `.env` opens the scan network and turns off two-step sign-in,
   openly, and the banner says scans are accepted from any network.
 
@@ -207,6 +207,8 @@ If `APP_BASE_URL` or `APP_HOST_IP` points to an address reachable from the inter
 Shortening `QR_TOKEN_MAX_AGE` narrows the window but does not close it: pasting a link into a group chat takes a few seconds. It also has a floor. A code must stay valid for `QR_REFRESH_SECONDS` plus the time to scan and load on a slow phone, or students in the room get "QR Expired". Something like `QR_REFRESH_SECONDS=5` and `QR_TOKEN_MAX_AGE=15` is about as short as is practical.
 
 To keep network locality on a public deployment, set `SCAN_ALLOWED_NETWORKS` (below).
+
+Behind campus NAT, every phone and PC on campus reaches a public server from one address. Failed sign-ins are paused per address, so there 100 failures in 10 minutes, across any accounts, pause every sign-in from campus for 10 minutes. Raise `LOGIN_IP_TOTAL_FAILURE_LIMIT` (or set `0`) on such a deployment; the per-account limits still apply.
 
 ### Restricting scans to the campus network
 

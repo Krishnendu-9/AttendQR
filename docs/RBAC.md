@@ -98,7 +98,7 @@ Newly created or reset accounts must change their password before they can use t
 - The Accounts page keeps an activity log for sensitive account actions.
 - Staff sign-ins, failed sign-in attempts on real accounts, and the pauses they trigger are recorded in the activity log. Each user sees failed attempts and pauses on their own account under Recent Security Activity.
 - Student password reset sets a new random temporary password, shown once to the staff member. Teachers can reset only students in classes where they teach a subject.
-- Repeated failed logins pause that account on that device for 10 minutes; other devices are unaffected. Resetting the password clears it.
+- Repeated failed logins pause that account from that address for 10 minutes; other addresses, and browsers that have signed in to the account before, are unaffected. Resetting the password clears it.
 - Changing or resetting a password, or deactivating an account, signs out all of its existing sessions.
 - Accounts with an unknown role get no access. A teacher account without a teacher profile, or an HOD without a department, gets no department or session access.
 - Logging out signs out every session of that account.

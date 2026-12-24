@@ -63,15 +63,64 @@ def test_inactive_account_is_only_revealed_with_correct_password(app, data):
     assert 'inactive' in login(client, data.teacher, PASSWORD, expect_success=False).get_data(as_text=True)
 
 
-def test_lockout_is_per_device_so_others_cannot_lock_a_user_out(app, data):
+def test_lockout_is_per_address_so_others_cannot_lock_a_user_out(app, data):
     attacker = app.test_client()
     for _ in range(app.config['LOGIN_IP_FAILURE_LIMIT']):
         login(attacker, data.student, 'wrong-pass1', expect_success=False, environ_base={'REMOTE_ADDR': '10.0.0.66'})
     blocked = login(attacker, data.student, PASSWORD, expect_success=False, environ_base={'REMOTE_ADDR': '10.0.0.66'})
-    assert 'Too many failed attempts' in blocked.get_data(as_text=True)
+    assert 'Too many failed sign-in attempts' in blocked.get_data(as_text=True)
 
     # The real student on their own phone is unaffected.
     login(app.test_client(), data.student, PASSWORD, environ_base={'REMOTE_ADDR': '10.0.0.7'})
+
+
+def fail_from(app, username, address, times=1):
+    for _ in range(times):
+        login(app.test_client(), username, 'wrong-pass1', expect_success=False, environ_base={'REMOTE_ADDR': address})
+
+
+def signed_out_browser(app, username, address):
+    """A browser that signed in to `username` once, then signed out."""
+    browser = app.test_client()
+    login(browser, username, environ_base={'REMOTE_ADDR': address})
+    post(browser, '/logout', environ_base={'REMOTE_ADDR': address})
+    return browser
+
+
+def test_failures_from_many_addresses_cannot_lock_the_owner_out_of_their_own_browser(app, data):
+    app.config['LOGIN_ACCOUNT_FAILURE_LIMIT'] = 6
+    teachers_laptop = signed_out_browser(app, data.teacher, '10.0.0.7')
+    students_phone = signed_out_browser(app, data.student, '10.0.0.8')
+    # Under the per-address limit at each address, but enough for the account-wide one.
+    for n in range(3):
+        fail_from(app, data.teacher, f'198.51.100.{n}', times=2)
+
+    def attempt(browser, address):
+        response = login(browser, data.teacher, PASSWORD, expect_success=False, environ_base={'REMOTE_ADDR': address})
+        return response.status_code, 'Too many failed sign-in attempts' in response.get_data(as_text=True)
+
+    # A new browser is paused: the account-wide limit still bounds guessing from many addresses.
+    assert attempt(app.test_client(), '203.0.113.5') == (200, True)
+    # So is a browser known for another account, or one with a made-up mark.
+    assert attempt(students_phone, '10.0.0.8') == (200, True)
+    forged = app.test_client()
+    forged.set_cookie('known_browser', 'a' * 32)
+    assert attempt(forged, '203.0.113.6') == (200, True)
+    # The teacher's own browser is not, from any address.
+    assert attempt(teachers_laptop, '192.0.2.44') == (302, False)
+
+
+def test_the_address_wide_limit_still_pauses_a_known_browser(app, data):
+    app.config['LOGIN_IP_TOTAL_FAILURE_LIMIT'] = 4
+    teachers_laptop = signed_out_browser(app, data.teacher, '10.0.0.7')
+    # One machine tries a password against several accounts.
+    for n in range(4):
+        fail_from(app, f'someone{n}@example.com', '10.0.0.66')
+
+    response = login(
+        teachers_laptop, data.teacher, PASSWORD, expect_success=False, environ_base={'REMOTE_ADDR': '10.0.0.66'}
+    )
+    assert 'Too many failed sign-in attempts' in response.get_data(as_text=True)
 
 
 def test_password_reset_by_admin_unlocks_account(app, data, client_for):
@@ -112,7 +161,7 @@ def test_failed_logins_across_accounts_pause_the_address(app, data):
 
     # Even a correct password is refused from that address for now...
     page = login(app.test_client(), data.teacher, expect_success=False, **attacker).get_data(as_text=True)
-    assert 'Too many failed attempts' in page
+    assert 'Too many failed sign-in attempts' in page
     # ...but other addresses are unaffected.
     login(app.test_client(), data.teacher, environ_base={'REMOTE_ADDR': '10.1.1.2'})
 
@@ -144,7 +193,7 @@ def test_wrong_current_password_is_throttled(app, data, client_for):
 
     # Paused now, even with the right password, and the pause is logged.
     page = change_password(client, PASSWORD).get_data(as_text=True)
-    assert 'Too many failed attempts' in page
+    assert 'Too many failed sign-in attempts' in page
     account = User.query.filter_by(username=data.teacher).one()
     assert account.must_change_password is False
     db.session.refresh(account)
@@ -555,7 +604,7 @@ def test_lockout_is_audited_and_shown_to_the_account_owner(app, data, client_for
         login(app.test_client(), data.teacher, 'wrong-password', expect_success=False)
     assert ActivityLog.query.filter_by(action='login_locked').count() == 1
 
-    # The pause is per device and every test client shares one address, so lift it to sign in.
+    # The pause is per address and every test client shares one, so lift it to sign in.
     LoginThrottle.query.delete()
     db.session.commit()
     page = client_for(data.teacher).get('/account').get_data(as_text=True)
@@ -628,7 +677,7 @@ def test_ordinary_strong_passwords_are_accepted(app):
         assert password_policy_error(password, ['someone@example.com', 'MCA001']) is None
 
 
-def test_throttling_treats_ipv4_mapped_addresses_as_the_same_device(app, data):
+def test_throttling_treats_ipv4_mapped_addresses_as_the_same_address(app, data):
     from attendqr.models import LoginThrottle
 
     login(

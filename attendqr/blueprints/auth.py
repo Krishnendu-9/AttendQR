@@ -23,6 +23,7 @@ from ..security import (
     mark_session_active,
     password_policy_error,
     register_login_failure,
+    remember_browser,
 )
 from ..services import demo_mode, two_factor
 from ..services.audit import SIGN_IN_ATTEMPT_ACTOR, log_activity
@@ -32,7 +33,7 @@ from ..utils import normalize_email
 bp = Blueprint('auth', __name__)
 
 INVALID_LOGIN_MESSAGE = "Invalid email or password."
-LOCKED_LOGIN_MESSAGE = "Too many failed attempts from this device. Please wait a few minutes and try again."
+LOCKED_LOGIN_MESSAGE = "Too many failed sign-in attempts. Please wait a few minutes and try again."
 
 
 @lru_cache(maxsize=1)
@@ -148,6 +149,7 @@ def login():
 
 def _complete_login(user, next_url, how=None):
     clear_login_failures(normalize_email(user.username))
+    remember_browser(normalize_email(user.username))
     # A fresh session (and with it a new CSRF token) for the signed-in user. Only the scan grant
     # carries over: a student who scanned before signing in must still be able to confirm.
     grant = session.get(SCAN_GRANT_KEY)
