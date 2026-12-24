@@ -310,6 +310,8 @@ The README lists the results and what limits them.
 
 Phones without passkey support keep using the device cookie until a passkey is registered for that student. Turning passkeys off again returns everyone to the device cookie; the stored passkeys stay unused.
 
+`PASSKEYS_REQUIRED=1` (with `PASSKEYS=1`; the app refuses to start without it) removes that fallback: a student without a passkey must register one during the scan, or cannot mark attendance. Otherwise a student who never registers one keeps the copyable cookie. Before turning it on, check that students' phones can make passkeys (a screen lock and a recent browser); a student whose phone cannot is marked present by hand, with a reason, by the teacher. Without it, the integrity report lists students who scan but have no passkey.
+
 ## Two-step sign-in
 
 - `TOTP_REQUIRED_ROLES` (default `principal,hod`): roles that must set up two-step sign-in at their next sign-in. `none` requires nobody (for a quick demo); `principal,hod,teacher` requires all staff.

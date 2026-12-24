@@ -86,6 +86,10 @@ class Config:
     # screen lock, instead of only the device cookie (services/passkeys.py). Needs APP_BASE_URL on
     # HTTPS (or http://localhost); the app refuses to start otherwise.
     PASSKEYS = env_bool('PASSKEYS', False)
+    # With PASSKEYS: a student without a passkey must register one during the scan to mark attendance,
+    # so a phone without passkey support cannot (staff mark them by hand). Off: such phones fall back to
+    # the device cookie, and the integrity report lists students who never registered one.
+    PASSKEYS_REQUIRED = env_bool('PASSKEYS_REQUIRED', False)
     SESSION_COOKIE_SAMESITE = 'Lax'
     # Turn on once the app is served over HTTPS.
     SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', False)

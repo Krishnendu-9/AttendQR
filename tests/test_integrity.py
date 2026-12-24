@@ -1,9 +1,11 @@
-"""Integrity report: failed spot checks, buddy pairs, new phones and manual entries."""
+"""Integrity report: failed spot checks, buddy pairs, new phones, manual entries and missing passkeys."""
 
 from datetime import timedelta
 
+import pytest
+
 from attendqr.extensions import db
-from attendqr.models import Attendance, Department, Semester, SpotCheck
+from attendqr.models import Attendance, Department, Passkey, Semester, SpotCheck
 from attendqr.services.integrity import build_integrity_report
 from conftest import add_session, make_student
 
@@ -113,6 +115,41 @@ def test_frequent_manual_entries_are_listed(app, data):
         scan(data.student2_id, add_session(data, days_ago=days), ip=None, source='manual')
     db.session.commit()
     assert flags_of(report_for(app, data), 'MCA002') == ['manual']
+
+
+def scans_with_and_without_a_passkey(data):
+    """MCA001 has a passkey, MCA002 does not; both scanned in two sessions."""
+    for days in range(2):
+        class_session = add_session(data, days_ago=days)
+        scan(data.student_id, class_session, ip='10.0.0.1')
+        scan(data.student2_id, class_session, 60, ip='10.0.0.2')
+    db.session.add(Passkey(student_id=data.student_id, credential_id='abc', public_key=b'key', sign_count=0))
+    db.session.commit()
+
+
+def test_with_optional_passkeys_students_who_never_registered_one_are_listed(app, data, client_for):
+    app.config['PASSKEYS'] = True
+    scans_with_and_without_a_passkey(data)
+
+    report = report_for(app, data)
+
+    assert report.passkeys_optional is True
+    assert flags_of(report, 'MCA002') == ['no_passkey']
+    assert 'only the device cookie confirmed their 2 scans' in report.students[0].flags[0].text
+    assert flags_of(report, 'MCA001') == []
+    page = client_for(data.hod).get(f'/reports/integrity?department_id={data.mca_id}&semester_id={data.sem1_id}')
+    assert 'only the device cookie confirmed their 2 scans' in page.get_data(as_text=True)
+
+
+@pytest.mark.parametrize('settings', [{'PASSKEYS': False}, {'PASSKEYS': True, 'PASSKEYS_REQUIRED': True}])
+def test_missing_passkeys_are_not_flagged_when_passkeys_are_off_or_required(app, data, settings):
+    app.config.update(settings)
+    scans_with_and_without_a_passkey(data)
+
+    report = report_for(app, data)
+
+    assert report.passkeys_optional is False
+    assert report.students == []
 
 
 def test_page_is_for_the_hod_and_principal_of_that_class(data, client_for):

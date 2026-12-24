@@ -60,7 +60,7 @@
             <ul class="grid gap-1.5">
               {% for flag in row.flags %}
               <li class="flex items-start gap-2 text-body-md text-foreground">
-                {{ icon({'spot_check': 'circle-x', 'buddy': 'users', 'new_device': 'smartphone', 'manual': 'pencil'}[flag.kind], 'mt-0.5 size-4 shrink-0 text-muted-foreground') }}<span>{{ flag.text }}</span>
+                {{ icon({'spot_check': 'circle-x', 'buddy': 'users', 'new_device': 'smartphone', 'manual': 'pencil', 'no_passkey': 'key-round'}[flag.kind], 'mt-0.5 size-4 shrink-0 text-muted-foreground') }}<span>{{ flag.text }}</span>
               </li>
               {% endfor %}
             </ul>
@@ -72,7 +72,7 @@
     </table>
   </div>
   {% else %}
-    {{ empty_state('circle-check', 'Nothing unusual', 'No failed spot checks, buddy pairs, repeated new phones or frequent manual entries in this period.', compact=True) }}
+    {{ empty_state('circle-check', 'Nothing unusual', 'No failed spot checks, buddy pairs, repeated new phones' ~ (', frequent manual entries or students without a passkey' if report.passkeys_optional else ' or frequent manual entries') ~ ' in this period.', compact=True) }}
   {% endif %}
 {% endcall %}
 </div>

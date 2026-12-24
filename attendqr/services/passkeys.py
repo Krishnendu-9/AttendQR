@@ -13,7 +13,9 @@ Flow, on the confirmation page after a valid scan:
 2. A student with a passkey signs the scan grant's id with it. The grant id is random, stored with
    the attendance it produces and usable once, so a signature cannot be replayed for another scan.
 3. A phone without WebAuthn support falls back to the device cookie, but only for a student who has
-   no passkey: once one is registered, attendance needs it.
+   no passkey: once one is registered, attendance needs it. With PASSKEYS_REQUIRED there is no
+   fallback: a student without a passkey must register one, or staff mark them by hand. Otherwise a
+   proxy ring could simply never register one.
 
 Staff resetting a student's device lock also removes their passkeys. Passkeys need a secure
 origin: APP_BASE_URL on HTTPS (http://localhost for development). The RP ID is its host name.
@@ -58,6 +60,10 @@ PASSKEY_REQUIRED_MESSAGE = 'Confirm with the passkey on your phone (fingerprint 
 ALREADY_REGISTERED_MESSAGE = (
     'This account already has a passkey. To use another phone, ask your teacher to reset your device lock.'
 )
+NO_PASSKEY_MESSAGE = (
+    'This college requires a passkey to mark attendance, and this phone has not made one. Use a phone '
+    'with a screen lock and an up-to-date browser, or ask your teacher to mark you present by hand.'
+)
 PASSKEY_FAILED_MESSAGE = (
     'The passkey could not be checked. Try again on the phone you registered, or ask your teacher '
     'to reset your device lock.'
@@ -89,12 +95,18 @@ def relying_party(config):
 def check_config(config):
     """Problems with the passkey settings, for create_app to refuse to start on."""
     if not config.get('PASSKEYS'):
-        return []
+        # Refused rather than ignored: a security setting that silently does nothing is worse than none.
+        return ['PASSKEYS_REQUIRED needs PASSKEYS=1.'] if config.get('PASSKEYS_REQUIRED') else []
     try:
         relying_party(config)
     except PasskeyConfigError as exc:
         return [str(exc)]
     return []
+
+
+def required():
+    """True when a student without a passkey cannot mark attendance (PASSKEYS_REQUIRED)."""
+    return enabled() and bool(current_app.config.get('PASSKEYS_REQUIRED'))
 
 
 def _rp():
@@ -206,7 +218,8 @@ def confirmation_error(student, grant, credential):
         return None  # registered on this phone during this very scan
     passkeys = {p.credential_id: p for p in Passkey.query.filter_by(student_id=student.id)}
     if not passkeys:
-        return None  # no passkey yet (or a phone without WebAuthn): the device cookie decides
+        # No passkey yet (or a phone without WebAuthn): the device cookie decides, unless one is required.
+        return NO_PASSKEY_MESSAGE if required() else None
     if not isinstance(credential, dict):
         return PASSKEY_REQUIRED_MESSAGE
     passkey = passkeys.get(str(credential.get('id', '')))

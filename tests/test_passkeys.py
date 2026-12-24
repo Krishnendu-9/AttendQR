@@ -234,6 +234,50 @@ def test_passkeys_off_changes_nothing(app, data):
     assert mark(phone).get_json()['success'] is True
 
 
+@pytest.fixture
+def passkeys_required(app, passkeys_on):
+    app.config['PASSKEYS_REQUIRED'] = True
+
+
+def test_required_passkeys_refuse_a_phone_that_never_makes_one(app, data, passkeys_required):
+    class_session = add_session(data)
+    phone = signed_in_phone(app, data, class_session)
+    assert options(phone)['mode'] == 'register'
+
+    # A phone without passkey support, or a student who closes the prompt: the device cookie is not enough.
+    refused = mark(phone)
+    assert refused.status_code == 403 and refused.get_json()['message'] == passkeys.NO_PASSKEY_MESSAGE
+    assert Attendance.query.count() == 0
+    assert db.session.get(Student, data.student_id).device_id is None
+
+
+def test_required_passkeys_accept_the_scan_that_registers_one(app, data, passkeys_required):
+    authenticator = SoftAuthenticator()
+    phone = first_class(app, data, authenticator)
+    assert Attendance.query.filter_by(student_id=data.student_id).count() == 1
+
+    # Later scans sign with it, as when passkeys are optional.
+    second = add_session(data, subject_id=data.subject2_id)
+    scan(phone, second)
+    wanted = options(phone)
+    assert mark(phone).status_code == 403
+    assert mark(phone, authenticator.get(wanted['options'])).get_json()['success'] is True
+
+
+def test_requiring_passkeys_without_turning_them_on_changes_nothing(app, data):
+    app.config['PASSKEYS_REQUIRED'] = True
+    class_session = add_session(data)
+    phone = signed_in_phone(app, data, class_session)
+    assert mark(phone).get_json()['success'] is True
+
+
+def test_requiring_passkeys_without_turning_them_on_stops_the_app_starting():
+    assert passkeys.check_config({'PASSKEYS': False, 'PASSKEYS_REQUIRED': True}) == [
+        'PASSKEYS_REQUIRED needs PASSKEYS=1.'
+    ]
+    assert passkeys.check_config({'PASSKEYS': True, 'PASSKEYS_REQUIRED': True, 'APP_BASE_URL': ORIGIN}) == []
+
+
 @pytest.mark.parametrize(
     'base_url, ok',
     [

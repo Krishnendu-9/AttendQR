@@ -12,6 +12,9 @@ for the HOD to look into:
   phones were registered at once.
 - Manual entries: a student often marked present by hand. Usually innocent (a dead
   phone), listed so a pattern is visible.
+- No passkey: with passkeys on but not required (PASSKEYS without PASSKEYS_REQUIRED), a
+  student who scans but has never registered one, so only the device cookie, which can be
+  copied, stands behind their attendance. Also usually innocent (an old phone).
 
 Scan addresses are kept for SCAN_IP_RETENTION_DAYS, so buddy pairs only cover that
 period; the report says how many scans had an address.
@@ -23,8 +26,9 @@ from datetime import timedelta
 from itertools import combinations
 
 from ..extensions import db
-from ..models import Attendance, ClassSession, SpotCheck, Student
+from ..models import Attendance, ClassSession, Passkey, SpotCheck, Student
 from ..utils import local_now
+from . import passkeys
 from .analytics import DEFAULT_WEEKS, week_start
 from .enrollment import class_roster
 from .reports import ReportFilters, report_sessions_query
@@ -38,7 +42,7 @@ NEW_DEVICE_BURST = 3
 FREQUENT_NEW_DEVICES = 2
 FREQUENT_MANUAL = 3
 
-WEIGHTS = {'spot_check': 5, 'buddy': 3, 'new_device': 2, 'manual': 1}
+WEIGHTS = {'spot_check': 5, 'buddy': 3, 'new_device': 2, 'manual': 1, 'no_passkey': 1}
 
 
 @dataclass
@@ -68,6 +72,8 @@ class IntegrityReport:
     scans_with_address: int = 0
     checks: int = 0
     failed_checks: int = 0
+    # Passkeys on but not required: students without one are flagged.
+    passkeys_optional: bool = False
 
 
 def build_integrity_report(department_id, semester_id, weeks=DEFAULT_WEEKS):
@@ -84,7 +90,7 @@ def build_integrity_report(department_id, semester_id, weeks=DEFAULT_WEEKS):
         error=None,
     )
     sessions = {s.id: s for s in report_sessions_query(filters).all()}
-    report = IntegrityReport(sessions=len(sessions))
+    report = IntegrityReport(sessions=len(sessions), passkeys_optional=passkeys.enabled() and not passkeys.required())
     students = {member.student.id: member.student for member in class_roster(department_id, semester_id)}
     flags = defaultdict(list)
     if not sessions:
@@ -109,6 +115,8 @@ def build_integrity_report(department_id, semester_id, weeks=DEFAULT_WEEKS):
     _spot_checks(report, sessions, flags)
     _buddy_pairs(report, scans, students, flags)
     _new_devices(report, scans, sessions, flags)
+    if report.passkeys_optional:
+        _missing_passkeys(scans, flags)
     manual = Counter(e.student_id for e in entries if e.source == Attendance.SOURCE_MANUAL)
     for student_id, count in manual.items():
         if count >= FREQUENT_MANUAL:
@@ -206,3 +214,21 @@ def _new_devices(report, scans, sessions, flags):
             session: ClassSession = sessions[session_id]
             report.bursts.append({'session': session, 'count': len(ips), 'addresses': len({ip for ip in ips if ip})})
     report.bursts.sort(key=lambda burst: (-burst['count'], burst['session'].created_at))
+
+
+def _missing_passkeys(scans, flags):
+    per_student = Counter(scan.student_id for scan in scans)
+    with_passkey = {
+        student_id
+        for (student_id,) in db.session.query(Passkey.student_id).filter(Passkey.student_id.in_(list(per_student)))
+    }
+    for student_id, count in per_student.items():
+        if student_id not in with_passkey:
+            flags[student_id].append(
+                Flag(
+                    'no_passkey',
+                    f"Has no passkey, so only the device cookie confirmed their {count} "
+                    f"scan{'s' if count != 1 else ''} in this period",
+                    WEIGHTS['no_passkey'],
+                )
+            )
