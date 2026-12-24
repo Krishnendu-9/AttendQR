@@ -5,6 +5,9 @@
   numbers, for random classes with late joiners, approved leave, void sessions and subjects
   that do not count. The README promises "one counting rule"; this checks the three places
   that count give the same answer.
+- They also match a plain reference (expected_counts), written from the rules as the README
+  and GUIDE state them, with no code shared with services/counting.py. Three views agreeing
+  would not catch a mistake in the rule they share; this would.
 - Marking a student present never lowers their percentage.
 
 Each example builds its own semester in the test's database, so examples do not see each other.
@@ -26,7 +29,7 @@ from attendqr.services.reports import (
     build_student_attendance_summary,
     classes_needed_for_target,
 )
-from attendqr.utils import local_now, utc_now
+from attendqr.utils import local_now, to_local, utc_now
 
 # Database examples are slow; enough of them to find the corners, few enough for a quick suite.
 DATABASE_EXAMPLES = settings(
@@ -202,6 +205,58 @@ def test_dashboard_report_and_shortage_list_agree(app, data, students, sessions,
             assert (listed['attended'], listed['total']) == dashboard
         else:
             assert dashboard[0] == dashboard[1]
+
+
+def expected_counts(sessions, present, student_rows, session_rows):
+    """{student id: (attended, held)}, worked out from the generated class alone.
+
+    The rules, as the README and GUIDE state them:
+    - subjects that do not count, and special classes, are never classes held;
+    - a session deactivated with nobody present is void;
+    - a session held before a student joined is not theirs, unless they were marked present;
+    - a session on a day of approved leave counts neither way, even if they were marked present;
+    - every other session is held, and attended if they were marked present.
+    """
+    present = {(s, c) for s, c in present if s < len(student_rows) and c < len(session_rows)}
+    sessions_with_anyone = {c for _, c in present}
+    leave_days = {
+        row.student_id: (row.start_date, row.end_date)
+        for row in LeaveRequest.query.filter(LeaveRequest.student_id.in_([s.id for s in student_rows]))
+    }
+    counts = {}
+    for s, student in enumerate(student_rows):
+        attended = held = 0
+        for c, (spec, row) in enumerate(zip(sessions, session_rows, strict=True)):
+            marked = (s, c) in present
+            if spec['kind'] in ('not_counted', 'special'):
+                continue
+            if not spec['active'] and c not in sessions_with_anyone:
+                continue
+            if not marked and student.class_joined_at is not None and row.created_at < student.class_joined_at:
+                continue
+            if student.id in leave_days:
+                first, last = leave_days[student.id]
+                if first <= to_local(row.created_at).date() <= last:
+                    continue
+            held += 1
+            attended += marked
+        counts[student.id] = (attended, held)
+    return counts
+
+
+@DATABASE_EXAMPLES
+@given(students=students_strategy, sessions=sessions_strategy, present=present_strategy)
+def test_the_counting_rule_matches_a_plain_reference(app, data, students, sessions, present):
+    semester, student_rows, session_rows = build_class(data, students, sessions, present)
+    expected = expected_counts(sessions, present, student_rows, session_rows)
+    with app.test_request_context():
+        _, matrix = build_attendance_matrix(whole_class(data, semester))
+    matrix_by_id = {row['student'].id: row for row in matrix}
+
+    for student in student_rows:
+        summary = build_student_attendance_summary(student)
+        assert (summary['overall_attended'], summary['overall_total']) == expected[student.id]
+        assert (matrix_by_id[student.id]['total'], matrix_by_id[student.id]['counted']) == expected[student.id]
 
 
 @DATABASE_EXAMPLES
