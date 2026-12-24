@@ -85,7 +85,14 @@ docker compose exec attendqr flask --app wsgi backup-db --keep 14
 docker compose cp attendqr:/app/instance/backups ./attendqr-backups
 ```
 
-Backup files are readable only by the account running the server (on Windows they inherit the folder's permissions). To restore, stop the server and replace `instance/attendance.db` with the backup (delete any `attendance.db-wal` and `attendance.db-shm` beside it). Keep backups somewhere other than the server's disk. They contain personal data and scan IP addresses, so give them the same retention as the live data (see [Scan IP addresses](#scan-ip-addresses)). Other databases (`DATABASE_URL`) need their own tool, such as `pg_dump`.
+Backup files are readable only by the account running the server (on Windows they inherit the folder's permissions). To restore, stop the server and replace `instance/attendance.db` with the backup (delete any `attendance.db-wal` and `attendance.db-shm` beside it). Keep backups somewhere other than the server's disk. They contain personal data and scan IP addresses, so give them the same retention as the live data (see [Scan IP addresses](#scan-ip-addresses)).
+
+`backup-db` copies SQLite only. On PostgreSQL, back up with `pg_dump`, restore with `pg_restore`, and write down the head `flask --app wsgi verify-audit` prints at the same time (see [The tamper-evident activity log](#the-tamper-evident-activity-log)). With the compose database (the file is written inside the container, since PowerShell's `>` would change its bytes):
+
+```powershell
+docker compose exec db pg_dump -U attendqr -Fc -f /tmp/attendqr.dump attendqr
+docker compose cp db:/tmp/attendqr.dump ./attendqr-backups/
+```
 
 ## Initial Login
 

@@ -33,6 +33,8 @@ def test_starting_picks_three_random_scanned_students(data, client_for):
     assert len(checks) == 3 and {c.result for c in checks} == {'pending'}
     assert {c.student_id for c in checks} <= set(ids)
     assert 'Spot check' in page(response)
+    # A check by name alone is beaten by a friend answering "present".
+    assert 'Ask each one to stand and look at them' in page(response)
     assert ActivityLog.query.filter_by(action='spot_check_started').count() == 1
 
 
