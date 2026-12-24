@@ -565,7 +565,7 @@ def _add_leave_requests(students, hod, today):
 RECENT = timedelta(days=28)
 
 
-def _add_integrity_story(rng, subjects, students, today):
+def _add_integrity_story(rng, subjects, students):
     """Something for the integrity report to find, and the spot checks that go with it.
 
     Two students always scan seconds apart from one address (one phone marking for both),
@@ -769,7 +769,7 @@ def _add_mca_department(rng, password_hash, summary, first_day, today, totals):
     # Gr-1), paired in every class they share, labs and the non-credit course too, so they scan
     # together in well over half their scans.
     every_subject = [(subjects[code], who(ref)[0], who(ref)[1]) for code, _, ref, _, _ in MCA_SUBJECTS]
-    totals['spot checks'] = _add_integrity_story(rng, every_subject, members['Gr-2'], today)
+    totals['spot checks'] = _add_integrity_story(rng, every_subject, members['Gr-2'])
     _add_routine_changes(department, semester, entries, subjects, staff, hod, today)
     return len(students)
 

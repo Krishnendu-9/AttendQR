@@ -519,40 +519,9 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
     background-size: 0.75rem;
   }
-  .checkbox:focus-visible,
-  .switch:focus-visible {
+  .checkbox:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
-  }
-
-  .switch {
-    appearance: none;
-    position: relative;
-    flex-shrink: 0;
-    width: 2.25rem;
-    height: 1.25rem;
-    border-radius: 9999px;
-    background-color: var(--input);
-    cursor: pointer;
-    transition: background-color 150ms;
-  }
-  .switch::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 9999px;
-    background-color: #FFFFFF;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
-    transition: transform 150ms;
-  }
-  .switch:checked {
-    background-color: var(--primary);
-  }
-  .switch:checked::before {
-    transform: translateX(1rem);
   }
 
   /* Badges --------------------------------------------------- */

@@ -20,7 +20,6 @@ from types import EllipsisType
 
 from sqlalchemy import or_
 
-from ..display import teacher_short_name
 from ..extensions import db
 from ..models import (
     BellPeriod,
@@ -390,11 +389,6 @@ def describe_entry(entry, with_class=False):
     if with_class:
         text += f" in {class_name(entry.timetable.semester)}"
     return text
-
-
-def entry_teachers_label(entry):
-    """ "MG+SC" for the grid."""
-    return '+'.join(teacher_short_name(t) for t in entry.teachers)
 
 
 def parse_entry_form(form, timetable):

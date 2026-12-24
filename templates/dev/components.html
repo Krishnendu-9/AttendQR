@@ -1,6 +1,6 @@
 {% extends 'layouts/app.html' %}
 {% from 'components/ui.html' import icon, btn, button, submit_button, badge, attendance_badge, percent_badge, account_badge, monogram, page_header, card, detail_list, detail_item, empty_state, callout, dropdown, menu_link, menu_form, menu_separator, skeleton with context %}
-{% from 'components/forms.html' import text_input, select_input, password_input, switch_input, checkbox_input, form_section, form_actions with context %}
+{% from 'components/forms.html' import text_input, select_input, password_input, checkbox_input, form_section, form_actions with context %}
 {% set page_title = 'Components' %}
 {% set breadcrumbs = [('Developer', None), ('Components', None)] %}
 
@@ -60,10 +60,8 @@
         {{ select_input('sem', 'Semester', [(1, 'Semester 1'), (2, 'Semester 2')], 2, id='sem-' ~ theme, placeholder='Select semester') }}
         {{ password_input('pw', 'Password', id='pw-' ~ theme, placeholder='Enter password') }}
       {% endcall %}
-      {% call form_section('Settings', 'Switches and checkboxes.') %}
+      {% call form_section('Settings', 'Checkboxes.') %}
         <div class="space-y-4 sm:col-span-2">
-          {{ switch_input('active', 'Account active', 'Inactive accounts cannot sign in.', True, id='active-' ~ theme) }}
-          {{ switch_input('notify', 'Email reports', 'Send the weekly shortage list.', id='notify-' ~ theme) }}
           {{ checkbox_input('agree', 'Include moved students', True, id='agree-' ~ theme, description='They appear as Moved out.') }}
         </div>
       {% endcall %}
