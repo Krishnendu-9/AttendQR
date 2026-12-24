@@ -1,6 +1,7 @@
 """Login, sessions, passwords, redirects, secret key, and response headers."""
 
 import io
+import time
 
 import pytest
 from flask import Flask
@@ -670,6 +671,14 @@ def test_passwords_containing_the_email_name_or_roll_number_are_refused(app):
     assert 'roll number' in password_policy_error('x-MCA2026001-y', ['s@example.com', 'MCA2026001'])
     # Very short email names are not treated as contained.
     assert password_policy_error('Bright7Lamp', ['al@example.com']) is None
+
+
+def test_common_words_padded_with_symbols_are_refused_quickly(app):
+    assert 'too common' in password_policy_error('!!2026__Welcome__2026!!', ['someone@example.com'])
+    # The earlier pattern was quadratic in a run of symbols.
+    started = time.perf_counter()
+    assert password_policy_error('a' + '!' * 200_000 + 'b1', ['someone@example.com']) is None
+    assert time.perf_counter() - started < 1
 
 
 def test_ordinary_strong_passwords_are_accepted(app):

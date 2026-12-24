@@ -225,7 +225,9 @@ def end_memberships_in_class(student_id, department_id, semester_id, when=None):
 # ── Splitting a class by roll number ─────────────────────────
 
 # A hyphen or an en dash (U+2013) between the bounds.
-_RANGE_LINE = re.compile(r'^\s*(?P<name>[^:]+?)\s*:\s*(?P<low>[^\s\-\u2013]+)\s*[-\u2013]\s*(?P<high>\S+)\s*$')
+# The name is everything before the first colon, trimmed when stored. A lazy name between two \s* runs
+# made a long colon-free line take minutes to reject; this form matches the same lines in linear time.
+_RANGE_LINE = re.compile(r'^(?P<name>[^:]+):\s*(?P<low>[^\s\-\u2013]+)\s*[-\u2013]\s*(?P<high>\S+)\s*$')
 _TRAILING_NUMBER = re.compile(r'(\d+)\D*$')
 
 

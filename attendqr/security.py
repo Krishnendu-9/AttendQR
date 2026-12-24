@@ -267,6 +267,19 @@ def _identifier_parts(identifier):
     return {part for part in parts if len(part) >= MIN_IDENTIFIER_PART}
 
 
+_LEADING_NON_LETTERS = re.compile(r'^[\W\d_]+')
+
+
+def _strip_edge_non_letters(text):
+    """Drop digits, symbols and underscores from both ends.
+
+    A trailing [\\W\\d_]+$ is retried from every position, which is quadratic on a long run of symbols;
+    stripping the reversed text from its start gives the same result in linear time.
+    """
+    text = _LEADING_NON_LETTERS.sub('', text)
+    return _LEADING_NON_LETTERS.sub('', text[::-1])[::-1]
+
+
 def password_policy_error(password, identifiers=()):
     """Return an error message when a user-chosen password is too weak, else None."""
     min_length = current_app.config['MIN_PASSWORD_LENGTH']
@@ -279,7 +292,7 @@ def password_policy_error(password, identifiers=()):
         if any(part in lowered for part in _identifier_parts(identifier)):
             return "Password must not contain your email name or roll number."
     alphanumeric = re.sub(r'[^a-z0-9]', '', lowered)
-    core = re.sub(r'^[\W\d_]+|[\W\d_]+$', '', lowered)
+    core = _strip_edge_non_letters(lowered)
     if lowered in COMMON_PASSWORDS or alphanumeric in COMMON_PASSWORDS or core in COMMON_PASSWORD_WORDS:
         return (
             "That password is too common and easy to guess. Choose something less predictable, such as a short phrase."

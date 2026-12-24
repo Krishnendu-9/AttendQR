@@ -2,6 +2,7 @@
 
 import html
 import io
+import time
 from datetime import timedelta
 
 import openpyxl
@@ -20,7 +21,7 @@ from attendqr.models import (
 )
 from attendqr.services.analytics import build_class_trends
 from attendqr.services.eligibility import build_eligibility
-from attendqr.services.groups import equal_ranges, parse_ranges, roll_in_range
+from attendqr.services.groups import GroupError, equal_ranges, parse_ranges, roll_in_range
 from attendqr.services.reports import (
     NOT_IN_GROUP,
     ReportFilters,
@@ -308,6 +309,21 @@ def test_range_parsing_and_matching():
     assert not roll_in_range('ABC', '1', '37')
     with pytest.raises(ValueError, match='too few'):
         equal_ranges([], 2)
+
+
+def test_range_parsing_keeps_its_edge_cases():
+    assert parse_ranges(' Gr 1 :1--5') == [('Gr 1', '1', '-5')]
+    with pytest.raises(GroupError, match='Line 1'):
+        parse_ranges(':1-2')
+
+
+def test_range_parsing_rejects_a_long_line_quickly():
+    # The earlier pattern took over a minute on 4,000 spaces; a form field may hold 500 KB.
+    started = time.perf_counter()
+    for line in (' ' * 200_000 + 'x', 'a' + ' ' * 200_000 + 'b', 'a: 1' + ' ' * 200_000):
+        with pytest.raises(GroupError):
+            parse_ranges(line)
+    assert time.perf_counter() - started < 1
 
 
 def test_moving_a_student_ends_their_groups_in_the_old_class(data, client_for, labs):
