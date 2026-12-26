@@ -99,6 +99,18 @@ def normalize_header(value):
     return str(value or '').strip().lower().replace(' ', '_')
 
 
+# The largest value of an INTEGER column in PostgreSQL. SQLite stores more, but fails past 64 bits.
+MAX_DB_INT = 2**31 - 1
+
+
+def bounded_int(value):
+    """int(value), limited to what the database can hold, so a huge id finds no record instead of failing the query.
+
+    Raises ValueError like int(), so it works as `type=` in request.args.get().
+    """
+    return max(-MAX_DB_INT, min(int(value), MAX_DB_INT))
+
+
 def parse_int_value(value):
     if value is None:
         return None
@@ -106,7 +118,7 @@ def parse_int_value(value):
     if not value:
         return None
     try:
-        return int(value)
+        return bounded_int(value)
     except (TypeError, ValueError):
         return None
 

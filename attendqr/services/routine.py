@@ -33,7 +33,7 @@ from ..models import (
     Timetable,
     TimetableEntry,
 )
-from ..utils import local_now, normalize_text, utc_now
+from ..utils import bounded_int, local_now, normalize_text, utc_now
 from .settings import WEEKDAYS, get_setting
 
 MAX_PERIODS = 16
@@ -393,7 +393,7 @@ def describe_entry(entry, with_class=False):
 
 def parse_entry_form(form, timetable):
     """Validated EntryValues from the entry dialog. Raises RoutineError."""
-    weekday = form.get('weekday', type=int)
+    weekday = form.get('weekday', type=bounded_int)
     if weekday is None or not 0 <= weekday <= 6:
         raise RoutineError("Choose a day.")
     start, end = parse_clock(form.get('start_time')), parse_clock(form.get('end_time'))
@@ -403,7 +403,7 @@ def parse_entry_form(form, timetable):
         raise RoutineError("The class must end after it starts.")
 
     subject = None
-    subject_id = form.get('subject_id', type=int)
+    subject_id = form.get('subject_id', type=bounded_int)
     if subject_id:
         subject = db.session.get(Subject, subject_id)
         if not subject or subject.semester_id != timetable.semester_id or subject.is_special:
@@ -415,13 +415,13 @@ def parse_entry_form(form, timetable):
         raise RoutineError(f"Keep the title under {MAX_TITLE_LENGTH} characters.")
 
     group = None
-    group_id = form.get('group_id', type=int)
+    group_id = form.get('group_id', type=bounded_int)
     if group_id:
         group = db.session.get(ClassGroup, group_id)
         if not group or group.semester_id != timetable.semester_id:
             raise RoutineError("Choose a group of this class.")
 
-    teacher_ids = set(form.getlist('teacher_ids', type=int))
+    teacher_ids = set(form.getlist('teacher_ids', type=bounded_int))
     teachers = Teacher.query.filter(Teacher.id.in_(sorted(teacher_ids))).order_by(Teacher.name).all()
     if len(teachers) != len(teacher_ids) or any(t.department_id != timetable.department_id for t in teachers):
         raise RoutineError("Choose teachers of this department.")

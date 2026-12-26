@@ -52,7 +52,15 @@ from ..services.reports import (
     total_attendance,
 )
 from ..services.settings import get_setting, institution_name
-from ..utils import local_now, natural_key, normalize_paper_code, normalize_text, parse_date_range, sort_semesters
+from ..utils import (
+    bounded_int,
+    local_now,
+    natural_key,
+    normalize_paper_code,
+    normalize_text,
+    parse_date_range,
+    sort_semesters,
+)
 
 bp = Blueprint('reports', __name__)
 
@@ -107,7 +115,7 @@ def index():
             base_query.options(joinedload(ClassSession.teacher), joinedload(ClassSession.subject))
             .order_by(ClassSession.created_at.desc())
             .paginate(
-                page=request.args.get('page', 1, type=int),
+                page=request.args.get('page', 1, type=bounded_int),
                 per_page=current_app.config['SESSIONS_PER_PAGE'],
                 error_out=False,
             )
@@ -458,12 +466,12 @@ def _routine_report_request():
         if teacher is None:
             abort(403)
     else:
-        semester_id = request.args.get('semester_id', type=int)
+        semester_id = request.args.get('semester_id', type=bounded_int)
         if semester_id:
             semester = db.get_or_404(Semester, semester_id)
             if not can_access_department(semester.department_id):
                 abort(403)
-        teacher_id = request.args.get('teacher_id', type=int)
+        teacher_id = request.args.get('teacher_id', type=bounded_int)
         if teacher_id:
             teacher = db.get_or_404(Teacher, teacher_id)
             if not can_access_department(teacher.department_id):

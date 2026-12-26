@@ -15,7 +15,7 @@ from flask_login import current_user
 from ..access import can_access_department, current_teacher_id, user_role
 from ..extensions import db
 from ..models import ClassGroup, ClassSession, RoutineChange, Subject, Teacher
-from ..utils import local_now, normalize_text
+from ..utils import bounded_int, local_now, normalize_text
 from .locks import semester_lock_error
 from .occurrences import CANCELLED, HELD, NOW, UPCOMING, occurrences
 from .routine import (
@@ -177,7 +177,7 @@ def change_occurrence(occurrence, kind, form, user):
         if problems:
             raise RoutineError(' '.join(problems))
     elif kind == RoutineChange.SUBSTITUTE:
-        substitute = db.session.get(Teacher, form.get('substitute_teacher_id', type=int) or 0)
+        substitute = db.session.get(Teacher, form.get('substitute_teacher_id', type=bounded_int) or 0)
         if substitute is None or not can_access_department(substitute.department_id):
             raise RoutineError("Choose the teacher who takes the class.")
         if any(t.id == substitute.id for t in occurrence.teachers):
@@ -213,16 +213,16 @@ def add_extra_class(semester, form, user):
     if not day or not start or not end or start >= end:
         raise RoutineError("Enter the date and the start and end times; it must end after it starts.")
     _date_in_reach(day)
-    subject = db.session.get(Subject, form.get('subject_id', type=int) or 0)
+    subject = db.session.get(Subject, form.get('subject_id', type=bounded_int) or 0)
     if subject is not None and subject.semester_id != semester.id:
         raise RoutineError("Choose a subject of this class.")
     title = normalize_text(form.get('title')) or None
     if subject is None and not title:
         raise RoutineError("Choose a subject, or enter a title.")
-    group = db.session.get(ClassGroup, form.get('group_id', type=int) or 0)
+    group = db.session.get(ClassGroup, form.get('group_id', type=bounded_int) or 0)
     if group is not None and group.semester_id != semester.id:
         raise RoutineError("Choose a group of this class.")
-    teacher = db.session.get(Teacher, form.get('teacher_id', type=int) or 0)
+    teacher = db.session.get(Teacher, form.get('teacher_id', type=bounded_int) or 0)
     if teacher is not None and teacher.department_id != semester.department_id:
         raise RoutineError("Choose a teacher of this department.")
     teachers = (

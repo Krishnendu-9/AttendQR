@@ -15,7 +15,7 @@ from sqlalchemy.orm import joinedload
 from ..access import teacher_session_clause, user_role
 from ..extensions import db
 from ..models import Attendance, ClassSession, Semester, Subject
-from ..utils import local_day_start_utc, local_now, normalize_paper_code, parse_date_range, to_local
+from ..utils import bounded_int, local_day_start_utc, local_now, normalize_paper_code, parse_date_range, to_local
 from .counting import NOT_IN_CLASS, NOT_IN_GROUP, SessionMarks, is_counted
 from .enrollment import class_roster, current_class_member, judged_elsewhere
 from .leave import ON_LEAVE, ON_LEAVE_MARK
@@ -210,9 +210,9 @@ def parse_report_filters(args, department_id=None, semester_id=None):
         args.get('date_from'), args.get('date_to'), local_now().date()
     )
     return ReportFilters(
-        department_id=department_id if department_id is not None else args.get('department_id', type=int),
-        semester_id=semester_id if semester_id is not None else args.get('semester_id', type=int),
-        subject_id=args.get('subject_id', type=int),
+        department_id=department_id if department_id is not None else args.get('department_id', type=bounded_int),
+        semester_id=semester_id if semester_id is not None else args.get('semester_id', type=bounded_int),
+        subject_id=args.get('subject_id', type=bounded_int),
         parsed_from=parsed_from,
         parsed_to=parsed_to,
         date_from=date_from,

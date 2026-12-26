@@ -20,7 +20,7 @@ from sqlalchemy import CursorResult, or_, update
 
 from ..extensions import db
 from ..models import ClassSession, Holiday, RoutineChange, Timetable, TimetableEntry
-from ..utils import local_now, local_to_utc, to_local
+from ..utils import bounded_int, local_now, local_to_utc, to_local
 from .groups import GroupRosters
 from .reports import attendance_counts
 from .routine import runs_in_week, week_number
@@ -300,13 +300,13 @@ def find(key, now=None):
     try:
         kind, rest = key.split('-', 1)
         if kind == 'extra':
-            change = db.session.get(RoutineChange, int(rest))
+            change = db.session.get(RoutineChange, bounded_int(rest))
             if change is None or change.kind != RoutineChange.EXTRA:
                 return None
             matches = occurrences(change.date, change.date, semester_ids=[change.semester_id], now=now)
         elif kind == 'entry':
             entry_id, day_text = rest.split('-', 1)
-            entry = db.session.get(TimetableEntry, int(entry_id))
+            entry = db.session.get(TimetableEntry, bounded_int(entry_id))
             if entry is None:
                 return None
             original = date.fromisoformat(day_text)
@@ -315,7 +315,7 @@ def find(key, now=None):
             )
         else:
             return None
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, OverflowError):  # OverflowError: a date at the end of the calendar
         return None
     return next((o for o in matches if o.key == key), None)
 

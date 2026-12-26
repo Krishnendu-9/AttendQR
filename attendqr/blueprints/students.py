@@ -42,7 +42,15 @@ from ..services.roster import (
     import_template_rows,
     parse_student_import,
 )
-from ..utils import normalize_email, normalize_roll_no, normalize_text, parse_int_value, sort_semesters, utc_now
+from ..utils import (
+    bounded_int,
+    normalize_email,
+    normalize_roll_no,
+    normalize_text,
+    parse_int_value,
+    sort_semesters,
+    utc_now,
+)
 
 bp = Blueprint('students', __name__)
 
@@ -58,8 +66,8 @@ def student_filters():
     status = request.args.get('status')
     return {
         'q': normalize_text(request.args.get('q'))[:100],
-        'department_id': request.args.get('department_id', type=int),
-        'semester_id': request.args.get('semester_id', type=int),
+        'department_id': request.args.get('department_id', type=bounded_int),
+        'semester_id': request.args.get('semester_id', type=bounded_int),
         'status': status if status in STUDENT_STATUSES else None,
     }
 
@@ -284,7 +292,7 @@ def index():
             )
         )
     page = query.order_by(Student.roll_no).paginate(
-        page=request.args.get('page', 1, type=int),
+        page=request.args.get('page', 1, type=bounded_int),
         per_page=current_app.config['STUDENTS_PER_PAGE'],
         error_out=False,
     )

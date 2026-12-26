@@ -9,6 +9,7 @@ from ...access import current_department_id, is_principal, ordered_departments_q
 from ...extensions import db
 from ...models import (
     BellSchedule,
+    Department,
     Holiday,
 )
 from ...services.audit import log_activity
@@ -21,7 +22,7 @@ from ...services.routine import (
     visible_schedules,
 )
 from ...services.settings import WEEKDAYS
-from ...utils import local_now, normalize_text
+from ...utils import local_now, normalize_text, parse_int_value
 from . import bp
 from .common import (
     MANAGERS,
@@ -34,11 +35,13 @@ from .common import (
 def _scope_from_form():
     """None for the institution, else a department id the user may manage."""
     scope = request.form.get('scope') or ''
-    department_id = None if scope in ('', 'institution') else int(scope) if scope.isdigit() else -1
+    department_id = None if scope in ('', 'institution') else parse_int_value(scope) or 0
     if department_id is None and not is_principal():
         department_id = current_department_id()
     if not can_manage_scope(department_id):
         abort(403)
+    if department_id is not None and db.session.get(Department, department_id) is None:
+        abort(404)  # deleted since the page was opened
     return department_id
 
 

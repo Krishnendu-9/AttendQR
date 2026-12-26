@@ -42,7 +42,7 @@ from ...services.routine import (
 )
 from ...services.routine_import import import_rows, read_rows, template_rows
 from ...services.settings import WEEKDAYS, get_setting, institution_name
-from ...utils import local_now, natural_key, utc_now
+from ...utils import bounded_int, local_now, natural_key, utc_now
 from . import bp
 from .common import (
     MANAGERS,
@@ -103,7 +103,7 @@ def view(semester_id):
     semester = _class(semester_id)
     today = local_now().date()
     versions = published_versions(semester.id)
-    chosen = request.args.get('version', type=int)
+    chosen = request.args.get('version', type=bounded_int)
     timetable = next((v for v in versions if v.id == chosen), None) if chosen else version_on(semester.id, today)
     upcoming = [v for v in versions if v.effective_from > today]
     if timetable is None and upcoming:
@@ -254,7 +254,7 @@ def delete_entry(id):
 @role_required(*MANAGERS)
 def copy_day_view(id):
     draft = _draft(id)
-    source, target = request.form.get('from_day', type=int), request.form.get('to_day', type=int)
+    source, target = request.form.get('from_day', type=bounded_int), request.form.get('to_day', type=bounded_int)
     if _locked(draft.semester):
         return _to_editor(draft.semester_id)
     if source is None or target is None or not (0 <= source <= 6 and 0 <= target <= 6) or source == target:
@@ -275,7 +275,7 @@ def copy_day_view(id):
 @role_required(*MANAGERS)
 def copy_from_view(id):
     draft = _draft(id)
-    source = db.session.get(Timetable, request.form.get('source_id', type=int) or 0)
+    source = db.session.get(Timetable, request.form.get('source_id', type=bounded_int) or 0)
     if _locked(draft.semester):
         return _to_editor(draft.semester_id)
     if not source or source.status != Timetable.PUBLISHED or not can_access_department(source.department_id):
@@ -358,7 +358,7 @@ def discard(id):
 @role_required(*STAFF)
 def print_view(semester_id):
     semester = _class(semester_id)
-    timetable = db.session.get(Timetable, request.args.get('version', type=int) or 0)
+    timetable = db.session.get(Timetable, request.args.get('version', type=bounded_int) or 0)
     if timetable is None or timetable.semester_id != semester.id:
         timetable = version_on(semester.id, local_now().date()) or draft_for(semester.id)
     entries = list(timetable.entries) if timetable else []

@@ -40,7 +40,7 @@ from ...services.spot_checks import (
     spot_check_open,
     start_spot_check,
 )
-from ...utils import parse_int_value, utc_now
+from ...utils import bounded_int, parse_int_value, utc_now
 from . import bp
 
 # Deleting a session that has attendance erases those records, so it is kept from teachers.
@@ -69,7 +69,7 @@ def generate_qr():
     if request.method == 'POST':
         return _create_session()
 
-    view_session_id = request.args.get('session_id', type=int)
+    view_session_id = request.args.get('session_id', type=bounded_int)
     if view_session_id:
         return _render_session(view_session_id)
 

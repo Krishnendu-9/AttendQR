@@ -11,6 +11,7 @@ from flask import Flask, flash, jsonify, redirect, render_template, request, url
 from flask_login import current_user, logout_user
 from werkzeug.exceptions import BadRequest
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.routing import IntegerConverter
 
 from .cli import register_cli
 from .config import Config
@@ -27,6 +28,7 @@ from .services import two_factor
 from .services.network import describe_scan_networks, parse_scan_networks
 from .services.retention import register_scan_ip_purge
 from .templating import register_template_helpers
+from .utils import bounded_int
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -61,6 +63,13 @@ mimetypes.add_type('font/woff2', '.woff2')
 mimetypes.add_type('font/woff', '.woff')
 
 
+class RecordIdConverter(IntegerConverter):
+    """`<int:...>` in a route: an id too large for the database is treated like any other unknown id."""
+
+    def to_python(self, value):
+        return bounded_int(super().to_python(value))
+
+
 def create_app(overrides=None):
     app = Flask(
         __name__,
@@ -68,6 +77,7 @@ def create_app(overrides=None):
         static_folder=os.path.join(PROJECT_ROOT, 'static'),
         instance_path=os.path.join(PROJECT_ROOT, 'instance'),
     )
+    app.url_map.converters['int'] = RecordIdConverter  # before any route is added
     app.config.from_object(Config)
     if overrides:
         app.config.update(overrides)

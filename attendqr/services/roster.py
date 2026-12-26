@@ -12,6 +12,7 @@ from ..extensions import db
 from ..models import Department, Semester, Student, User
 from ..security import generate_temporary_password, hash_temporary_password
 from ..utils import (
+    bounded_int,
     normalize_course_name,
     normalize_email,
     normalize_header,
@@ -156,7 +157,7 @@ def resolve_import_semester(row, department_id):
     sem_id = row_value(row, 'semester_id', 'sem_id')
     if sem_id:
         try:
-            semester = db.session.get(Semester, int(sem_id))
+            semester = db.session.get(Semester, bounded_int(sem_id))
         except ValueError:
             semester = None
         if semester and semester.department_id == department_id:
