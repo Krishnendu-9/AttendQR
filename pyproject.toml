@@ -19,7 +19,7 @@ classifiers = [
 dynamic = ["dependencies"]
 
 [project.urls]
-Repository = "https://github.com/Krishnendu-9/AttendQR"
+Repository = "https://github.com/bykrishnendu/AttendQR"
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }

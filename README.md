@@ -1,6 +1,6 @@
 # AttendQR
 
-[![CI](https://github.com/Krishnendu-9/AttendQR/actions/workflows/ci.yml/badge.svg)](https://github.com/Krishnendu-9/AttendQR/actions/workflows/ci.yml)
+[![CI](https://github.com/bykrishnendu/AttendQR/actions/workflows/ci.yml/badge.svg)](https://github.com/bykrishnendu/AttendQR/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 College attendance by QR code, built so that marking attendance for an absent friend is hard. The teacher's screen shows a code that changes every 10 seconds. A student scans it with their own phone, on the campus network, and confirms with their own account. Departments, roles, leave, reports, shortage lists and analytics are built around it, and every record can be audited: random spot checks in class, an integrity report that flags proxy patterns, and a tamper-evident activity log.
